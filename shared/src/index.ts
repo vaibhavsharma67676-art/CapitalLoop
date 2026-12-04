@@ -15,7 +15,8 @@ export * from './types/socket';
 
 // Maps & Cards
 export * from './maps/classicMetro';
-export * from './maps/globalCapitals';
+export * from './maps/corporateEmpire';
+export * from './maps/luxuryEmpire';
 export * from './maps/mapRegistry';
 export * from './cards/chanceCards';
 export * from './cards/communityCards';

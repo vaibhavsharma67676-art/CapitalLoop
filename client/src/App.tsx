@@ -18,6 +18,8 @@ export function App() {
     <ErrorBoundary>
       <RoomRouterPage
         session={session}
+        themeMode={themeState.theme.mode}
+        onToggleTheme={themeState.toggleMode}
         onOpenTheme={() => setThemeOpen(true)}
         onOpenInfo={(tab = 'about') => setInfoTab(tab)}
       />
@@ -25,7 +27,7 @@ export function App() {
       {themeOpen && (
         <ModalShell
           title="Theme Customization"
-          subtitle="Changes apply immediately and save to your browser"
+          subtitle="Changes apply immediately across all screens and save automatically"
           wide
           onClose={() => setThemeOpen(false)}
         >
@@ -42,7 +44,6 @@ export function App() {
       {infoTab && (
         <AboutLegalModal
           initialTab={infoTab}
-          discordInviteUrl={session.publicConfig.discord.inviteUrl}
           onClose={() => setInfoTab(null)}
         />
       )}

@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GameSessionController } from '../hooks/useGameSession';
 import type { InfoModalTab } from '../modals/AboutLegalModal';
 import { HomeScreen } from '../screens/HomeScreen';
+import type { ThemeMode } from '../types/theme';
 
 interface JoinRedirectPageProps {
   roomCode: string;
   session: GameSessionController;
+  themeMode: ThemeMode;
+  onToggleTheme: () => void;
   onOpenTheme: () => void;
   onOpenInfo: (tab?: InfoModalTab) => void;
 }
@@ -13,10 +16,14 @@ interface JoinRedirectPageProps {
 export function JoinRedirectPage({
   roomCode,
   session,
+  themeMode,
+  onToggleTheme,
   onOpenTheme,
   onOpenInfo,
 }: JoinRedirectPageProps) {
   const [inviteNote, setInviteNote] = useState<string | null>(null);
+  const pushToastRef = useRef(session.pushToast);
+  pushToastRef.current = session.pushToast;
 
   useEffect(() => {
     let active = true;
@@ -38,9 +45,9 @@ export function JoinRedirectPage({
 
   useEffect(() => {
     if (inviteNote) {
-      session.pushToast('warning', inviteNote);
+      pushToastRef.current('warning', inviteNote);
     }
-  }, [inviteNote, session]);
+  }, [inviteNote]);
 
   return (
     <HomeScreen
@@ -50,13 +57,13 @@ export function JoinRedirectPage({
       savedReconnectCreds={session.savedReconnectCreds}
       matchmakingStatus={session.matchmakingStatus}
       publicConfig={session.publicConfig}
-      discordUser={session.discordUser}
+      themeMode={themeMode}
+      onToggleTheme={onToggleTheme}
       onCreateRoom={session.createPrivateRoom}
       onJoinRoom={session.joinPrivateRoom}
       onStartQuickMatch={session.startQuickMatch}
       onCancelQuickMatch={session.cancelQuickMatch}
       onReconnect={session.reconnectRoom}
-      onDisconnectDiscord={session.disconnectDiscord}
       onOpenTheme={onOpenTheme}
       onOpenInfo={onOpenInfo}
     />

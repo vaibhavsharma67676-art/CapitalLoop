@@ -7,7 +7,8 @@ import {
   START_TILE_ID,
 } from '../constants/limits';
 import type { TokenShapeId } from '../constants/tokens';
-import { getBoardMap } from '../maps/mapRegistry';
+import { getBoardMap, normalizeMapId } from '../maps/mapRegistry';
+import { reconcileBankSupply } from '../rules/buildingRules';
 import { isPurchasableTile } from '../types/board';
 import type {
   GameLogEntry,
@@ -71,7 +72,12 @@ export function computeTurnDeadline(settings: GameSettings, now: number): number
 export function createInitialGameState(input: CreateGameStateInput): GameState {
   const rng = input.rng ?? createDefaultRng();
   const now = rng.now();
-  const map = getBoardMap(input.settings.mapId);
+  const normalizedSettings: GameSettings = {
+    ...input.settings,
+    mapId: normalizeMapId(input.settings.mapId),
+    vacationBaseReward: Math.max(0, Math.floor(input.settings.vacationBaseReward ?? 200)),
+  };
+  const map = getBoardMap(normalizedSettings.mapId);
 
   const turnOrder = shuffleArray(
     input.players.map((p) => p.id),
@@ -86,7 +92,7 @@ export function createInitialGameState(input: CreateGameStateInput): GameState {
       color: seed.color,
       tokenShape: seed.tokenShape,
       position: START_TILE_ID,
-      cash: input.settings.startingCash,
+      cash: normalizedSettings.startingCash,
       inJail: false,
       jailTurns: 0,
       jailFreeCards: 0,
@@ -130,9 +136,13 @@ export function createInitialGameState(input: CreateGameStateInput): GameState {
   const firstPlayerId = turnOrder[0];
   const firstPlayer = firstPlayerId ? players[firstPlayerId] : undefined;
 
+  const initialVacationPot = normalizedSettings.vacationPotEnabled
+    ? normalizedSettings.vacationBaseReward
+    : 0;
+
   const state: GameState = {
     roomCode: input.roomCode,
-    settings: { ...input.settings },
+    settings: normalizedSettings,
     phase: 'WAITING_FOR_ROLL',
     turnNumber: 1,
     currentPlayerIndex: 0,
@@ -142,7 +152,7 @@ export function createInitialGameState(input: CreateGameStateInput): GameState {
     lastDiceRoll: null,
     hasRolledThisTurn: false,
     extraTurnPending: false,
-    vacationPot: 0,
+    vacationPot: initialVacationPot,
     bankHousesRemaining: BANK_HOUSE_SUPPLY,
     bankHotelsRemaining: BANK_HOTEL_SUPPLY,
     pendingPurchaseTileId: null,
@@ -161,11 +171,13 @@ export function createInitialGameState(input: CreateGameStateInput): GameState {
     winnerId: null,
     rankings: [],
     turnStartedAt: now,
-    turnDeadlineAt: computeTurnDeadline(input.settings, now),
+    turnDeadlineAt: computeTurnDeadline(normalizedSettings, now),
     startedAt: now,
     finishedAt: null,
     version: 1,
   };
+
+  reconcileBankSupply(state);
 
   appendLog(
     state,

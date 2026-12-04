@@ -17,7 +17,6 @@ import {
   updateProfileSchema,
   updateSettingsSchema,
 } from '../security/validators';
-import type { DiscordService } from '../services/discordService';
 
 export function getSocketClientIp(socket: Socket, trustProxy = 0): string {
   if (trustProxy > 0) {
@@ -46,7 +45,6 @@ export function registerRoomSocketHandlers(
   eventRateLimiter: SlidingWindowRateLimiter,
   trustProxy = 0,
   matchmakingManager?: MatchmakingManager,
-  discordService?: DiscordService,
 ): void {
   const clientIp = getSocketClientIp(socket, trustProxy);
 
@@ -90,7 +88,6 @@ export function registerRoomSocketHandlers(
     }
 
     void socket.join(result.data.credentials.roomCode);
-    discordService?.notifyRoomCreated(parsed.data.nickname, 'PRIVATE');
 
     ack({
       ok: true,
@@ -201,7 +198,13 @@ export function registerRoomSocketHandlers(
     }
 
     void socket.leave(parsed.data.roomCode);
-    if (result.data.snapshot) {
+    if (result.data.roomDeleted) {
+      gameController.clearQuickMatchSetupTimeout(parsed.data.roomCode);
+      io.to(parsed.data.roomCode).emit('room:kicked', {
+        roomCode: parsed.data.roomCode,
+        reason: 'Match setup cancelled because a player left.',
+      });
+    } else if (result.data.snapshot) {
       io.to(parsed.data.roomCode).emit('room:state', result.data.snapshot);
     }
     ack({ ok: true, data: { left: true } });
@@ -210,7 +213,7 @@ export function registerRoomSocketHandlers(
   socket.on('room:setReady', (rawPayload, ack) => {
     if (typeof ack !== 'function') return;
     if (!eventRateLimiter.consume(socket.id).allowed) {
-      ack({ ok: false, code: 'RATE_LIMITED', error: 'Slow down.' });
+      ack({ ok: false, code: 'RATE_LIMITED', error: 'Please wait a moment.' });
       return;
     }
 
@@ -238,7 +241,7 @@ export function registerRoomSocketHandlers(
   socket.on('room:updateProfile', (rawPayload, ack) => {
     if (typeof ack !== 'function') return;
     if (!eventRateLimiter.consume(socket.id).allowed) {
-      ack({ ok: false, code: 'RATE_LIMITED', error: 'Slow down.' });
+      ack({ ok: false, code: 'RATE_LIMITED', error: 'Please wait a moment.' });
       return;
     }
 
@@ -266,7 +269,7 @@ export function registerRoomSocketHandlers(
   socket.on('room:updateSettings', (rawPayload, ack) => {
     if (typeof ack !== 'function') return;
     if (!eventRateLimiter.consume(socket.id).allowed) {
-      ack({ ok: false, code: 'RATE_LIMITED', error: 'Slow down.' });
+      ack({ ok: false, code: 'RATE_LIMITED', error: 'Please wait a moment before changing more settings.' });
       return;
     }
 
@@ -294,7 +297,7 @@ export function registerRoomSocketHandlers(
   socket.on('room:toggleLock', (rawPayload, ack) => {
     if (typeof ack !== 'function') return;
     if (!eventRateLimiter.consume(socket.id).allowed) {
-      ack({ ok: false, code: 'RATE_LIMITED', error: 'Slow down.' });
+      ack({ ok: false, code: 'RATE_LIMITED', error: 'Please wait a moment.' });
       return;
     }
 
@@ -322,7 +325,7 @@ export function registerRoomSocketHandlers(
   socket.on('room:kickPlayer', (rawPayload, ack) => {
     if (typeof ack !== 'function') return;
     if (!eventRateLimiter.consume(socket.id).allowed) {
-      ack({ ok: false, code: 'RATE_LIMITED', error: 'Slow down.' });
+      ack({ ok: false, code: 'RATE_LIMITED', error: 'Please wait a moment.' });
       return;
     }
 
@@ -361,7 +364,7 @@ export function registerRoomSocketHandlers(
   socket.on('room:addBot', (rawPayload, ack) => {
     if (typeof ack !== 'function') return;
     if (!eventRateLimiter.consume(socket.id).allowed) {
-      ack({ ok: false, code: 'RATE_LIMITED', error: 'Slow down.' });
+      ack({ ok: false, code: 'RATE_LIMITED', error: 'Please wait a moment.' });
       return;
     }
 
@@ -394,7 +397,7 @@ export function registerRoomSocketHandlers(
   socket.on('room:removeBot', (rawPayload, ack) => {
     if (typeof ack !== 'function') return;
     if (!eventRateLimiter.consume(socket.id).allowed) {
-      ack({ ok: false, code: 'RATE_LIMITED', error: 'Slow down.' });
+      ack({ ok: false, code: 'RATE_LIMITED', error: 'Please wait a moment.' });
       return;
     }
 
@@ -422,7 +425,7 @@ export function registerRoomSocketHandlers(
   socket.on('room:updateBotDifficulty', (rawPayload, ack) => {
     if (typeof ack !== 'function') return;
     if (!eventRateLimiter.consume(socket.id).allowed) {
-      ack({ ok: false, code: 'RATE_LIMITED', error: 'Slow down.' });
+      ack({ ok: false, code: 'RATE_LIMITED', error: 'Please wait a moment.' });
       return;
     }
 
@@ -451,7 +454,7 @@ export function registerRoomSocketHandlers(
   socket.on('room:startGame', (rawPayload, ack) => {
     if (typeof ack !== 'function') return;
     if (!eventRateLimiter.consume(socket.id).allowed) {
-      ack({ ok: false, code: 'RATE_LIMITED', error: 'Slow down.' });
+      ack({ ok: false, code: 'RATE_LIMITED', error: 'Please wait a moment.' });
       return;
     }
 

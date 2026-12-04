@@ -2,9 +2,11 @@ import {
   DEFAULT_GAME_SETTINGS,
   MAX_CHAT_HISTORY,
   MIN_PLAYERS,
+  normalizeMapId,
   PLAYER_COLOR_PRESETS,
-  TOKEN_SHAPES,
+  reconcileBankSupply,
   sanitizeGameState,
+  TOKEN_SHAPES,
   type BotDifficulty,
   type ChatMessage,
   type GameState,
@@ -73,10 +75,18 @@ export class RoomManager {
     const now = Date.now();
 
     for (const record of persisted) {
-      if (this.isRecordExpired(record, now)) {
+      if (this.isRecordExpired(record, now) || record.status === 'MATCH_SETUP') {
         await this.persistence.deleteRoom(record.roomCode);
         continue;
       }
+
+      // Backfill newly introduced settings & normalize legacy map IDs safely
+      record.settings = {
+        ...DEFAULT_GAME_SETTINGS,
+        ...record.settings,
+        mapId: normalizeMapId(record.settings.mapId),
+      };
+
       // After a server restart, mark human seats disconnected so clients reconnect with their tokens
       for (const seat of record.players) {
         if (seat.isBot) {
@@ -87,11 +97,19 @@ export class RoomManager {
           seat.socketId = null;
         }
       }
+
       if (record.gameState) {
+        record.gameState.settings = {
+          ...DEFAULT_GAME_SETTINGS,
+          ...record.gameState.settings,
+          mapId: normalizeMapId(record.gameState.settings.mapId),
+        };
+        reconcileBankSupply(record.gameState);
         for (const p of Object.values(record.gameState.players)) {
           p.isConnected = Boolean(p.isBot);
         }
       }
+
       this.rooms.set(record.roomCode, record);
     }
 
@@ -206,6 +224,7 @@ export class RoomManager {
         },
       ],
       gameState: null,
+      setupDeadlineAt: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -239,7 +258,8 @@ export class RoomManager {
   }
 
   /**
-   * Creates an isolated public matchmaking table for matched Quick Match players.
+   * Creates an isolated public matchmaking table in MATCH_SETUP stage so matched players
+   * can review and customize settings before launching the match.
    * Never touches or exposes any PRIVATE room.
    */
   createPublicMatchRoom(input: {
@@ -300,7 +320,7 @@ export class RoomManager {
         color,
         tokenShape,
         isHost: idx === 0,
-        isReady: true,
+        isReady: idx === 0,
         isConnected: true,
         isBot: false,
         botDifficulty: null,
@@ -324,15 +344,16 @@ export class RoomManager {
     });
 
     const hostId = players[0]!.id;
+    const setupDeadlineAt = now + 45_000;
     const record: ServerRoomRecord = {
       roomCode,
-      status: 'LOBBY',
+      status: 'MATCH_SETUP',
       visibility: 'PUBLIC_MATCH',
       isLocked: true,
       hostId,
       settings: {
         ...DEFAULT_GAME_SETTINGS,
-        mapId: input.mapId,
+        mapId: normalizeMapId(input.mapId),
         gameSpeed: input.gameSpeed,
         maxPlayers: players.length,
         turnTimerSeconds: input.gameSpeed === 'FAST' ? 30 : 60,
@@ -346,12 +367,13 @@ export class RoomManager {
           senderId: 'system',
           senderName: 'System',
           senderColor: '#a78bfa',
-          text: `Quick Match formed with ${players.length} players! Starting match...`,
+          text: `Quick Match found with ${players.length} players! ${players[0]!.nickname} is configuring match settings — click Ready to start.`,
           timestamp: now,
           isSystem: true,
         },
       ],
       gameState: null,
+      setupDeadlineAt,
       createdAt: now,
       updatedAt: now,
     };
@@ -656,7 +678,7 @@ export class RoomManager {
     if (!auth.ok) return auth;
 
     const { record, seat } = auth.data;
-    if (record.status !== 'LOBBY') {
+    if (record.status !== 'LOBBY' && record.status !== 'MATCH_SETUP') {
       return { ok: false, code: 'INVALID_PHASE', error: 'Cannot change ready state during a match.' };
     }
 
@@ -676,8 +698,8 @@ export class RoomManager {
     if (!auth.ok) return auth;
 
     const { record, seat } = auth.data;
-    if (record.status !== 'LOBBY') {
-      return { ok: false, code: 'INVALID_PHASE', error: 'Customize token & color in the lobby before starting.' };
+    if (record.status !== 'LOBBY' && record.status !== 'MATCH_SETUP') {
+      return { ok: false, code: 'INVALID_PHASE', error: 'Customize token & color before the game starts.' };
     }
 
     if (updates.color) {
@@ -718,8 +740,8 @@ export class RoomManager {
     if (!seat.isHost) {
       return { ok: false, code: 'FORBIDDEN', error: 'Only the host can change room settings.' };
     }
-    if (record.status !== 'LOBBY') {
-      return { ok: false, code: 'INVALID_PHASE', error: 'Settings can only be edited in the lobby.' };
+    if (record.status !== 'LOBBY' && record.status !== 'MATCH_SETUP') {
+      return { ok: false, code: 'INVALID_PHASE', error: 'Settings can only be edited before the match starts.' };
     }
 
     if (patch.maxPlayers !== undefined && patch.maxPlayers < record.players.length) {
@@ -730,9 +752,14 @@ export class RoomManager {
       };
     }
 
+    const normalizedPatch: PartialGameSettings = {
+      ...patch,
+      ...(patch.mapId ? { mapId: normalizeMapId(patch.mapId) } : {}),
+    };
+
     record.settings = {
       ...record.settings,
-      ...patch,
+      ...normalizedPatch,
     };
     record.updatedAt = Date.now();
     this.persistence.saveRoom(record);
@@ -833,10 +860,13 @@ export class RoomManager {
     }
     this.clearSeatDisconnectTimer(record.roomCode, seat.id);
 
-    if (record.status === 'LOBBY') {
+    if (record.status === 'LOBBY' || record.status === 'MATCH_SETUP') {
       record.players = record.players.filter((p) => p.id !== seat.id);
       const remainingHumans = record.players.filter((p) => !p.isBot);
-      if (remainingHumans.length === 0) {
+      if (
+        remainingHumans.length === 0 ||
+        (record.status === 'MATCH_SETUP' && record.players.length < MIN_PLAYERS)
+      ) {
         this.deleteRoomInternal(record.roomCode);
         return { ok: true, data: { roomDeleted: true, snapshot: null } };
       }
@@ -846,7 +876,7 @@ export class RoomManager {
       }
 
       record.updatedAt = Date.now();
-      this.appendSystemChat(record, `${seat.nickname} left the lobby.`);
+      this.appendSystemChat(record, `${seat.nickname} left the room.`);
       this.persistence.saveRoom(record, true);
       return { ok: true, data: { roomDeleted: false, snapshot: this.toSnapshot(record) } };
     }
@@ -867,6 +897,21 @@ export class RoomManager {
     return { ok: true, data: { roomDeleted: false, snapshot: this.toSnapshot(record) } };
   }
 
+  cancelMatchSetupRoom(roomCode: string, reason?: string): void {
+    const code = roomCode.toUpperCase();
+    const record = this.rooms.get(code);
+    if (!record || record.status !== 'MATCH_SETUP') return;
+
+    for (const seat of record.players) {
+      if (seat.socketId) {
+        this.socketToSeat.delete(seat.socketId);
+      }
+      this.clearSeatDisconnectTimer(code, seat.id);
+    }
+    this.logger.info('Cancelled Quick Match setup room', { roomCode: code, reason });
+    this.deleteRoomInternal(code);
+  }
+
   returnToLobby(
     roomCode: string,
     playerId: string,
@@ -885,6 +930,7 @@ export class RoomManager {
 
     record.status = 'LOBBY';
     record.gameState = null;
+    record.setupDeadlineAt = null;
     if (record.visibility !== 'PUBLIC_MATCH') {
       record.isLocked = false;
     }
@@ -937,6 +983,7 @@ export class RoomManager {
     if (!record) return null;
 
     record.gameState = gameState;
+    record.setupDeadlineAt = null;
     record.status = gameState.phase === 'GAME_OVER' ? 'FINISHED' : 'IN_GAME';
     record.updatedAt = Date.now();
     this.persistence.saveRoom(record, options.immediateSave ?? false);
@@ -955,7 +1002,7 @@ export class RoomManager {
     if (!seat.isHost) {
       return { ok: false, code: 'FORBIDDEN', error: 'Only the host can start the game.' };
     }
-    if (record.status !== 'LOBBY') {
+    if (record.status !== 'LOBBY' && record.status !== 'MATCH_SETUP') {
       return { ok: false, code: 'INVALID_PHASE', error: 'Game already started.' };
     }
     if (record.players.length < MIN_PLAYERS) {
@@ -977,7 +1024,9 @@ export class RoomManager {
     return { ok: true, data: record };
   }
 
-  handleSocketDisconnect(socketId: string): { roomCode: string; snapshot: PrivateRoomSnapshot } | null {
+  handleSocketDisconnect(
+    socketId: string,
+  ): { roomCode: string; roomDeleted: boolean; snapshot: PrivateRoomSnapshot | null } | null {
     const binding = this.socketToSeat.get(socketId);
     if (!binding) return null;
     this.socketToSeat.delete(socketId);
@@ -994,6 +1043,21 @@ export class RoomManager {
 
     if (record.gameState && record.gameState.players[seat.id]) {
       record.gameState.players[seat.id]!.isConnected = false;
+    }
+
+    if (record.status === 'MATCH_SETUP') {
+      record.players = record.players.filter((p) => p.id !== seat.id);
+      if (record.players.length < MIN_PLAYERS) {
+        this.deleteRoomInternal(record.roomCode);
+        return { roomCode: record.roomCode, roomDeleted: true, snapshot: null };
+      }
+      if (seat.isHost) {
+        this.promoteNextHost(record);
+      }
+      record.updatedAt = Date.now();
+      this.appendSystemChat(record, `${seat.nickname} disconnected during Quick Match setup.`);
+      this.persistence.saveRoom(record, true);
+      return { roomCode: record.roomCode, roomDeleted: false, snapshot: this.toSnapshot(record) };
     }
 
     if (record.status === 'LOBBY') {
@@ -1013,10 +1077,11 @@ export class RoomManager {
 
     record.updatedAt = Date.now();
     this.persistence.saveRoom(record);
-    return { roomCode: record.roomCode, snapshot: this.toSnapshot(record) };
+    return { roomCode: record.roomCode, roomDeleted: false, snapshot: this.toSnapshot(record) };
   }
 
   toSnapshot(record: ServerRoomRecord): PrivateRoomSnapshot {
+    const serverNow = Date.now();
     const players: LobbyPlayer[] = record.players.map((seat) => ({
       id: seat.id,
       nickname: seat.nickname,
@@ -1027,7 +1092,6 @@ export class RoomManager {
       isConnected: seat.isConnected,
       isBot: Boolean(seat.isBot),
       botDifficulty: seat.isBot ? (seat.botDifficulty ?? 'MEDIUM') : null,
-      discordId: seat.discordId ?? null,
       joinedAt: seat.joinedAt,
     }));
 
@@ -1040,7 +1104,9 @@ export class RoomManager {
       settings: { ...record.settings },
       players,
       chat: [...record.chat],
-      gameState: record.gameState ? sanitizeGameState(record.gameState) : null,
+      gameState: record.gameState ? sanitizeGameState(record.gameState, serverNow) : null,
+      setupDeadlineAt: record.setupDeadlineAt ?? null,
+      serverNow,
       createdAt: record.createdAt,
     };
   }
@@ -1187,7 +1253,7 @@ export class RoomManager {
   private isRecordExpired(record: ServerRoomRecord, now: number): boolean {
     const age = now - record.updatedAt;
     if (record.status === 'FINISHED') return age > this.config.finishedRoomTtlMs;
-    if (record.status === 'LOBBY') return age > this.config.idleLobbyTtlMs;
+    if (record.status === 'LOBBY' || record.status === 'MATCH_SETUP') return age > this.config.idleLobbyTtlMs;
     return age > this.config.idleGameTtlMs;
   }
 

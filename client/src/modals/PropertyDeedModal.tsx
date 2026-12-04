@@ -1,5 +1,6 @@
 import {
   canLiquidateInPhase,
+  getBoardMap,
   getColorGroupTiles,
   getTileById,
   getUnmortgageCost,
@@ -13,7 +14,8 @@ import {
 } from '@capitalloop/shared';
 import { useState } from 'react';
 import { CountryFlag } from '../assets/countryFlags';
-import { PlaneIcon, SolarSunIcon, WaterDropIcon } from '../assets/icons';
+import { PlaneIcon, SolarSunIcon, TileCategoryIcon, WaterDropIcon } from '../assets/icons';
+import { HouseIndicators } from '../board/HouseIndicators';
 import { ModalShell } from './ModalShell';
 
 interface PropertyDeedModalProps {
@@ -32,6 +34,7 @@ export function PropertyDeedModal({
   onClose,
 }: PropertyDeedModalProps) {
   const [busy, setBusy] = useState(false);
+  const map = getBoardMap(gameState.settings.mapId);
   const tile = getTileById(gameState.settings.mapId, tileId);
   const prop = gameState.properties[tileId];
   const owner = prop?.ownerId ? gameState.players[prop.ownerId] : undefined;
@@ -42,17 +45,13 @@ export function PropertyDeedModal({
   const isMyProp = Boolean(prop && prop.ownerId === myPlayerId);
   const isDebtorRaisingFunds =
     gameState.phase === 'DEBT_RESOLUTION' && gameState.pendingDebt?.debtorId === myPlayerId;
-
-  const canBuildNormal =
+  const canBuildPhase =
     isMyTurn && (gameState.phase === 'WAITING_FOR_ROLL' || gameState.phase === 'POST_ROLL_ACTIONS');
-  const canLiquidateNow = canLiquidateInPhase(gameState.phase, isMyTurn, isDebtorRaisingFunds);
-  const canUnmortgagePhase =
-    isMyTurn &&
-    (gameState.phase === 'WAITING_FOR_ROLL' ||
-      gameState.phase === 'AWAITING_BUY_DECISION' ||
-      gameState.phase === 'POST_ROLL_ACTIONS');
+  const canLiquidatePhase = canLiquidateInPhase(gameState.phase, isMyTurn, isDebtorRaisingFunds);
+  const canUnmortgagePhase = canBuildPhase;
 
   const runAction = async (action: GameAction) => {
+    if (busy) return;
     setBusy(true);
     try {
       await onAction(action);
@@ -60,17 +59,6 @@ export function PropertyDeedModal({
       setBusy(false);
     }
   };
-
-  let bannerBg = 'var(--accent)';
-  if (tile.type === 'STREET') {
-    bannerBg = `var(--group-${tile.colorGroup})`;
-  } else if (tile.type === 'TRANSIT') {
-    bannerBg = '#334155';
-  } else if (tile.type === 'UTILITY') {
-    bannerBg = tile.utilityKind === 'ELECTRIC' ? '#d97706' : '#0284c7';
-  } else if (tile.type === 'TAX') {
-    bannerBg = '#be123c';
-  }
 
   let ownsFullSet = false;
   let groupHasMortgaged = false;
@@ -91,29 +79,35 @@ export function PropertyDeedModal({
     }
   }
 
+  const isNextHotel = Boolean(prop && prop.houses === MAX_HOUSES_BEFORE_HOTEL);
   const nextBuildCost =
     tile.type === 'STREET' && prop
-      ? prop.houses === MAX_HOUSES_BEFORE_HOTEL
+      ? isNextHotel
         ? tile.hotelCost
         : tile.houseCost
       : 0;
+
+  const hasBankSupply =
+    !gameState.settings.limitedSupply ||
+    (isNextHotel ? gameState.bankHotelsRemaining > 0 : gameState.bankHousesRemaining > 0);
 
   const canBuild =
     tile.type === 'STREET' &&
     Boolean(prop && me) &&
     isMyProp &&
-    canBuildNormal &&
+    canBuildPhase &&
     ownsFullSet &&
     !groupHasMortgaged &&
     (prop?.houses ?? 0) < HOTEL_LEVEL &&
     canBuildEvenly &&
+    hasBankSupply &&
     (me?.cash ?? 0) >= nextBuildCost;
 
   const canSell =
     tile.type === 'STREET' &&
     Boolean(prop) &&
     isMyProp &&
-    canLiquidateNow &&
+    canLiquidatePhase &&
     (prop?.houses ?? 0) > 0 &&
     canSellEvenly;
 
@@ -122,7 +116,7 @@ export function PropertyDeedModal({
     gameState.settings.mortgageEnabled &&
     Boolean(prop) &&
     isMyProp &&
-    canLiquidateNow &&
+    canLiquidatePhase &&
     !prop?.mortgaged &&
     !groupHasBuildings;
 
@@ -139,36 +133,42 @@ export function PropertyDeedModal({
     Boolean(prop?.mortgaged) &&
     (me?.cash ?? 0) >= unmortgageCost;
 
+  const groupLabel =
+    tile.type === 'STREET' ? (map.groupLabels[tile.colorGroup] ?? tile.country) : '';
+
   const subtitle =
     tile.type === 'STREET'
-      ? `${tile.country} • Tile #${tile.id}`
+      ? `${groupLabel} • Tile #${tile.id}`
       : tile.type === 'TRANSIT'
-        ? `International Airport • Tile #${tile.id}`
+        ? `${map.transitLabel} • Tile #${tile.id}`
         : tile.type === 'UTILITY'
-          ? `Global Utility • Tile #${tile.id}`
+          ? `Utility Infrastructure • Tile #${tile.id}`
           : `Tile #${tile.id}`;
 
   return (
     <ModalShell title="Property Deed" subtitle={subtitle} onClose={onClose}>
       <div
-        className="deed-banner"
-        style={{
-          background: bannerBg,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 10,
-        }}
+        className="deed-banner deed-banner-glass"
+        style={
+          owner
+            ? { borderBottom: `5px solid ${owner.color}` }
+            : tile.type === 'STREET'
+              ? { borderBottom: `4px solid var(--group-${tile.colorGroup})` }
+              : undefined
+        }
       >
-        {(tile.type === 'STREET' || tile.type === 'TRANSIT') && (
-          <CountryFlag code={tile.countryCode} countryName={tile.country} size={26} />
-        )}
-        {tile.type === 'TRANSIT' && <PlaneIcon size={18} />}
+        {(tile.type === 'STREET' || tile.type === 'TRANSIT') &&
+          (tile.countryCode ? (
+            <CountryFlag code={tile.countryCode} countryName={tile.country} size={26} />
+          ) : (
+            <TileCategoryIcon kind={tile.iconKind} size={22} />
+          ))}
+        {tile.type === 'TRANSIT' && tile.countryCode && <PlaneIcon size={18} />}
         {tile.type === 'UTILITY' &&
           (tile.utilityKind === 'ELECTRIC' ? (
-            <SolarSunIcon size={20} />
+            <SolarSunIcon size={20} style={{ color: '#fbbf24' }} />
           ) : (
-            <WaterDropIcon size={20} />
+            <WaterDropIcon size={20} style={{ color: '#38bdf8' }} />
           ))}
         <span>{tile.name}</span>
       </div>
@@ -185,7 +185,16 @@ export function PropertyDeedModal({
         </p>
       ) : (
         <>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.86rem', gap: 10, flexWrap: 'wrap' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: '0.86rem',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
+          >
             <span>
               Purchase Price: <strong>${tile.price}</strong>
             </span>
@@ -214,6 +223,42 @@ export function PropertyDeedModal({
             </span>
           </div>
 
+          {tile.type === 'STREET' && prop && prop.houses > 0 && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                fontSize: '0.82rem',
+                padding: '6px 10px',
+                borderRadius: 8,
+                background: 'var(--bg-surface-elevated)',
+              }}
+            >
+              <span>Current Development</span>
+              <HouseIndicators houses={prop.houses} />
+            </div>
+          )}
+
+          {tile.type === 'STREET' && gameState.settings.limitedSupply && isMyProp && (
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                fontSize: '0.76rem',
+                color: 'var(--text-secondary)',
+                padding: '4px 10px',
+                borderRadius: 8,
+                background: 'var(--glass-meta-bg)',
+              }}
+            >
+              <span>Bank Supply Remaining</span>
+              <strong>
+                {gameState.bankHousesRemaining} Houses • {gameState.bankHotelsRemaining} Hotels
+              </strong>
+            </div>
+          )}
+
           {prop?.mortgaged && (
             <div
               style={{
@@ -234,8 +279,8 @@ export function PropertyDeedModal({
             <table className="deed-rent-table">
               <tbody>
                 <tr>
-                  <td>Country Group</td>
-                  <td>{tile.country}</td>
+                  <td>Property Set</td>
+                  <td>{groupLabel}</td>
                 </tr>
                 <tr>
                   <td>Base Rent</td>
@@ -243,7 +288,7 @@ export function PropertyDeedModal({
                 </tr>
                 {gameState.settings.doubleRentOnColorSet && (
                   <tr>
-                    <td>Full Country Set (Unimproved)</td>
+                    <td>Full Set (Unimproved)</td>
                     <td>${tile.baseRent * 2}</td>
                   </tr>
                 )}
@@ -287,7 +332,8 @@ export function PropertyDeedModal({
                 {TRANSIT_RENT_SCHEDULE.map((rent, idx) => (
                   <tr key={idx}>
                     <td>
-                      {idx + 1} Airport{idx > 0 ? 's' : ''} Owned
+                      {idx + 1} {map.transitLabel}
+                      {idx > 0 ? 's' : ''} Owned
                     </td>
                     <td>${rent}</td>
                   </tr>
@@ -330,7 +376,7 @@ export function PropertyDeedModal({
                       disabled={!canBuild || busy}
                       onClick={() => void runAction({ type: 'BUILD_HOUSE', tileId: tile.id })}
                     >
-                      {prop?.houses === MAX_HOUSES_BEFORE_HOTEL
+                      {isNextHotel
                         ? `Build Hotel ($${tile.hotelCost})`
                         : `Build House ($${tile.houseCost})`}
                     </button>

@@ -1114,12 +1114,23 @@ button:disabled {
 /* Property Deed Table */
 .deed-banner {
   border-radius: var(--radius-md);
-  padding: 14px 16px;
-  color: #ffffff;
+  padding: 13px 16px;
+  color: var(--text-primary);
   text-align: center;
   font-weight: 800;
-  font-size: 1.15rem;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  font-size: 1.08rem;
+}
+
+.deed-banner-glass {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--glass-tile-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-tile-border);
+  box-shadow: var(--glass-tile-shadow);
 }
 
 .deed-rent-table {
@@ -1180,4 +1191,671 @@ button:disabled {
   .home-compact-grid {
     grid-template-columns: 1fr 1fr;
   }
+}
+/* ==========================================================================
+   CapitalLoop v3.0 — Brand Logo, 3-Board Selector, Manual Numeric Sliders,
+   Trade Notifications, Player Trade Highlights, Quick Match Setup & Themes
+   ========================================================================== */
+
+/* Professional CapitalLoop Brand Identity */
+.cl-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cl-logo-mark {
+  display: block;
+  flex-shrink: 0;
+}
+
+.cl-logo-bg {
+  fill: #0f172a;
+}
+
+[data-theme='light'] .cl-logo-bg {
+  fill: #1e293b;
+}
+
+.cl-logo-bar-primary {
+  fill: #f8fafc;
+}
+
+.cl-logo-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cl-logo-wordmark {
+  display: flex;
+  align-items: baseline;
+  letter-spacing: 0.08em;
+  font-weight: 900;
+  line-height: 1.05;
+}
+
+.cl-logo-full .cl-logo-wordmark {
+  font-size: 1.65rem;
+}
+
+.cl-logo-compact .cl-logo-wordmark {
+  font-size: 1rem;
+}
+
+.cl-logo-capital {
+  color: var(--text-primary);
+}
+
+.cl-logo-loop {
+  background: linear-gradient(135deg, #6366f1 0%, #0ea5e9 55%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.cl-logo-subtitle {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.home-brand-logo {
+  margin-bottom: 6px;
+}
+
+/* Lobby Header & Mobile-Safe Scrollable Settings */
+.lobby-header-brand,
+.lobby-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lobby-section {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.lobby-settings-section {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.lobby-settings-scroll {
+  max-height: calc(100dvh - 180px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 4px;
+  overscroll-behavior: contain;
+}
+
+.settings-panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+.settings-board-section {
+  width: 100%;
+  min-width: 0;
+}
+
+/* 3 Playable Board Selection Cards */
+.board-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.board-selector-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+  border: 1.5px solid var(--border-subtle);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+}
+
+.board-selector-card:not(:disabled):hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.board-selector-card:disabled {
+  cursor: default;
+  opacity: 0.88;
+}
+
+.board-card-preview {
+  width: 100%;
+  aspect-ratio: 120 / 64;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.board-card-preview-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.board-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.board-card-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.board-card-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.board-card-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.board-card-tagline {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--accent);
+  line-height: 1.25;
+}
+
+.board-card-desc {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+.board-selector-compact .board-card-preview {
+  aspect-ratio: 120 / 54;
+}
+
+/* Manual Numeric Inputs Paired with Sliders */
+.setting-item-slider {
+  grid-column: span 1;
+}
+
+.setting-slider-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.setting-range-bounds {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.slider-number-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.slider-number-row .trade-range-slider {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.numeric-input-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 92px;
+  flex-shrink: 0;
+}
+
+.numeric-input-prefix {
+  position: absolute;
+  left: 8px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.numeric-manual-input {
+  width: 100%;
+  padding: 5px 7px 5px 19px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Theme Customizer Preset Cards */
+.theme-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.theme-preset-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+  border: 1.5px solid var(--border-subtle);
+  text-align: left;
+  cursor: pointer;
+  color: var(--text-primary);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.theme-preset-card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1.5px rgba(99, 102, 241, 0.35);
+}
+
+.theme-swatch-preview {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 3px;
+  padding: 5px;
+  flex-shrink: 0;
+  border: 1px solid var(--border-strong);
+}
+
+.theme-swatch-preview span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.theme-swatch-dark {
+  background: #0b0f1c;
+}
+.theme-swatch-dark span:first-child { background: #6366f1; }
+.theme-swatch-dark span:last-child { background: #10b981; }
+
+.theme-swatch-light {
+  background: #f2f4f9;
+}
+.theme-swatch-light span:first-child { background: #4f46e5; }
+.theme-swatch-light span:last-child { background: #047857; }
+
+/* Professional Trade Notification Banner */
+.trade-notify-banner {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: var(--glass-banner-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--accent);
+  box-shadow: var(--shadow-panel);
+  text-align: left;
+  animation: bannerSlideIn 0.2s ease-out;
+}
+
+.trade-notify-banner.trade-status-pending { border-left-color: #6366f1; }
+.trade-notify-banner.trade-status-accepted { border-left-color: #10b981; }
+.trade-notify-banner.trade-status-rejected { border-left-color: #ef4444; }
+.trade-notify-banner.trade-status-cancelled { border-left-color: #94a3b8; }
+.trade-notify-banner.trade-status-countered { border-left-color: #f59e0b; }
+
+.trade-notify-banner.trade-notify-incoming {
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.45), var(--shadow-panel);
+}
+
+.trade-notify-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.trade-notify-participants {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.trade-notify-icon {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.trade-player-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-surface-elevated);
+  border: 1.5px solid var(--border-strong);
+  font-size: 0.74rem;
+  color: var(--text-primary);
+}
+
+.trade-arrow-sep {
+  font-weight: 900;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.trade-notify-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.trade-status-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.trade-status-pill.trade-status-pending { background: rgba(99, 102, 241, 0.2); color: #818cf8; }
+.trade-status-pill.trade-status-accepted { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+.trade-status-pill.trade-status-rejected { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+.trade-status-pill.trade-status-cancelled { background: rgba(148, 163, 184, 0.2); color: var(--text-secondary); }
+.trade-status-pill.trade-status-countered { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+
+[data-theme='light'] .trade-status-pill.trade-status-pending { color: #4338ca; }
+[data-theme='light'] .trade-status-pill.trade-status-accepted { color: #047857; }
+[data-theme='light'] .trade-status-pill.trade-status-rejected { color: #b91c1c; }
+[data-theme='light'] .trade-status-pill.trade-status-countered { color: #b45309; }
+
+.trade-notify-close {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+.trade-notify-close:hover {
+  color: var(--text-primary);
+  background: var(--glass-meta-bg);
+}
+
+.trade-notify-details {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.trade-asset-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  max-width: 100%;
+}
+
+.trade-asset-offered {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.36);
+  color: var(--text-primary);
+}
+
+.trade-asset-requested {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  color: var(--text-primary);
+}
+
+.trade-asset-label {
+  font-weight: 800;
+  color: var(--text-secondary);
+}
+
+.trade-asset-value {
+  font-weight: 700;
+  word-break: break-word;
+}
+
+/* Player List Trade Highlighting */
+.player-card-row.trade-highlight-proposer {
+  border-color: #10b981;
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.35);
+}
+
+.player-card-row.trade-highlight-recipient {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.42);
+}
+
+.trade-role-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+
+.trade-role-offering {
+  background: rgba(16, 185, 129, 0.18);
+  color: #10b981;
+}
+
+.trade-role-receiving {
+  background: rgba(245, 158, 11, 0.2);
+  color: #f59e0b;
+}
+
+.trade-mini-card.trade-mini-incoming {
+  border-color: rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+/* Trade Modal Side Distinction */
+.trade-side-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.trade-side-offered {
+  border-color: rgba(16, 185, 129, 0.38);
+}
+
+.trade-side-requested {
+  border-color: rgba(245, 158, 11, 0.38);
+}
+
+.trade-side-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.trade-side-badge-offered {
+  background: rgba(16, 185, 129, 0.18);
+  color: #10b981;
+}
+
+.trade-side-badge-requested {
+  background: rgba(245, 158, 11, 0.18);
+  color: #f59e0b;
+}
+
+/* Quick Match Pre-Game Settings Confirmation Modal */
+.quick-setup-backdrop {
+  min-height: 100dvh;
+  width: 100vw;
+  max-width: 100vw;
+  padding: 16px;
+  background: var(--bg-main);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-x: hidden;
+}
+
+.quick-setup-card {
+  width: 100%;
+  max-width: 880px;
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.quick-setup-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.quick-setup-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.quick-setup-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.quick-setup-title-row h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.quick-setup-sub {
+  margin: 3px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.quick-setup-timer {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.quick-setup-players {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  flex-shrink: 0;
+}
+
+.quick-setup-player-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 8px;
+}
+
+.quick-setup-player-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-solid);
+  border: 1.5px solid var(--border-subtle);
+  min-width: 0;
+}
+
+.quick-setup-player-chip.is-ready {
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
+.quick-setup-settings-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 14px 16px;
+  overscroll-behavior: contain;
+}
+
+.quick-setup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface-solid);
+  flex-shrink: 0;
+}
+
+.quick-setup-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }

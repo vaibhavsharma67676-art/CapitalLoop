@@ -25,7 +25,7 @@ export function AuctionModal({
   const [customBid, setCustomBid] = useState<string>('');
   const [busy, setBusy] = useState(false);
 
-  const secondsLeft = useCountdownSeconds(auction.endsAt) ?? 0;
+  const secondsLeft = useCountdownSeconds(auction.endsAt, gameState.serverNow) ?? 0;
   const tile = getTileById(gameState.settings.mapId, auction.tileId);
   const me = gameState.players[myPlayerId];
   const highestBidder = auction.highestBidderId

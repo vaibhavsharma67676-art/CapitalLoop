@@ -30,8 +30,7 @@ function applyThemeToDocument(theme: ThemeConfig): void {
   root.setAttribute('data-theme', theme.mode);
   root.style.setProperty('--bg-main', theme.mainBg);
 
-  // Preserve frosted Glassmorphism translucency on panels while keeping solid surface for modals/nav
-  const glassAlpha = theme.mode === 'light' ? 0.84 : 0.78;
+  const glassAlpha = theme.mode === 'light' ? 0.92 : 0.84;
   const translucentSurface = hexToRgba(theme.surfaceBg, glassAlpha);
   root.style.setProperty('--bg-surface', translucentSurface ?? theme.surfaceBg);
   root.style.setProperty('--bg-surface-solid', theme.surfaceBg);
@@ -42,6 +41,11 @@ function applyThemeToDocument(theme: ThemeConfig): void {
 
   for (const [group, hex] of Object.entries(theme.groupColors)) {
     root.style.setProperty(`--group-${group}`, hex);
+  }
+
+  const metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.content = theme.mainBg;
   }
 }
 
@@ -72,6 +76,17 @@ export function useTheme() {
     });
   }, []);
 
+  const toggleMode = useCallback(() => {
+    setTheme((prev) => {
+      const nextMode: ThemeMode = prev.mode === 'dark' ? 'light' : 'dark';
+      const preset = nextMode === 'light' ? LIGHT_THEME_PRESET : DARK_THEME_PRESET;
+      return {
+        ...preset,
+        groupColors: prev.groupColors,
+      };
+    });
+  }, []);
+
   const updateField = useCallback(
     (field: 'mainBg' | 'surfaceBg' | 'boardBg' | 'accentColor' | 'buttonColor', value: string) => {
       setTheme((prev) => ({ ...prev, [field]: value }));
@@ -93,6 +108,7 @@ export function useTheme() {
   return {
     theme,
     setMode,
+    toggleMode,
     updateField,
     updateGroupColor,
     resetTheme,

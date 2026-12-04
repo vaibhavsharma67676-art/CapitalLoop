@@ -1,29 +1,28 @@
 import { useState } from 'react';
-import { DiscordIcon } from '../assets/icons';
+import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import { ModalShell } from './ModalShell';
 
 export type InfoModalTab = 'about' | 'rules' | 'privacy' | 'terms';
 
 interface AboutLegalModalProps {
   initialTab?: InfoModalTab;
-  discordInviteUrl: string | null;
   onClose: () => void;
 }
 
-export function AboutLegalModal({
-  initialTab = 'about',
-  discordInviteUrl,
-  onClose,
-}: AboutLegalModalProps) {
+export function AboutLegalModal({ initialTab = 'about', onClose }: AboutLegalModalProps) {
   const [tab, setTab] = useState<InfoModalTab>(initialTab);
 
   return (
     <ModalShell
       title="CAPITALLOOP"
-      subtitle="Version 2.0 • © 2026 Vaibhav Kumar Sharma. All rights reserved."
+      subtitle="Version 3.0 • © 2026 Vaibhav Kumar Sharma. All rights reserved."
       wide
       onClose={onClose}
     >
+      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 4 }}>
+        <CapitalLoopLogo variant="full" size={38} subtitle="Global Strategy Board Game" />
+      </div>
+
       <div className="info-tab-bar" role="tablist" aria-label="Information sections">
         {(
           [
@@ -52,8 +51,8 @@ export function AboutLegalModal({
             <section className="info-section">
               <h3>About CAPITALLOOP</h3>
               <p>
-                CAPITALLOOP is a real-time, server-authoritative Monopoly-style multiplayer board
-                game built for smooth play on mobile portrait phones, tablets, and desktop browsers.
+                CAPITALLOOP is a fast, server-authoritative multiplayer strategy board game
+                optimized for mobile portrait phones, tablets, and desktop browsers.
               </p>
             </section>
 
@@ -61,21 +60,22 @@ export function AboutLegalModal({
               <h3>Core Features</h3>
               <ul>
                 <li>
+                  <strong>Three Playable Boards:</strong> Global World Edition, Corporate Empire
+                  Edition, and Wealth &amp; Luxury Empire — all powered by the same authoritative
+                  game engine.
+                </li>
+                <li>
                   <strong>Three Game Modes:</strong> Play Private Rooms with Friends, Quick Match
-                  with Online Players, or mix AI Bots (Easy, Medium, Hard, Expert).
+                  with pre-game settings confirmation, or challenge fair AI Bots.
                 </li>
                 <li>
-                  <strong>Fair Cryptographic Dice:</strong> Every roll is calculated server-side
-                  using Node.js <code>crypto.randomInt</code> with zero bias or hidden manipulation.
+                  <strong>Fair Cryptographic Dice:</strong> Every roll is generated server-side
+                  using Node.js <code>crypto.randomInt</code> with zero bias.
                 </li>
                 <li>
-                  <strong>Advanced Mortgage System:</strong> Mortgage eligible properties on your
-                  turn—including mid-purchase when short on cash—without losing your buy chance.
-                </li>
-                <li>
-                  <strong>Full Economy:</strong> Auctions, player-to-player trades with
-                  counteroffers, progressive 1–4 houses &amp; hotels, Prison rules, taxes, and live
-                  reconnection.
+                  <strong>Full Strategy Economy:</strong> Live auctions, detailed player-to-player
+                  trades, mid-purchase mortgages, Vacation cash rewards, progressive 1–4 houses
+                  &amp; hotels, and seamless reconnection.
                 </li>
               </ul>
             </section>
@@ -86,117 +86,86 @@ export function AboutLegalModal({
                 Created and maintained by <strong>Vaibhav Kumar Sharma</strong>.
               </p>
               <p className="info-muted">
-                © 2026 Vaibhav Kumar Sharma. All rights reserved. Open-source dependencies (React,
+                © 2026 Vaibhav Kumar Sharma. All rights reserved. Open-source libraries (React,
                 Vite, TypeScript, Express, Socket.IO, Zod, Helmet) remain the property of their
-                respective authors and licenses.
+                respective authors.
               </p>
             </section>
-
-            {discordInviteUrl && (
-              <div className="info-discord-card">
-                <div>
-                  <strong>CAPITALLOOP Discord Community</strong>
-                  <div className="info-muted">Find matches, report bugs, and suggest new features.</div>
-                </div>
-                <a
-                  href={discordInviteUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-discord btn-sm"
-                >
-                  <DiscordIcon size={15} />
-                  Join Discord
-                </a>
-              </div>
-            )}
           </>
         )}
 
         {tab === 'rules' && (
-          <>
-            <section className="info-section">
-              <h3>How to Play</h3>
-              <ol>
-                <li>
-                  <strong>Pick a Mode:</strong> Create a Private Room for friends, join via a
-                  5-character invite code, start Quick Match, or add AI Bots.
-                </li>
-                <li>
-                  <strong>Roll &amp; Acquire:</strong> Roll two fair dice clockwise around 40 tiles
-                  (22 global cities across 8 countries, 4 international airports, and 2 utilities).
-                </li>
-                <li>
-                  <strong>Mortgage Mid-Purchase:</strong> Short on cash when landing on an unowned
-                  city? Tap <em>Mortgage to Buy</em> to raise funds from eligible properties and
-                  complete the purchase on the same turn.
-                </li>
-                <li>
-                  <strong>Build &amp; Trade:</strong> Collect a complete country set to charge 2x
-                  base rent and build houses (1 → 2 → 3 → 4 → Hotel) evenly across the group.
-                </li>
-                <li>
-                  <strong>Win:</strong> Outlast every rival through smart rent, auctions, and
-                  trades until you are the last solvent player standing.
-                </li>
-              </ol>
-            </section>
-          </>
+          <section className="info-section">
+            <h3>How to Play</h3>
+            <ol>
+              <li>
+                <strong>Choose Your Board &amp; Mode:</strong> Pick Global World, Corporate Empire,
+                or Wealth &amp; Luxury Empire in a Private Room, Quick Match, or Bot Match.
+              </li>
+              <li>
+                <strong>Roll &amp; Acquire:</strong> Roll two fair dice clockwise around 40 tiles
+                (22 properties across 8 sets, 4 transit hubs, and 2 utilities).
+              </li>
+              <li>
+                <strong>Vacation Cash Reward:</strong> Landing on Vacation automatically awards the
+                configured Vacation Cash Reward (plus accumulated taxes/fines when pot mode is on).
+              </li>
+              <li>
+                <strong>Build &amp; Trade:</strong> Complete a property set for 2x base rent, build
+                houses (1 → 2 → 3 → 4 → Hotel), or negotiate deals with live trade notifications.
+              </li>
+              <li>
+                <strong>Win:</strong> Outlast every rival through smart investments and rent until
+                you are the last solvent player standing.
+              </li>
+            </ol>
+          </section>
         )}
 
         {tab === 'privacy' && (
-          <>
-            <section className="info-section">
-              <h3>Privacy Policy</h3>
-              <p>
-                CAPITALLOOP collects only the minimal technical data required to operate live
-                multiplayer rooms:
-              </p>
-              <ul>
-                <li>
-                  <strong>Gameplay Session Data:</strong> Chosen nickname, random per-room session
-                  token (stored locally in your browser for reconnection), and temporary active room
-                  state.
-                </li>
-                <li>
-                  <strong>Optional Discord Login:</strong> If you choose to connect Discord via
-                  OAuth2, only your basic Discord user ID, username, and avatar are stored in a
-                  signed HttpOnly session cookie. You can disconnect anytime.
-                </li>
-                <li>
-                  <strong>Abuse Prevention:</strong> Temporary IP addresses are used strictly in
-                  server memory for rate limiting and host kick enforcement.
-                </li>
-              </ul>
-              <p className="info-muted">
-                We do not sell personal data or run third-party ad trackers. Expired room snapshots
-                are automatically purged by the server.
-              </p>
-            </section>
-          </>
+          <section className="info-section">
+            <h3>Privacy Policy</h3>
+            <p>
+              CAPITALLOOP collects only the minimal technical data required to operate live
+              multiplayer rooms:
+            </p>
+            <ul>
+              <li>
+                <strong>Gameplay Session Data:</strong> Chosen nickname, random per-room session
+                token (stored locally in your browser for reconnection), and temporary active room
+                state.
+              </li>
+              <li>
+                <strong>Abuse Prevention:</strong> Temporary IP addresses are used strictly in
+                server memory for rate limiting and host kick enforcement.
+              </li>
+            </ul>
+            <p className="info-muted">
+              No personal accounts, third-party ad trackers, or external logins are required.
+              Expired room snapshots are automatically purged by the server.
+            </p>
+          </section>
         )}
 
         {tab === 'terms' && (
-          <>
-            <section className="info-section">
-              <h3>Terms of Service</h3>
-              <ul>
-                <li>
-                  <strong>Fair Play:</strong> Attempting to exploit, spoof, spam, or disrupt active
-                  rooms or matchmaking queues may result in rate-limiting or removal.
-                </li>
-                <li>
-                  <strong>Chat Conduct:</strong> Keep private and Quick Match chat respectful and
-                  free of harassment or malicious links.
-                </li>
-                <li>
-                  <strong>Service Availability:</strong> CAPITALLOOP is provided &ldquo;as is&rdquo;
-                  for entertainment without real-money gambling or monetary prizes. All in-game
-                  currency is purely fictional.
-                </li>
-              </ul>
-              <p className="info-muted">© 2026 Vaibhav Kumar Sharma. All rights reserved.</p>
-            </section>
-          </>
+          <section className="info-section">
+            <h3>Terms of Service</h3>
+            <ul>
+              <li>
+                <strong>Fair Play:</strong> Attempting to exploit, spoof, spam, or disrupt active
+                rooms or matchmaking queues may result in rate-limiting or removal.
+              </li>
+              <li>
+                <strong>Chat Conduct:</strong> Keep room chat respectful and free of harassment or
+                malicious links.
+              </li>
+              <li>
+                <strong>Entertainment Only:</strong> CAPITALLOOP is provided &ldquo;as is&rdquo;
+                with purely fictional in-game currency and no real-money prizes.
+              </li>
+            </ul>
+            <p className="info-muted">© 2026 Vaibhav Kumar Sharma. All rights reserved.</p>
+          </section>
         )}
       </div>
 

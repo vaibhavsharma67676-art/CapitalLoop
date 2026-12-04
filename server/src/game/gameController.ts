@@ -1,7 +1,8 @@
 import {
   applyGameAction,
   createInitialGameState,
-  getBoardMap,
+  MIN_PLAYERS,
+  reconcileBankSupply,
   resolveAuctionTimeout,
   resolveTurnTimeout,
   sanitizeGameState,
@@ -14,22 +15,23 @@ import { BotRunner, type BotActionExecutor } from '../bots/botRunner';
 import type { RoomManager, RoomOperationResult } from '../rooms/roomManager';
 import type { ServerRoomRecord } from '../rooms/roomTypes';
 import { createCryptoRng } from '../security/codeGenerator';
-import type { DiscordService } from '../services/discordService';
 import type { Logger } from '../services/logger';
 import { GameTimerManager } from './timerManager';
+
+export const QUICK_MATCH_SETUP_TIMEOUT_MS = 45_000;
 
 export class GameController {
   private readonly rng = createCryptoRng();
   private readonly timerManager = new GameTimerManager();
   private readonly botRunner: BotRunner;
   private readonly activeRoomLocks = new Set<string>();
+  private readonly setupTimers = new Map<string, NodeJS.Timeout>();
   private readonly botExecutor: BotActionExecutor;
 
   constructor(
     private readonly io: Server<ClientToServerEvents, ServerToClientEvents>,
     private readonly roomManager: RoomManager,
     private readonly logger: Logger,
-    private readonly discordService?: DiscordService,
   ) {
     this.botRunner = new BotRunner(logger);
     this.botExecutor = {
@@ -43,6 +45,34 @@ export class GameController {
 
   restoreActiveTimers(): void {
     // Timers and bots for restored rooms are re-armed when any human seat reconnects
+  }
+
+  scheduleQuickMatchSetupTimeout(roomCode: string, durationMs = QUICK_MATCH_SETUP_TIMEOUT_MS): void {
+    const code = roomCode.toUpperCase();
+    this.clearQuickMatchSetupTimeout(code);
+
+    const record = this.roomManager.getRoomRecord(code);
+    if (!record || record.status !== 'MATCH_SETUP') return;
+
+    const delayMs = record.setupDeadlineAt
+      ? Math.max(1000, record.setupDeadlineAt - Date.now())
+      : durationMs;
+
+    const timer = setTimeout(() => {
+      this.setupTimers.delete(code);
+      this.handleQuickMatchSetupTimeout(code);
+    }, delayMs);
+    timer.unref();
+    this.setupTimers.set(code, timer);
+  }
+
+  clearQuickMatchSetupTimeout(roomCode: string): void {
+    const code = roomCode.toUpperCase();
+    const existing = this.setupTimers.get(code);
+    if (existing) {
+      clearTimeout(existing);
+      this.setupTimers.delete(code);
+    }
   }
 
   syncTimersForRoom(roomCode: string): void {
@@ -72,19 +102,26 @@ export class GameController {
       return check;
     }
 
+    this.clearQuickMatchSetupTimeout(check.data.roomCode);
     return this.initializeAndBroadcastMatch(check.data);
   }
 
   /**
-   * Starts a freshly formed Quick Match room directly on the server.
+   * Starts a Quick Match room once setup completes or setup timer expires.
    */
   startMatchedGame(roomCode: string): RoomOperationResult<{ started: true }> {
-    const record = this.roomManager.getRoomRecord(roomCode);
+    const code = roomCode.toUpperCase();
+    this.clearQuickMatchSetupTimeout(code);
+
+    const record = this.roomManager.getRoomRecord(code);
     if (!record) {
       return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Match room not found.' };
     }
-    if (record.status !== 'LOBBY') {
+    if (record.status !== 'LOBBY' && record.status !== 'MATCH_SETUP') {
       return { ok: false, code: 'INVALID_PHASE', error: 'Match already started.' };
+    }
+    if (record.players.length < MIN_PLAYERS) {
+      return { ok: false, code: 'NOT_ENOUGH_PLAYERS', error: 'Not enough players to start match.' };
     }
     return this.initializeAndBroadcastMatch(record);
   }
@@ -128,6 +165,7 @@ export class GameController {
 
     const code = roomCode.toUpperCase();
     this.timerManager.clearRoomTimers(code);
+    this.clearQuickMatchSetupTimeout(code);
     this.botRunner.clearRoom(code);
     this.io.to(code).emit('room:state', res.data);
     return { ok: true, data: { returned: true } };
@@ -136,12 +174,39 @@ export class GameController {
   shutdown(): void {
     this.timerManager.clearAll();
     this.botRunner.clearAll();
+    for (const timer of this.setupTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.setupTimers.clear();
     this.activeRoomLocks.clear();
+  }
+
+  private handleQuickMatchSetupTimeout(roomCode: string): void {
+    const record = this.roomManager.getRoomRecord(roomCode);
+    if (!record || record.status !== 'MATCH_SETUP') return;
+
+    const connectedHumans = record.players.filter((p) => !p.isBot && p.isConnected);
+    if (record.players.length < MIN_PLAYERS || connectedHumans.length === 0) {
+      this.roomManager.cancelMatchSetupRoom(roomCode, 'Quick Match cancelled because players left during setup.');
+      this.io.to(roomCode).emit('room:kicked', {
+        roomCode,
+        reason: 'Quick Match setup timed out without enough players.',
+      });
+      return;
+    }
+
+    // Auto-confirm ready players and start with the host's customized settings
+    for (const seat of record.players) {
+      seat.isReady = true;
+    }
+    record.setupDeadlineAt = null;
+    this.initializeAndBroadcastMatch(record);
   }
 
   private initializeAndBroadcastMatch(
     record: ServerRoomRecord,
   ): RoomOperationResult<{ started: true }> {
+    record.setupDeadlineAt = null;
     const initialState = createInitialGameState({
       roomCode: record.roomCode,
       settings: record.settings,
@@ -168,9 +233,6 @@ export class GameController {
     this.syncTimersForRoom(record.roomCode);
 
     const botCount = record.players.filter((p) => p.isBot).length;
-    const map = getBoardMap(record.settings.mapId);
-    this.discordService?.notifyGameStarted(map.name, record.players.length, botCount);
-
     this.logger.info('Game started', {
       roomCode: record.roomCode,
       visibility: record.visibility ?? 'PRIVATE',
@@ -192,7 +254,7 @@ export class GameController {
       return {
         ok: false,
         code: 'CONCURRENT_ACTION',
-        error: 'Another action is currently processing. Please retry.',
+        error: 'Another action is currently processing. Please try again.',
       };
     }
 
@@ -208,6 +270,8 @@ export class GameController {
         return { ok: false, code: result.code, error: result.error };
       }
 
+      reconcileBankSupply(result.state);
+
       const immediateSave =
         result.state.phase === 'GAME_OVER' ||
         action.type === 'END_TURN' ||
@@ -221,22 +285,16 @@ export class GameController {
         return { ok: false, code: 'ROOM_NOT_FOUND', error: 'Room no longer exists.' };
       }
 
+      const serverNow = Date.now();
       this.io.to(code).emit('game:state', {
         roomCode: code,
-        gameState: sanitizeGameState(result.state),
+        gameState: sanitizeGameState(result.state, serverNow),
         events: result.events,
+        serverNow,
       });
 
       if (result.state.phase === 'GAME_OVER') {
         this.io.to(code).emit('room:state', snapshot);
-        const winner = result.state.winnerId ? result.state.players[result.state.winnerId] : undefined;
-        if (winner) {
-          this.discordService?.notifyGameCompleted(
-            winner.nickname,
-            result.state.turnNumber,
-            Boolean(winner.isBot),
-          );
-        }
       }
 
       this.syncTimersForRoom(code);
@@ -258,27 +316,23 @@ export class GameController {
       const result = resolveTurnTimeout(record.gameState, this.rng);
       if (!result.ok) return;
 
+      reconcileBankSupply(result.state);
+
       const snapshot = this.roomManager.setRoomGameState(code, result.state, {
         immediateSave: true,
       });
       if (!snapshot) return;
 
+      const serverNow = Date.now();
       this.io.to(code).emit('game:state', {
         roomCode: code,
-        gameState: sanitizeGameState(result.state),
+        gameState: sanitizeGameState(result.state, serverNow),
         events: result.events,
+        serverNow,
       });
 
       if (result.state.phase === 'GAME_OVER') {
         this.io.to(code).emit('room:state', snapshot);
-        const winner = result.state.winnerId ? result.state.players[result.state.winnerId] : undefined;
-        if (winner) {
-          this.discordService?.notifyGameCompleted(
-            winner.nickname,
-            result.state.turnNumber,
-            Boolean(winner.isBot),
-          );
-        }
       }
 
       this.syncTimersForRoom(code);
@@ -304,10 +358,12 @@ export class GameController {
       });
       if (!snapshot) return;
 
+      const serverNow = Date.now();
       this.io.to(code).emit('game:state', {
         roomCode: code,
-        gameState: sanitizeGameState(result.state),
+        gameState: sanitizeGameState(result.state, serverNow),
         events: result.events,
+        serverNow,
       });
 
       this.syncTimersForRoom(code);

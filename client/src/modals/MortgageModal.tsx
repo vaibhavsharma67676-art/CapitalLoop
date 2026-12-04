@@ -10,6 +10,7 @@ import {
 } from '@capitalloop/shared';
 import { useState } from 'react';
 import { CountryFlag } from '../assets/countryFlags';
+import { TileCategoryIcon } from '../assets/icons';
 import { ModalShell } from './ModalShell';
 
 interface MortgageModalProps {
@@ -162,9 +163,13 @@ export function MortgageModal({
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                   <span className="color-dot" style={{ background: dotColor }} />
-                  {(tile.type === 'STREET' || tile.type === 'TRANSIT') && (
-                    <CountryFlag code={tile.countryCode} countryName={tile.country} size={17} />
-                  )}
+                  {(tile.type === 'STREET' || tile.type === 'TRANSIT') &&
+                    (tile.countryCode ? (
+                      <CountryFlag code={tile.countryCode} countryName={tile.country} size={17} />
+                    ) : (
+                      <TileCategoryIcon kind={tile.iconKind} size={16} />
+                    ))}
+
                   <div style={{ minWidth: 0 }}>
                     <div
                       style={{

@@ -6,6 +6,7 @@ import {
   MIN_PLAYERS,
   NICKNAME_MAX_LENGTH,
   NICKNAME_MIN_LENGTH,
+  normalizeMapId,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   SETTINGS_BOUNDS,
@@ -16,6 +17,10 @@ import { z } from 'zod';
 const roomCodeRegex = new RegExp(`^[${ROOM_CODE_ALPHABET}]{${ROOM_CODE_LENGTH}}$`);
 const hexColorRegex = /^#[0-9a-fA-F]{6}$/;
 const controlCharsRegex = /[\u0000-\u001f\u007f]/;
+
+export const mapIdSchema = z
+  .enum(['classic-metro', 'corporate-empire', 'luxury-empire', 'global-capitals'])
+  .transform((val) => normalizeMapId(val));
 
 export const roomCodeSchema = z
   .string()
@@ -95,7 +100,7 @@ export const updateBotDifficultySchema = authEnvelopeSchema.extend({
 
 export const matchmakingJoinSchema = z.object({
   nickname: nicknameSchema,
-  mapId: z.enum(['classic-metro', 'global-capitals']).default('classic-metro'),
+  mapId: mapIdSchema.default('classic-metro'),
   gameSpeed: z.enum(['NORMAL', 'FAST']).default('NORMAL'),
   targetPlayers: z.number().int().min(MIN_PLAYERS).max(4).default(2),
   preferredColor: colorHexSchema.optional(),
@@ -104,7 +109,7 @@ export const matchmakingJoinSchema = z.object({
 
 export const partialSettingsSchema = z
   .object({
-    mapId: z.enum(['classic-metro', 'global-capitals']).optional(),
+    mapId: mapIdSchema.optional(),
     maxPlayers: z
       .number()
       .int()
@@ -116,14 +121,18 @@ export const partialSettingsSchema = z
       .int()
       .min(SETTINGS_BOUNDS.startingCash.min)
       .max(SETTINGS_BOUNDS.startingCash.max)
-      .refine((v) => v % SETTINGS_BOUNDS.startingCash.step === 0, 'Invalid starting cash step.')
       .optional(),
     passStartBonus: z
       .number()
       .int()
       .min(SETTINGS_BOUNDS.passStartBonus.min)
       .max(SETTINGS_BOUNDS.passStartBonus.max)
-      .refine((v) => v % SETTINGS_BOUNDS.passStartBonus.step === 0, 'Invalid Start bonus step.')
+      .optional(),
+    vacationBaseReward: z
+      .number()
+      .int()
+      .min(SETTINGS_BOUNDS.vacationBaseReward.min)
+      .max(SETTINGS_BOUNDS.vacationBaseReward.max)
       .optional(),
     turnTimerSeconds: z
       .number()

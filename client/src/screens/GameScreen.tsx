@@ -5,23 +5,30 @@ import {
   type GameAction,
   type PrivateRoomSnapshot,
 } from '@capitalloop/shared';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import { CountryFlag } from '../assets/countryFlags';
 import {
   CheckIcon,
+  CloseIcon,
   CopyIcon,
   InfoIcon,
   PaletteIcon,
+  PalmIcon,
   SettingsIcon,
+  SunMoonIcon,
+  TileCategoryIcon,
   TradeArrowsIcon,
 } from '../assets/icons';
 import { GameBoard } from '../board/GameBoard';
+import { HouseIndicators } from '../board/HouseIndicators';
 import { ActionBar } from '../components/ActionBar';
 import { ActivityLog } from '../components/ActivityLog';
 import { AudioControlPopover } from '../components/AudioControlPopover';
 import { ChatPanel } from '../components/ChatPanel';
 import { PlayerListPanel } from '../components/PlayerListPanel';
 import { SettingsPanel } from '../components/SettingsPanel';
+import { TradeNotificationBanner } from '../components/TradeNotificationBanner';
 import { useCountdownSeconds } from '../hooks/useTurnTimer';
 import type { InfoModalTab } from '../modals/AboutLegalModal';
 import { AuctionModal } from '../modals/AuctionModal';
@@ -34,13 +41,25 @@ import { MortgageModal } from '../modals/MortgageModal';
 import { PropertyDeedModal } from '../modals/PropertyDeedModal';
 import { TaxModal } from '../modals/TaxModal';
 import { TradeModal } from '../modals/TradeModal';
-import type { ActiveModalState, MobileDrawerTab } from '../types/ui';
+import type { ThemeMode } from '../types/theme';
+import type {
+  ActiveModalState,
+  MobileDrawerTab,
+  TradeAlertBannerState,
+  VacationRewardNotice,
+} from '../types/ui';
 
 interface GameScreenProps {
   room: PrivateRoomSnapshot;
   gameState: ClientGameState;
   myPlayerId: string;
   isRollingDice: boolean;
+  themeMode: ThemeMode;
+  tradeBanner: TradeAlertBannerState | null;
+  vacationNotice: VacationRewardNotice | null;
+  onDismissTradeBanner: () => void;
+  onDismissVacationNotice: () => void;
+  onToggleTheme: () => void;
   onAction: (action: GameAction) => Promise<boolean>;
   onSendChat: (text: string) => Promise<boolean>;
   onReturnToLobby: () => Promise<void>;
@@ -55,6 +74,12 @@ export function GameScreen({
   gameState,
   myPlayerId,
   isRollingDice,
+  themeMode,
+  tradeBanner,
+  vacationNotice,
+  onDismissTradeBanner,
+  onDismissVacationNotice,
+  onToggleTheme,
   onAction,
   onSendChat,
   onReturnToLobby,
@@ -74,18 +99,42 @@ export function GameScreen({
   const currentPlayerId = gameState.turnOrder[gameState.currentPlayerIndex] ?? '';
   const currentPlayer = gameState.players[currentPlayerId];
   const isMyTurn = currentPlayerId === myPlayerId;
-  const remainingSeconds = useCountdownSeconds(gameState.turnDeadlineAt);
+  const activeDeadline = gameState.phase === 'GAME_OVER' ? null : gameState.turnDeadlineAt;
+  const remainingSeconds = useCountdownSeconds(activeDeadline, gameState.serverNow);
   const inviteUrl = `${window.location.origin}/join/${room.roomCode}`;
 
-  const myProperties = Object.values(gameState.properties)
-    .filter((p) => p.ownerId === myPlayerId)
-    .sort((a, b) => a.tileId - b.tileId);
-
-  const pendingTrades = gameState.trades.filter(
-    (t) => t.status === 'PENDING' && (t.proposerId === myPlayerId || t.recipientId === myPlayerId),
+  const myProperties = useMemo(
+    () =>
+      Object.values(gameState.properties)
+        .filter((p) => p.ownerId === myPlayerId)
+        .sort((a, b) => a.tileId - b.tileId),
+    [gameState.properties, myPlayerId],
   );
 
-  // Automatically close voluntary modals if game ends
+  const pendingTrades = useMemo(
+    () =>
+      gameState.trades.filter(
+        (t) => t.status === 'PENDING' && (t.proposerId === myPlayerId || t.recipientId === myPlayerId),
+      ),
+    [gameState.trades, myPlayerId],
+  );
+
+  const handleInspectTile = useCallback((tileId: number) => {
+    setModal({ kind: 'DEED', tileId });
+  }, []);
+
+  const handleOpenMortgage = useCallback(() => {
+    setModal({ kind: 'MORTGAGE' });
+  }, []);
+
+  const handleQuickTrade = useCallback((targetPlayerId: string) => {
+    setModal({ kind: 'TRADE_CREATE', targetPlayerId });
+  }, []);
+
+  const handleInspectTrade = useCallback((tradeId: string) => {
+    setModal({ kind: 'TRADE_VIEW', tradeId });
+  }, []);
+
   useEffect(() => {
     if (gameState.phase === 'GAME_OVER') {
       setModal({ kind: 'NONE' });
@@ -128,7 +177,7 @@ export function GameScreen({
     Boolean(gameState.pendingTax) &&
     gameState.pendingTax?.playerId === myPlayerId;
 
-  // Compact non-blocking event notification for Cards, Taxes, and Prison status
+  // Compact non-blocking inline event priority: Card / Tax -> Trade Notification -> Vacation Cash Reward -> Prison Notice
   let activeEventBanner: ReactNode = null;
   if (isCardBannerActive && gameState.pendingCard) {
     activeEventBanner = (
@@ -141,6 +190,43 @@ export function GameScreen({
     );
   } else if (isMyTaxBannerActive && gameState.pendingTax) {
     activeEventBanner = <TaxModal pendingTax={gameState.pendingTax} onAction={onAction} />;
+  } else if (tradeBanner) {
+    activeEventBanner = (
+      <TradeNotificationBanner
+        banner={tradeBanner}
+        gameState={gameState}
+        myPlayerId={myPlayerId}
+        onInspectTrade={handleInspectTrade}
+        onDismiss={onDismissTradeBanner}
+      />
+    );
+  } else if (vacationNotice) {
+    activeEventBanner = (
+      <div className="inline-event-banner event-vacation" role="status" aria-live="polite">
+        <div className="inline-event-icon" aria-hidden="true">
+          <PalmIcon size={18} />
+        </div>
+        <div className="inline-event-copy">
+          <div className="inline-event-eyebrow">Vacation Cash Reward</div>
+          <div className="inline-event-title">
+            {vacationNotice.playerName} received +${vacationNotice.amount.toLocaleString()}!
+          </div>
+          <p className="inline-event-desc">
+            Credited automatically to their balance upon landing on Vacation.
+          </p>
+        </div>
+        <div className="inline-event-actions">
+          <button
+            type="button"
+            className="icon-btn inline-event-dismiss"
+            onClick={onDismissVacationNotice}
+            aria-label="Dismiss vacation reward notice"
+          >
+            <CloseIcon size={12} />
+          </button>
+        </div>
+      </div>
+    );
   } else if (showJailNotice && me) {
     activeEventBanner = (
       <JailModal
@@ -166,7 +252,7 @@ export function GameScreen({
               {isMyTurn ? 'Your Turn' : `${currentPlayer?.nickname ?? 'Player'}'s Turn`}
             </div>
             <div className="mobile-hud-meta">
-              <span className="mobile-hud-cash">${me?.cash ?? 0}</span>
+              <span className="mobile-hud-cash">${(me?.cash ?? 0).toLocaleString()}</span>
               <span>• T{gameState.turnNumber}</span>
               {remainingSeconds !== null && (
                 <span className={remainingSeconds <= 10 ? 'mobile-hud-urgent' : ''}>
@@ -202,6 +288,15 @@ export function GameScreen({
                 <TradeArrowsIcon size={13} />
               </button>
             )}
+          <button
+            type="button"
+            className="icon-btn mobile-hud-icon-btn"
+            onClick={onToggleTheme}
+            aria-label="Toggle Light or Dark Theme"
+            title={themeMode === 'dark' ? 'Light Theme' : 'Dark Theme'}
+          >
+            <SunMoonIcon isLight={themeMode === 'light'} size={13} />
+          </button>
           <AudioControlPopover compact />
           <button
             type="button"
@@ -210,14 +305,6 @@ export function GameScreen({
             aria-label="View room settings"
           >
             <SettingsIcon size={13} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn mobile-hud-icon-btn"
-            onClick={onOpenTheme}
-            aria-label="Customize theme"
-          >
-            <PaletteIcon size={13} />
           </button>
         </div>
       </header>
@@ -229,20 +316,27 @@ export function GameScreen({
         }`}
       >
         <div className="panel-card game-brand-bar">
-          <div className="brand-wordmark">
-            CAPITAL<span>LOOP</span>
-          </div>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <CapitalLoopLogo variant="compact" size={28} />
+          <div style={{ display: 'flex', gap: 5 }}>
+            <button
+              type="button"
+              className="icon-btn"
+              title={themeMode === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+              onClick={onToggleTheme}
+              aria-label="Toggle theme"
+            >
+              <SunMoonIcon isLight={themeMode === 'light'} size={14} />
+            </button>
             <button
               type="button"
               className="icon-btn"
               title="About & Rules"
               onClick={() => onOpenInfo('rules')}
             >
-              <InfoIcon size={15} />
+              <InfoIcon size={14} />
             </button>
             <button type="button" className="icon-btn" title="Theme Customizer" onClick={onOpenTheme}>
-              <PaletteIcon size={15} />
+              <PaletteIcon size={14} />
             </button>
             <AudioControlPopover />
           </div>
@@ -272,7 +366,7 @@ export function GameScreen({
               onClick={() => setModal({ kind: 'SETTINGS_VIEW' })}
             >
               <SettingsIcon size={13} />
-              View room settings
+              View settings
             </button>
             <button
               type="button"
@@ -296,7 +390,7 @@ export function GameScreen({
         )}
       </aside>
 
-      {/* CENTER STAGE: Protected Existing Monopoly Board */}
+      {/* CENTER STAGE: Responsive 3-Board Glassmorphism Arena */}
       <main className={`game-board-stage ${mobileTab === 'board' ? '' : 'mobile-hidden'}`}>
         <GameBoard
           gameState={gameState}
@@ -306,12 +400,12 @@ export function GameScreen({
           inlineEventBanner={activeEventBanner}
           bannerHandlesPhaseAction={bannerHandlesPhaseAction}
           onAction={onAction}
-          onInspectTile={(tileId) => setModal({ kind: 'DEED', tileId })}
-          onOpenMortgage={() => setModal({ kind: 'MORTGAGE' })}
+          onInspectTile={handleInspectTile}
+          onOpenMortgage={handleOpenMortgage}
         />
       </main>
 
-      {/* MOBILE NON-BLOCKING EVENT NOTIFICATION SLOT */}
+      {/* MOBILE NON-BLOCKING EVENT / TRADE / VACATION NOTIFICATION SLOT */}
       {mobileTab === 'board' && activeEventBanner && (
         <div className="mobile-event-slot" aria-live="polite">
           {activeEventBanner}
@@ -325,12 +419,12 @@ export function GameScreen({
             gameState={gameState}
             myPlayerId={myPlayerId}
             onAction={onAction}
-            onOpenMortgage={() => setModal({ kind: 'MORTGAGE' })}
+            onOpenMortgage={handleOpenMortgage}
           />
         </div>
       )}
 
-      {/* RIGHT RAIL: Players List, Bankrupt/Trades, My Properties */}
+      {/* RIGHT RAIL: Players List (with Trade Highlights), Trades, My Properties */}
       <aside
         className={`game-rail rail-right ${mobileTab === 'players' ? 'mobile-active' : 'mobile-hidden'}`}
       >
@@ -338,7 +432,7 @@ export function GameScreen({
           gameState={gameState}
           hostId={room.hostId}
           myPlayerId={myPlayerId}
-          onQuickTrade={(targetPlayerId) => setModal({ kind: 'TRADE_CREATE', targetPlayerId })}
+          onQuickTrade={handleQuickTrade}
         />
 
         <div className="panel-card trades-quick-panel">
@@ -371,16 +465,33 @@ export function GameScreen({
           </div>
 
           {pendingTrades.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 105, overflowY: 'auto' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 130, overflowY: 'auto' }}>
               {pendingTrades.map((trade) => {
                 const proposer = gameState.players[trade.proposerId];
                 const recipient = gameState.players[trade.recipientId];
                 const incoming = trade.recipientId === myPlayerId;
                 return (
-                  <div key={trade.id} className="trade-mini-card">
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {incoming ? `From ${proposer?.nickname}` : `To ${recipient?.nickname}`}
-                    </span>
+                  <div
+                    key={trade.id}
+                    className={`trade-mini-card ${incoming ? 'trade-mini-incoming' : ''}`}
+                  >
+                    <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <span
+                        style={{
+                          fontWeight: 700,
+                          fontSize: '0.76rem',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {proposer?.nickname} → {recipient?.nickname}
+                      </span>
+                      <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                        ${trade.offered.cash} / {trade.offered.propertyIds.length} prop ⇄ $
+                        {trade.requested.cash} / {trade.requested.propertyIds.length} prop
+                      </span>
+                    </div>
                     <button
                       type="button"
                       className={`btn btn-xs ${incoming ? 'btn-success' : 'btn-secondary'}`}
@@ -429,21 +540,26 @@ export function GameScreen({
                         className="color-dot"
                         style={{ background: me?.color ?? 'var(--accent)' }}
                       />
-                      {(tile.type === 'STREET' || tile.type === 'TRANSIT') && (
-                        <CountryFlag code={tile.countryCode} countryName={tile.country} size={15} />
-                      )}
+                      {(tile.type === 'STREET' || tile.type === 'TRANSIT') &&
+                        (tile.countryCode ? (
+                          <CountryFlag code={tile.countryCode} countryName={tile.country} size={15} />
+                        ) : (
+                          <TileCategoryIcon kind={tile.iconKind} size={14} />
+                        ))}
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {tile.name}
                       </span>
                     </span>
-                    <span style={{ fontSize: '0.72rem', color: prop.mortgaged ? '#fb7185' : 'var(--text-secondary)', flexShrink: 0 }}>
-                      {prop.mortgaged
-                        ? 'MORT'
-                        : prop.houses === HOTEL_LEVEL
-                          ? 'Hotel'
-                          : prop.houses > 0
-                            ? `${prop.houses}H`
-                            : ''}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                      {prop.mortgaged ? (
+                        <span style={{ fontSize: '0.7rem', color: '#fb7185', fontWeight: 800 }}>MORT</span>
+                      ) : prop.houses > 0 ? (
+                        prop.houses >= HOTEL_LEVEL ? (
+                          <HouseIndicators houses={HOTEL_LEVEL} />
+                        ) : (
+                          <HouseIndicators houses={prop.houses} />
+                        )
+                      ) : null}
                     </span>
                   </button>
                 );
@@ -561,6 +677,7 @@ export function GameScreen({
             settings={room.settings}
             editable={false}
             currentPlayerCount={room.players.length}
+            compactBoards
           />
           <div className="modal-actions">
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setModal({ kind: 'NONE' })}>

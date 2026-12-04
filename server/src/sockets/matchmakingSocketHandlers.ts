@@ -1,11 +1,13 @@
 import type { ClientToServerEvents, ServerToClientEvents } from '@capitalloop/shared';
 import type { Server, Socket } from 'socket.io';
-import type { GameController } from '../game/gameController';
+import {
+  QUICK_MATCH_SETUP_TIMEOUT_MS,
+  type GameController,
+} from '../game/gameController';
 import type { MatchmakingManager } from '../rooms/matchmakingManager';
 import type { RoomManager } from '../rooms/roomManager';
 import type { SlidingWindowRateLimiter } from '../security/rateLimiter';
 import { matchmakingJoinSchema } from '../security/validators';
-import type { DiscordService } from '../services/discordService';
 import { getSocketClientIp } from './roomSocketHandlers';
 
 export function registerMatchmakingSocketHandlers(
@@ -16,7 +18,6 @@ export function registerMatchmakingSocketHandlers(
   gameController: GameController,
   joinRateLimiter: SlidingWindowRateLimiter,
   trustProxy = 0,
-  discordService?: DiscordService,
 ): void {
   const clientIp = getSocketClientIp(socket, trustProxy);
 
@@ -63,7 +64,7 @@ export function registerMatchmakingSocketHandlers(
       return;
     }
 
-    // Match formed: join all matched sockets into the isolated Quick Match room and auto-start
+    // Match formed: place all matched players into the MATCH_SETUP settings confirmation stage
     const { roomCode, assignments } = outcome.match;
     for (const assignment of assignments) {
       const peerSocket = io.sockets.sockets.get(assignment.socketId);
@@ -72,20 +73,18 @@ export function registerMatchmakingSocketHandlers(
       }
     }
 
-    const started = gameController.startMatchedGame(roomCode);
     const record = roomManager.getRoomRecord(roomCode);
-    if (!started.ok || !record) {
+    if (!record) {
       ack({
         ok: false,
         code: 'MATCH_START_FAILED',
-        error: 'Failed to launch Quick Match. Please try again.',
+        error: 'Failed to prepare Quick Match room. Please try again.',
       });
       return;
     }
 
+    gameController.scheduleQuickMatchSetupTimeout(roomCode, QUICK_MATCH_SETUP_TIMEOUT_MS);
     const snapshot = roomManager.toSnapshot(record);
-    const hostName = record.players[0]?.nickname ?? 'Player';
-    discordService?.notifyRoomCreated(hostName, 'PUBLIC_MATCH');
 
     for (const assignment of assignments) {
       const peerSocket = io.sockets.sockets.get(assignment.socketId);

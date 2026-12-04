@@ -1,17 +1,17 @@
 :root,
 [data-theme='dark'] {
-  --bg-main: #0c0e1a;
-  --bg-surface: rgba(22, 26, 44, 0.78);
-  --bg-surface-solid: #161a2c;
-  --bg-surface-elevated: rgba(34, 40, 66, 0.72);
-  --bg-board: #111526;
+  --bg-main: #0b0f1c;
+  --bg-surface: rgba(20, 26, 46, 0.84);
+  --bg-surface-solid: #141a2e;
+  --bg-surface-elevated: rgba(30, 38, 64, 0.78);
+  --bg-board: #0f1526;
   --bg-tile: rgba(255, 255, 255, 0.085);
   --bg-tile-hover: rgba(255, 255, 255, 0.14);
 
-  /* Unified Glassmorphism Tokens */
+  /* Unified Frosted Glassmorphism Tokens (Dark) */
   --glass-tile-bg: linear-gradient(
     155deg,
-    rgba(255, 255, 255, 0.125) 0%,
+    rgba(255, 255, 255, 0.12) 0%,
     rgba(255, 255, 255, 0.045) 100%
   );
   --glass-tile-bg-hover: linear-gradient(
@@ -21,88 +21,90 @@
   );
   --glass-tile-border: rgba(255, 255, 255, 0.16);
   --glass-tile-border-hover: rgba(255, 255, 255, 0.34);
-  --glass-tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 12px rgba(0, 0, 0, 0.24);
-  --glass-meta-bg: rgba(255, 255, 255, 0.06);
-  --glass-meta-border: rgba(255, 255, 255, 0.1);
-  --glass-banner-bg: rgba(18, 22, 38, 0.86);
-  --glass-blur: blur(12px);
+  --glass-tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 12px rgba(0, 0, 0, 0.26);
+  --glass-meta-bg: rgba(255, 255, 255, 0.065);
+  --glass-meta-border: rgba(255, 255, 255, 0.11);
+  --glass-banner-bg: rgba(16, 22, 40, 0.9);
+  --glass-blur: blur(10px);
 
-  --border-subtle: rgba(255, 255, 255, 0.12);
-  --border-strong: rgba(255, 255, 255, 0.22);
+  --border-subtle: rgba(148, 163, 184, 0.16);
+  --border-strong: rgba(148, 163, 184, 0.28);
 
   --text-primary: #f8fafc;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
 
-  --accent: #8b5cf6;
-  --btn-primary: #7c4dff;
-  --btn-primary-hover: #6c3ef0;
+  --accent: #6366f1;
+  --btn-primary: #4f46e5;
+  --btn-primary-hover: #4338ca;
   --btn-danger: #e11d48;
-  --btn-success: #10b981;
-  --btn-warning: #f59e0b;
+  --btn-success: #059669;
+  --btn-warning: #d97706;
 
-  /* Preserved for Deed Modal / List Metadata Compatibility */
-  --group-brown: #9a5b3b;
-  --group-lightBlue: #38bdf8;
-  --group-pink: #ec4899;
-  --group-orange: #f97316;
-  --group-red: #ef4444;
-  --group-yellow: #eab308;
-  --group-green: #22c55e;
-  --group-darkBlue: #6366f1;
+  /* Balanced Property Set Accents (Deed / Trade / List Badges) */
+  --group-brown: #a16207;
+  --group-lightBlue: #0ea5e9;
+  --group-pink: #db2777;
+  --group-orange: #ea580c;
+  --group-red: #dc2626;
+  --group-yellow: #ca8a04;
+  --group-green: #16a34a;
+  --group-darkBlue: #4f46e5;
 
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-pill: 999px;
 
-  --shadow-panel: 0 10px 28px rgba(0, 0, 0, 0.36);
-  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.65);
-  --shadow-glow: 0 0 20px rgba(124, 77, 255, 0.34);
+  --shadow-panel: 0 8px 24px rgba(0, 0, 0, 0.32);
+  --shadow-modal: 0 22px 56px rgba(0, 0, 0, 0.62);
+  --shadow-glow: 0 0 16px rgba(99, 102, 241, 0.24);
 }
 
 [data-theme='light'] {
-  --bg-main: #e8edf7;
-  --bg-surface: rgba(255, 255, 255, 0.84);
+  /* Refined Alabaster-Slate Aesthetic — Calm, Crisp, Zero Harsh Glare */
+  --bg-main: #f2f4f9;
+  --bg-surface: rgba(255, 255, 255, 0.92);
   --bg-surface-solid: #ffffff;
-  --bg-surface-elevated: rgba(241, 245, 255, 0.88);
-  --bg-board: #dfe6f5;
-  --bg-tile: rgba(255, 255, 255, 0.68);
-  --bg-tile-hover: rgba(255, 255, 255, 0.86);
+  --bg-surface-elevated: #f1f5f9;
+  --bg-board: #e4eaf4;
+  --bg-tile: rgba(255, 255, 255, 0.82);
+  --bg-tile-hover: rgba(255, 255, 255, 0.98);
 
+  /* Unified Frosted Glassmorphism Tokens (Light) */
   --glass-tile-bg: linear-gradient(
     155deg,
-    rgba(255, 255, 255, 0.8) 0%,
-    rgba(241, 245, 255, 0.56) 100%
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(241, 245, 252, 0.78) 100%
   );
   --glass-tile-bg-hover: linear-gradient(
     155deg,
-    rgba(255, 255, 255, 0.94) 0%,
-    rgba(241, 245, 255, 0.76) 100%
+    rgba(255, 255, 255, 1) 0%,
+    rgba(238, 242, 255, 0.94) 100%
   );
-  --glass-tile-border: rgba(30, 41, 59, 0.14);
-  --glass-tile-border-hover: rgba(109, 40, 217, 0.36);
-  --glass-tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 3px 10px rgba(15, 23, 42, 0.08);
-  --glass-meta-bg: rgba(15, 23, 42, 0.045);
-  --glass-meta-border: rgba(15, 23, 42, 0.08);
-  --glass-banner-bg: rgba(255, 255, 255, 0.92);
-  --glass-blur: blur(12px);
+  --glass-tile-border: rgba(15, 23, 42, 0.14);
+  --glass-tile-border-hover: rgba(79, 70, 229, 0.42);
+  --glass-tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 2px 8px rgba(15, 23, 42, 0.08);
+  --glass-meta-bg: rgba(15, 23, 42, 0.055);
+  --glass-meta-border: rgba(15, 23, 42, 0.09);
+  --glass-banner-bg: rgba(255, 255, 255, 0.96);
+  --glass-blur: blur(10px);
 
-  --border-subtle: rgba(30, 41, 59, 0.12);
-  --border-strong: rgba(30, 41, 59, 0.22);
+  --border-subtle: rgba(15, 23, 42, 0.11);
+  --border-strong: rgba(15, 23, 42, 0.2);
 
   --text-primary: #0f172a;
   --text-secondary: #334155;
   --text-muted: #64748b;
 
-  --accent: #6d28d9;
-  --btn-primary: #7c3aed;
-  --btn-primary-hover: #6d28d9;
+  --accent: #4f46e5;
+  --btn-primary: #4338ca;
+  --btn-primary-hover: #3730a3;
   --btn-danger: #dc2626;
-  --btn-success: #059669;
-  --btn-warning: #d97706;
+  --btn-success: #047857;
+  --btn-warning: #b45309;
 
-  --shadow-panel: 0 8px 24px rgba(15, 23, 42, 0.09);
-  --shadow-modal: 0 24px 60px rgba(15, 23, 42, 0.22);
-  --shadow-glow: 0 0 16px rgba(124, 58, 237, 0.24);
+  --shadow-panel: 0 6px 20px rgba(15, 23, 42, 0.07);
+  --shadow-modal: 0 20px 52px rgba(15, 23, 42, 0.18);
+  --shadow-glow: 0 0 12px rgba(79, 70, 229, 0.18);
 }

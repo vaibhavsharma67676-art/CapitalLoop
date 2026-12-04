@@ -1,4 +1,5 @@
 import type { CornerTile as CornerTileType } from '@capitalloop/shared';
+import { memo } from 'react';
 import { PalmIcon, PrisonBarsIcon } from '../assets/icons';
 
 interface CornerTileProps {
@@ -8,17 +9,22 @@ interface CornerTileProps {
   passStartBonus: number;
   vacationPot: number;
   vacationPotEnabled: boolean;
+  vacationBaseReward: number;
 }
 
-export function CornerTile({
+export const CornerTile = memo(function CornerTile({
   tile,
   gridColumn,
   gridRow,
   passStartBonus,
   vacationPot,
   vacationPotEnabled,
+  vacationBaseReward,
 }: CornerTileProps) {
   const isStart = tile.type === 'START';
+  const displayVacationReward = vacationPotEnabled
+    ? Math.max(vacationPot, vacationBaseReward)
+    : vacationBaseReward;
 
   return (
     <div
@@ -29,7 +35,7 @@ export function CornerTile({
     >
       {tile.type === 'START' && (
         <>
-          <span className="corner-label">START</span>
+          <span className="corner-label">{tile.shortLabel || 'START'}</span>
           <span className="corner-arrow" aria-hidden="true">
             &raquo;
           </span>
@@ -40,7 +46,7 @@ export function CornerTile({
       {tile.type === 'JAIL' && (
         <>
           <PrisonBarsIcon size={18} />
-          <span className="corner-label">PRISON</span>
+          <span className="corner-label">{tile.shortLabel || 'PRISON'}</span>
           <span className="corner-sub">Visiting</span>
         </>
       )}
@@ -49,8 +55,8 @@ export function CornerTile({
         <>
           <PalmIcon size={18} />
           <span className="corner-label">VACATION</span>
-          {vacationPotEnabled ? (
-            <span className="corner-vacation-pot">${vacationPot}</span>
+          {displayVacationReward > 0 ? (
+            <span className="corner-vacation-pot">+${displayVacationReward}</span>
           ) : (
             <span className="corner-sub">Free Rest</span>
           )}
@@ -68,4 +74,4 @@ export function CornerTile({
       )}
     </div>
   );
-}
+});

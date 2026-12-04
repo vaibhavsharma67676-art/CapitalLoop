@@ -7,9 +7,9 @@ import {
   type TradeOffer,
   type TradeOfferItem,
 } from '@capitalloop/shared';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CountryFlag } from '../assets/countryFlags';
-import { TradeArrowsIcon } from '../assets/icons';
+import { TileCategoryIcon, TradeArrowsIcon } from '../assets/icons';
 import { ModalShell } from './ModalShell';
 
 interface TradeModalProps {
@@ -119,7 +119,7 @@ export function TradeModal({
   };
 
   const handleSubmit = async () => {
-    if (!rightPlayer) return;
+    if (!rightPlayer || busy) return;
     setBusy(true);
     try {
       const ok =
@@ -143,6 +143,7 @@ export function TradeModal({
   };
 
   const handleTradeDecision = async (action: GameAction) => {
+    if (busy) return;
     setBusy(true);
     try {
       const ok = await onAction(action);
@@ -155,11 +156,16 @@ export function TradeModal({
   const title = isCountering
     ? 'Counter Trade Offer'
     : isViewOnly
-      ? 'View Trade'
+      ? `Trade Offer (${existingTrade?.status ?? 'PENDING'})`
       : 'Create Trade Offer';
 
+  const subtitle =
+    leftPlayer && rightPlayer
+      ? `${leftPlayer.nickname} ⇄ ${rightPlayer.nickname}`
+      : undefined;
+
   return (
-    <ModalShell title={title} wide onClose={onClose}>
+    <ModalShell title={title} subtitle={subtitle} wide onClose={onClose}>
       {!isViewOnly && !isCountering && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <label className="setting-label" htmlFor="trade-partner-select" style={{ whiteSpace: 'nowrap' }}>
@@ -176,7 +182,7 @@ export function TradeModal({
           >
             {otherActivePlayers.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.nickname} (${p.cash})
+                {p.nickname} (${p.cash.toLocaleString()})
               </option>
             ))}
           </select>
@@ -185,8 +191,9 @@ export function TradeModal({
 
       {leftPlayer && rightPlayer ? (
         <div className="trade-columns">
-          {/* Left Column */}
           <TradeColumn
+            roleLabel="Offering"
+            roleTone="offered"
             player={leftPlayer}
             gameState={gameState}
             tradableIds={leftTradable}
@@ -197,8 +204,9 @@ export function TradeModal({
             onToggleProperty={(id) => toggleProperty('left', id)}
           />
 
-          {/* Right Column */}
           <TradeColumn
+            roleLabel="Requesting"
+            roleTone="requested"
             player={rightPlayer}
             gameState={gameState}
             tradableIds={rightTradable}
@@ -283,6 +291,8 @@ export function TradeModal({
 }
 
 function TradeColumn({
+  roleLabel,
+  roleTone,
   player,
   gameState,
   tradableIds,
@@ -292,6 +302,8 @@ function TradeColumn({
   onJailCardChange,
   onToggleProperty,
 }: {
+  roleLabel: string;
+  roleTone: 'offered' | 'requested';
   player: ClientGameState['players'][string];
   gameState: ClientGameState;
   tradableIds: number[];
@@ -301,31 +313,79 @@ function TradeColumn({
   onJailCardChange: (cards: number) => void;
   onToggleProperty: (tileId: number) => void;
 }) {
+  const maxCash = Math.max(0, player.cash);
+  const [cashText, setCashText] = useState<string>(String(items.cash));
   const displayTileIds = readOnly ? items.propertyIds : tradableIds;
 
+  useEffect(() => {
+    setCashText(String(items.cash));
+  }, [items.cash]);
+
+  const handleManualCashChange = (raw: string) => {
+    const cleaned = raw.replace(/[^\d]/g, '');
+    setCashText(cleaned);
+    if (cleaned === '') {
+      onCashChange(0);
+      return;
+    }
+    const parsed = Number.parseInt(cleaned, 10);
+    if (!Number.isNaN(parsed)) {
+      onCashChange(Math.max(0, Math.min(maxCash, parsed)));
+    }
+  };
+
+  const handleManualCashBlur = () => {
+    const clamped = Math.max(0, Math.min(maxCash, items.cash));
+    setCashText(String(clamped));
+    onCashChange(clamped);
+  };
+
   return (
-    <div className="trade-side-card">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-        <span className="color-dot" style={{ background: player.color }} />
-        <strong>{player.nickname}</strong>
+    <div className={`trade-side-card trade-side-${roleTone}`}>
+      <div className="trade-side-header">
+        <span className={`trade-side-badge trade-side-badge-${roleTone}`}>{roleLabel}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+          <span className="color-dot" style={{ background: player.color }} />
+          <strong style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {player.nickname}
+          </strong>
+        </div>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-          <span>$0</span>
-          <span>${player.cash}</span>
+          <span>Cash ($0 – ${maxCash.toLocaleString()})</span>
+          <strong>${items.cash.toLocaleString()}</strong>
         </div>
-        <input
-          type="range"
-          className="trade-range-slider"
-          min={0}
-          max={Math.max(0, player.cash)}
-          step={10}
-          disabled={readOnly}
-          value={Math.min(items.cash, Math.max(0, player.cash))}
-          onChange={(e) => onCashChange(Number(e.target.value))}
-        />
-        <span className="trade-cash-pill">${items.cash}</span>
+        <div className="slider-number-row">
+          <input
+            type="range"
+            className="trade-range-slider"
+            min={0}
+            max={maxCash}
+            step={10}
+            disabled={readOnly || maxCash === 0}
+            value={Math.min(items.cash, maxCash)}
+            aria-label={`${player.nickname} cash slider`}
+            onChange={(e) => onCashChange(Number(e.target.value))}
+          />
+          <div className="numeric-input-box">
+            <span className="numeric-input-prefix" aria-hidden="true">
+              $
+            </span>
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              className="input-field numeric-manual-input"
+              disabled={readOnly || maxCash === 0}
+              value={cashText}
+              aria-label={`${player.nickname} exact cash amount`}
+              onChange={(e) => handleManualCashChange(e.target.value)}
+              onBlur={handleManualCashBlur}
+            />
+          </div>
+        </div>
       </div>
 
       {player.jailFreeCards > 0 && (
@@ -369,9 +429,12 @@ function TradeColumn({
               >
                 <span style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                   <span className="color-dot" style={{ background: dotColor }} />
-                  {(tile.type === 'STREET' || tile.type === 'TRANSIT') && (
-                    <CountryFlag code={tile.countryCode} countryName={tile.country} size={15} />
-                  )}
+                  {(tile.type === 'STREET' || tile.type === 'TRANSIT') &&
+                    (tile.countryCode ? (
+                      <CountryFlag code={tile.countryCode} countryName={tile.country} size={15} />
+                    ) : (
+                      <TileCategoryIcon kind={tile.iconKind} size={14} />
+                    ))}
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {tile.name}
                   </span>

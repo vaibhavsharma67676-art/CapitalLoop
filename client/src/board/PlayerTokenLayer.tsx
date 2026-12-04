@@ -1,5 +1,5 @@
 import type { PlayerGameState } from '@capitalloop/shared';
-import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState, type RefObject } from 'react';
 import { TokenGlyph } from '../assets/tokenShapes';
 
 interface PlayerTokenLayerProps {
@@ -15,8 +15,8 @@ interface TileCenterMetric {
   height: number;
 }
 
-const CORNER_UNITS = 1.42;
-const TOTAL_GRID_UNITS = CORNER_UNITS + 9 + CORNER_UNITS; // 11.84 (matches board.css)
+const CORNER_UNITS = 1.38;
+const TOTAL_GRID_UNITS = CORNER_UNITS + 9 + CORNER_UNITS; // 11.76 (matches board.css)
 
 function trackCenterPercent(trackIndexZeroBased: number): number {
   if (trackIndexZeroBased === 0) {
@@ -41,10 +41,6 @@ export function getTileGridCoords(tileId: number): { colIndex: number; rowIndex:
   return { colIndex: 0, rowIndex: 40 - tileId };
 }
 
-/**
- * Arranges multiple players occupying the same tile in a compact, balanced circular formation
- * inside the exact center of the tile so tokens remain inside tile bounds and avoid heavy overlap.
- */
 function getFormationOffsetPx(
   peerIndex: number,
   peerCount: number,
@@ -67,7 +63,7 @@ function getFormationOffsetPx(
   return [Math.cos(angle) * rx, Math.sin(angle) * ry];
 }
 
-export function PlayerTokenLayer({
+export const PlayerTokenLayer = memo(function PlayerTokenLayer({
   players,
   currentPlayerId,
   boardGridRef,
@@ -90,8 +86,6 @@ export function PlayerTokenLayer({
       const tileId = Number.parseInt(idRaw, 10);
       if (Number.isNaN(tileId)) return;
 
-      // Measure the inner tile body when present so tokens center inside the playable
-      // tile surface rather than overlapping the outer price/house bar.
       const bodyEl = tileEl.querySelector<HTMLElement>('[data-tile-body]') ?? tileEl;
       const rect = bodyEl.getBoundingClientRect();
 
@@ -133,14 +127,16 @@ export function PlayerTokenLayer({
     };
   }, [boardGridRef, measureTiles]);
 
-  const activePlayers = players.filter((p) => !p.isBankrupt);
-
-  const occupantsByTile = new Map<number, PlayerGameState[]>();
-  for (const player of activePlayers) {
-    const list = occupantsByTile.get(player.position) ?? [];
-    list.push(player);
-    occupantsByTile.set(player.position, list);
-  }
+  const { activePlayers, occupantsByTile } = useMemo(() => {
+    const active = players.filter((p) => !p.isBankrupt);
+    const grouped = new Map<number, PlayerGameState[]>();
+    for (const player of active) {
+      const list = grouped.get(player.position) ?? [];
+      list.push(player);
+      grouped.set(player.position, list);
+    }
+    return { activePlayers: active, occupantsByTile: grouped };
+  }, [players]);
 
   return (
     <div className="token-overlay-layer" aria-label="Player positions">
@@ -173,7 +169,6 @@ export function PlayerTokenLayer({
           );
         }
 
-        // Instant grid-based fallback before initial ResizeObserver pass
         const { colIndex, rowIndex } = getTileGridCoords(player.position);
         const baseLeft = trackCenterPercent(colIndex);
         const baseTop = trackCenterPercent(rowIndex);
@@ -195,4 +190,4 @@ export function PlayerTokenLayer({
       })}
     </div>
   );
-}
+});

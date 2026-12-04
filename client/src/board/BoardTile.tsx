@@ -1,13 +1,19 @@
 import {
-  isPurchasableTile,
   HOTEL_LEVEL,
+  isPurchasableTile,
   type BoardTile as BoardTileData,
   type PlayerGameState,
   type PropertyState,
 } from '@capitalloop/shared';
-import type { CSSProperties } from 'react';
+import { memo, type CSSProperties } from 'react';
 import { CountryFlag } from '../assets/countryFlags';
-import { ChestIcon, PlaneIcon, SolarSunIcon, WaterDropIcon } from '../assets/icons';
+import {
+  ChestIcon,
+  PlaneIcon,
+  SolarSunIcon,
+  TileCategoryIcon,
+  WaterDropIcon,
+} from '../assets/icons';
 import { HouseIndicators } from './HouseIndicators';
 
 export type BoardEdge = 'top' | 'right' | 'bottom' | 'left';
@@ -22,7 +28,7 @@ interface BoardTileProps {
   onInspect: (tileId: number) => void;
 }
 
-export function BoardTile({
+export const BoardTile = memo(function BoardTile({
   tile,
   edge,
   gridColumn,
@@ -59,13 +65,14 @@ export function BoardTile({
     <button
       type="button"
       data-tile-id={tile.id}
+      data-owned={isOwned ? 'true' : 'false'}
       className={`board-tile tile-edge-${edge} ${isOwned ? 'tile-owned' : ''} ${mortgaged ? 'mortgaged' : ''}`}
       style={tileStyle}
       onClick={() => onInspect(tile.id)}
       title={tooltipText}
       aria-label={tooltipText}
     >
-      {/* Top Frosted Meta Bar: Shows Progressive Houses/Hotel when built, otherwise Price/Tax */}
+      {/* Top Frosted Meta Bar: Progressive SVG Houses/Hotel when built, otherwise Price/Tax */}
       {(purchasable || tile.type === 'TAX') && (
         <div className="tile-meta-bar">
           {houses > 0 ? (
@@ -97,15 +104,23 @@ export function BoardTile({
         {tile.type === 'TRANSIT' && (
           <>
             <div className="tile-flag-title-row">
-              <CountryFlag
-                code={tile.countryCode}
-                countryName={tile.country}
-                size={13}
-                className="country-flag-svg tile-flag"
-              />
-              <span className="tile-glass-icon-badge" aria-hidden="true">
-                <PlaneIcon size={9} />
-              </span>
+              {tile.countryCode ? (
+                <CountryFlag
+                  code={tile.countryCode}
+                  countryName={tile.country}
+                  size={14}
+                  className="country-flag-svg tile-flag"
+                />
+              ) : (
+                <span className="tile-glass-icon-badge" aria-hidden="true">
+                  <TileCategoryIcon kind={tile.iconKind ?? 'AIRPORT'} size={11} />
+                </span>
+              )}
+              {tile.countryCode && (
+                <span className="tile-glass-icon-badge" aria-hidden="true">
+                  <PlaneIcon size={9} />
+                </span>
+              )}
             </div>
             <span className="tile-name">{tile.shortLabel}</span>
           </>
@@ -115,9 +130,9 @@ export function BoardTile({
           <>
             <span className="tile-glass-icon-badge tile-utility-badge" aria-hidden="true">
               {tile.utilityKind === 'ELECTRIC' ? (
-                <SolarSunIcon size={11} />
+                <SolarSunIcon size={12} />
               ) : (
-                <WaterDropIcon size={11} />
+                <WaterDropIcon size={12} />
               )}
             </span>
             <span className="tile-name">{tile.shortLabel}</span>
@@ -135,12 +150,22 @@ export function BoardTile({
 
         {tile.type === 'STREET' && (
           <div className="tile-street-content">
-            <CountryFlag
-              code={tile.countryCode}
-              countryName={tile.country}
-              size={14}
-              className="country-flag-svg tile-flag"
-            />
+            {tile.countryCode ? (
+              <CountryFlag
+                code={tile.countryCode}
+                countryName={tile.country}
+                size={14}
+                className="country-flag-svg tile-flag"
+              />
+            ) : (
+              <span
+                className="tile-category-pill"
+                style={{ borderColor: `var(--group-${tile.colorGroup})` }}
+                aria-hidden="true"
+              >
+                <TileCategoryIcon kind={tile.iconKind} size={11} />
+              </span>
+            )}
             <span className="tile-name">{tile.shortLabel}</span>
           </div>
         )}
@@ -153,17 +178,18 @@ export function BoardTile({
         </div>
       )}
 
-      {/* Bottom-Edge Player Ownership Indicator ONLY — Glass Tile Background Remains Untouched */}
+      {/* Thicker Bottom-Edge Player Ownership Indicator ONLY — Glass Background Untouched */}
       {owner && (
         <span
           className="tile-owner-indicator"
           style={{
             backgroundColor: owner.color,
-            boxShadow: `0 0 8px ${owner.color}`,
+            boxShadow: `0 0 10px ${owner.color}aa`,
           }}
           aria-label={`Owned by ${owner.nickname}`}
+          title={`Owned by ${owner.nickname}`}
         />
       )}
     </button>
   );
-}
+});

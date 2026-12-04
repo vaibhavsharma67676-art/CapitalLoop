@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import path from 'node:path';
 import dotenv from 'dotenv';
 
@@ -25,12 +24,6 @@ export interface ServerConfig {
   idleGameTtlMs: number;
   finishedRoomTtlMs: number;
   matchmakingEnabled: boolean;
-  discordClientId: string | null;
-  discordClientSecret: string | null;
-  discordRedirectUri: string | null;
-  discordInviteUrl: string | null;
-  discordWebhookUrl: string | null;
-  discordSessionSecret: string;
   logLevel: LogLevel;
   clientDistPath: string;
 }
@@ -50,11 +43,6 @@ function parseBoolEnv(key: string, fallback: boolean): boolean {
   return fallback;
 }
 
-function parseOptionalString(key: string): string | null {
-  const raw = process.env[key]?.trim();
-  return raw && raw.length > 0 ? raw : null;
-}
-
 function parseLogLevel(raw: string | undefined): LogLevel {
   if (raw === 'debug' || raw === 'info' || raw === 'warn' || raw === 'error') {
     return raw;
@@ -67,19 +55,6 @@ export function loadServerConfig(overrides: Partial<ServerConfig> = {}): ServerC
   const nodeEnv: ServerConfig['nodeEnv'] =
     envRaw === 'production' || envRaw === 'test' ? envRaw : 'development';
 
-  const discordClientId = parseOptionalString('DISCORD_CLIENT_ID');
-  const discordClientSecret = parseOptionalString('DISCORD_CLIENT_SECRET');
-  const discordRedirectUri = parseOptionalString('DISCORD_REDIRECT_URI');
-  const discordOAuthEnabled = Boolean(discordClientId && discordClientSecret && discordRedirectUri);
-
-  const configuredSessionSecret = parseOptionalString('DISCORD_SESSION_SECRET');
-  if (nodeEnv === 'production' && discordOAuthEnabled && !configuredSessionSecret) {
-    throw new Error(
-      'DISCORD_SESSION_SECRET must be set to a persistent random secret in production when Discord OAuth is enabled.',
-    );
-  }
-  const sessionSecret = configuredSessionSecret ?? crypto.randomBytes(32).toString('hex');
-
   const base: ServerConfig = {
     nodeEnv,
     host: process.env.HOST ?? '0.0.0.0',
@@ -89,8 +64,8 @@ export function loadServerConfig(overrides: Partial<ServerConfig> = {}): ServerC
     dataDir: path.resolve(process.cwd(), process.env.DATA_DIR ?? './data'),
     enablePersistence: nodeEnv !== 'test',
     rateLimitWindowMs: parseIntEnv('RATE_LIMIT_WINDOW_MS', 60_000),
-    rateLimitMaxHttpRequests: parseIntEnv('RATE_LIMIT_MAX_HTTP_REQUESTS', 120),
-    socketMaxEventsPerWindow: parseIntEnv('SOCKET_MAX_EVENTS_PER_WINDOW', 60),
+    rateLimitMaxHttpRequests: parseIntEnv('RATE_LIMIT_MAX_HTTP_REQUESTS', 150),
+    socketMaxEventsPerWindow: parseIntEnv('SOCKET_MAX_EVENTS_PER_WINDOW', 90),
     socketWindowMs: parseIntEnv('SOCKET_WINDOW_MS', 10_000),
     lobbyDisconnectTtlMs: parseIntEnv('LOBBY_DISCONNECT_TTL_MS', 120_000),
     hostMigrationTtlMs: parseIntEnv('HOST_MIGRATION_TTL_MS', 90_000),
@@ -98,12 +73,6 @@ export function loadServerConfig(overrides: Partial<ServerConfig> = {}): ServerC
     idleGameTtlMs: parseIntEnv('IDLE_GAME_TTL_MS', 43_200_000),
     finishedRoomTtlMs: parseIntEnv('FINISHED_ROOM_TTL_MS', 1_800_000),
     matchmakingEnabled: parseBoolEnv('MATCHMAKING_ENABLED', true),
-    discordClientId: parseOptionalString('DISCORD_CLIENT_ID'),
-    discordClientSecret: parseOptionalString('DISCORD_CLIENT_SECRET'),
-    discordRedirectUri: parseOptionalString('DISCORD_REDIRECT_URI'),
-    discordInviteUrl: parseOptionalString('DISCORD_INVITE_URL'),
-    discordWebhookUrl: parseOptionalString('DISCORD_WEBHOOK_URL'),
-    discordSessionSecret: sessionSecret,
     logLevel: parseLogLevel(process.env.LOG_LEVEL),
     clientDistPath: path.resolve(__dirname, '../../client/dist'),
   };

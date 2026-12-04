@@ -1,7 +1,7 @@
 import {
   HOTEL_LEVEL,
   type BotDifficulty,
-  type DiscordUserProfile,
+  type ClientGameState,
   type GameAction,
   type GameDomainEvent,
   type MatchmakingPreferences,
@@ -15,9 +15,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_PUBLIC_CONFIG,
-  fetchDiscordSession,
   fetchPublicConfig,
-  logoutDiscordSession,
   type PublicAppConfig,
 } from '../services/publicConfigService';
 import {
@@ -29,7 +27,13 @@ import {
 } from '../services/sessionStorage';
 import { getSocket } from '../services/socketClient';
 import { soundService } from '../services/soundService';
-import type { ToastItem, ToastKind } from '../types/ui';
+import type {
+  ToastItem,
+  ToastKind,
+  TradeAlertBannerState,
+  VacationRewardNotice,
+} from '../types/ui';
+import { syncServerClock } from './useTurnTimer';
 
 export interface GameSessionController {
   isConnected: boolean;
@@ -40,9 +44,12 @@ export interface GameSessionController {
   savedReconnectCreds: RoomSessionCredentials | null;
   matchmakingStatus: MatchmakingStatusPayload | null;
   publicConfig: PublicAppConfig;
-  discordUser: DiscordUserProfile | null;
   toasts: ToastItem[];
+  tradeBanner: TradeAlertBannerState | null;
+  vacationNotice: VacationRewardNotice | null;
   dismissToast: (id: string) => void;
+  dismissTradeBanner: () => void;
+  dismissVacationNotice: () => void;
   pushToast: (kind: ToastKind, message: string) => void;
   createPrivateRoom: (
     nickname: string,
@@ -73,7 +80,6 @@ export interface GameSessionController {
   returnToLobby: () => Promise<void>;
   sendGameAction: (action: GameAction) => Promise<boolean>;
   sendChat: (text: string) => Promise<boolean>;
-  disconnectDiscord: () => Promise<void>;
 }
 
 export function useGameSession(): GameSessionController {
@@ -88,17 +94,39 @@ export function useGameSession(): GameSessionController {
   );
   const [matchmakingStatus, setMatchmakingStatus] = useState<MatchmakingStatusPayload | null>(null);
   const [publicConfig, setPublicConfig] = useState<PublicAppConfig>(DEFAULT_PUBLIC_CONFIG);
-  const [discordUser, setDiscordUser] = useState<DiscordUserProfile | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [tradeBanner, setTradeBanner] = useState<TradeAlertBannerState | null>(null);
+  const [vacationNotice, setVacationNotice] = useState<VacationRewardNotice | null>(null);
 
   const credsRef = useRef<RoomSessionCredentials | null>(null);
   credsRef.current = credentials;
   const prevPlayerCountRef = useRef<number | null>(null);
   const actionInFlightRef = useRef<boolean>(false);
+  const lastToastRef = useRef<{ key: string; at: number }>({ key: '', at: 0 });
+  const lastTradeAlertKeyRef = useRef<string>('');
+  const tradeTimerRef = useRef<number | null>(null);
+  const vacationTimerRef = useRef<number | null>(null);
+  const diceTimerRef = useRef<number | null>(null);
 
+  /**
+   * Deduplicated toast notifier — prevents identical error/warning pop-ups from
+   * stacking 2–3 times if triggered concurrently.
+   */
   const pushToast = useCallback((kind: ToastKind, message: string) => {
-    const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [...prev.slice(-3), { id, kind, message }]);
+    const clean = message.trim();
+    if (!clean) return;
+    const key = `${kind}:${clean}`;
+    const now = Date.now();
+    if (lastToastRef.current.key === key && now - lastToastRef.current.at < 2500) {
+      return;
+    }
+    lastToastRef.current = { key, at: now };
+
+    const id = `toast_${now}_${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => {
+      const deduped = prev.filter((t) => !(t.kind === kind && t.message === clean));
+      return [...deduped.slice(-2), { id, kind, message: clean }];
+    });
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3600);
@@ -108,114 +136,171 @@ export function useGameSession(): GameSessionController {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Load safe public config & optional Discord session on mount
+  const dismissTradeBanner = useCallback(() => {
+    if (tradeTimerRef.current !== null) {
+      window.clearTimeout(tradeTimerRef.current);
+      tradeTimerRef.current = null;
+    }
+    setTradeBanner(null);
+  }, []);
+
+  const dismissVacationNotice = useCallback(() => {
+    if (vacationTimerRef.current !== null) {
+      window.clearTimeout(vacationTimerRef.current);
+      vacationTimerRef.current = null;
+    }
+    setVacationNotice(null);
+  }, []);
+
+  // Load safe public config once on mount
   useEffect(() => {
     let active = true;
     void fetchPublicConfig().then((cfg) => {
       if (active) setPublicConfig(cfg);
     });
-    void fetchDiscordSession().then((user) => {
-      if (!active) return;
-      setDiscordUser(user);
-    });
-
-    const params = new URLSearchParams(window.location.search);
-    const discordFlag = params.get('discord');
-    if (discordFlag === 'connected') {
-      pushToast('success', 'Discord account connected!');
-      window.history.replaceState({}, '', window.location.pathname);
-    } else if (discordFlag === 'error') {
-      pushToast('warning', 'Discord sign-in could not be completed.');
-      window.history.replaceState({}, '', window.location.pathname);
-    }
-
     return () => {
       active = false;
     };
-  }, [pushToast]);
-
-  const playEventSounds = useCallback((events: GameDomainEvent[]) => {
-    const myId = credsRef.current?.playerId;
-
-    for (const ev of events) {
-      switch (ev.type) {
-        case 'DICE_ROLLED':
-          soundService.play('diceRoll');
-          setIsRollingDice(true);
-          window.setTimeout(() => {
-            setIsRollingDice(false);
-            soundService.play('diceLand');
-          }, 480);
-          break;
-        case 'PLAYER_MOVED':
-          if (ev.passedStart && ev.startBonus > 0) {
-            soundService.play('moneyReceive');
-          }
-          break;
-        case 'PROPERTY_BOUGHT':
-          soundService.play('buy');
-          break;
-        case 'RENT_PAID':
-          if (myId && ev.toPlayerId === myId) {
-            soundService.play('moneyReceive');
-          } else {
-            soundService.play('rent');
-          }
-          break;
-        case 'BUILDING_CHANGED':
-          if (ev.delta > 0) {
-            soundService.play(ev.houses >= HOTEL_LEVEL ? 'hotelBuild' : 'houseBuild');
-          } else {
-            soundService.play('moneyReceive');
-          }
-          break;
-        case 'MORTGAGE_CHANGED':
-          soundService.play(ev.mortgaged ? 'mortgage' : 'unmortgage');
-          break;
-        case 'AUCTION_STARTED':
-        case 'AUCTION_BID':
-          soundService.play('auctionBid');
-          break;
-        case 'AUCTION_ENDED':
-          if (ev.winnerId) {
-            soundService.play('auctionWin');
-          }
-          break;
-        case 'CARD_DRAWN':
-          soundService.play(ev.card.deck === 'CHANCE' ? 'surpriseCard' : 'treasuryCard');
-          break;
-        case 'SENT_TO_JAIL':
-          soundService.play('jailEnter');
-          break;
-        case 'RELEASED_FROM_JAIL':
-          soundService.play('jailExit');
-          break;
-        case 'TAX_PAID':
-          soundService.play('moneyDeduct');
-          break;
-        case 'VACATION_POT_WON':
-          soundService.play('moneyReceive');
-          break;
-        case 'TRADE_UPDATED':
-          if (ev.status === 'ACCEPTED') {
-            soundService.play('tradeAccept');
-          } else if (ev.status === 'REJECTED' || ev.status === 'CANCELLED') {
-            soundService.play('tradeReject');
-          } else {
-            soundService.play('tradePropose');
-          }
-          break;
-        case 'PLAYER_BANKRUPT':
-          soundService.play('bankrupt');
-          break;
-        case 'GAME_FINISHED':
-          soundService.play('victory');
-          break;
-        default:
-          break;
-      }
-    }
   }, []);
+
+  // Clear timers on unmount to prevent memory leaks
+  useEffect(() => {
+    return () => {
+      if (tradeTimerRef.current !== null) window.clearTimeout(tradeTimerRef.current);
+      if (vacationTimerRef.current !== null) window.clearTimeout(vacationTimerRef.current);
+      if (diceTimerRef.current !== null) window.clearTimeout(diceTimerRef.current);
+    };
+  }, []);
+
+  const handleDomainEvents = useCallback(
+    (events: GameDomainEvent[], nextState: ClientGameState | null) => {
+      const myId = credsRef.current?.playerId;
+
+      for (const ev of events) {
+        switch (ev.type) {
+          case 'DICE_ROLLED':
+            soundService.play('diceRoll');
+            setIsRollingDice(true);
+            if (diceTimerRef.current !== null) {
+              window.clearTimeout(diceTimerRef.current);
+            }
+            diceTimerRef.current = window.setTimeout(() => {
+              setIsRollingDice(false);
+              soundService.play('diceLand');
+              diceTimerRef.current = null;
+            }, 460);
+            break;
+          case 'PLAYER_MOVED':
+            if (ev.passedStart && ev.startBonus > 0) {
+              soundService.play('moneyReceive');
+            }
+            break;
+          case 'PROPERTY_BOUGHT':
+            soundService.play('buy');
+            break;
+          case 'RENT_PAID':
+            if (myId && ev.toPlayerId === myId) {
+              soundService.play('moneyReceive');
+            } else {
+              soundService.play('rent');
+            }
+            break;
+          case 'BUILDING_CHANGED':
+            if (ev.delta > 0) {
+              soundService.play(ev.houses >= HOTEL_LEVEL ? 'hotelBuild' : 'houseBuild');
+            } else {
+              soundService.play('moneyReceive');
+            }
+            break;
+          case 'MORTGAGE_CHANGED':
+            soundService.play(ev.mortgaged ? 'mortgage' : 'unmortgage');
+            break;
+          case 'AUCTION_STARTED':
+          case 'AUCTION_BID':
+            soundService.play('auctionBid');
+            break;
+          case 'AUCTION_ENDED':
+            if (ev.winnerId) {
+              soundService.play('auctionWin');
+            }
+            break;
+          case 'CARD_DRAWN':
+            soundService.play(ev.card.deck === 'CHANCE' ? 'surpriseCard' : 'treasuryCard');
+            break;
+          case 'SENT_TO_JAIL':
+            soundService.play('jailEnter');
+            break;
+          case 'RELEASED_FROM_JAIL':
+            soundService.play('jailExit');
+            break;
+          case 'TAX_PAID':
+            soundService.play('moneyDeduct');
+            break;
+          case 'VACATION_POT_WON': {
+            soundService.play('moneyReceive');
+            const winnerName = nextState?.players[ev.playerId]?.nickname ?? 'Player';
+            const noticeId = `vac_${Date.now()}_${ev.playerId}`;
+            setVacationNotice({
+              id: noticeId,
+              playerId: ev.playerId,
+              playerName: winnerName,
+              amount: ev.amount,
+            });
+            if (vacationTimerRef.current !== null) {
+              window.clearTimeout(vacationTimerRef.current);
+            }
+            vacationTimerRef.current = window.setTimeout(() => {
+              setVacationNotice((cur) => (cur?.id === noticeId ? null : cur));
+              vacationTimerRef.current = null;
+            }, 4600);
+            break;
+          }
+          case 'TRADE_UPDATED': {
+            if (ev.status === 'ACCEPTED') {
+              soundService.play('tradeAccept');
+            } else if (ev.status === 'REJECTED' || ev.status === 'CANCELLED') {
+              soundService.play('tradeReject');
+            } else {
+              soundService.play('tradePropose');
+            }
+
+            if (nextState) {
+              const trade = nextState.trades.find((t) => t.id === ev.tradeId);
+              const alertKey = `${ev.tradeId}:${ev.status}`;
+              if (trade && lastTradeAlertKeyRef.current !== alertKey) {
+                lastTradeAlertKeyRef.current = alertKey;
+                const bannerId = `tb_${Date.now()}_${ev.tradeId}`;
+                setTradeBanner({
+                  id: bannerId,
+                  trade,
+                  status: ev.status,
+                });
+                if (tradeTimerRef.current !== null) {
+                  window.clearTimeout(tradeTimerRef.current);
+                }
+                // Keep pending incoming trades visible longer; auto-dismiss resolved trades
+                const autoHideMs = ev.status === 'PROPOSED' ? 12000 : 5200;
+                tradeTimerRef.current = window.setTimeout(() => {
+                  setTradeBanner((cur) => (cur?.id === bannerId ? null : cur));
+                  tradeTimerRef.current = null;
+                }, autoHideMs);
+              }
+            }
+            break;
+          }
+          case 'PLAYER_BANKRUPT':
+            soundService.play('bankrupt');
+            break;
+          case 'GAME_FINISHED':
+            soundService.play('victory');
+            break;
+          default:
+            break;
+        }
+      }
+    },
+    [],
+  );
 
   const reconnectRoom = useCallback(
     async (creds: RoomSessionCredentials): Promise<boolean> => {
@@ -240,6 +325,7 @@ export function useGameSession(): GameSessionController {
               resolve(false);
               return;
             }
+            syncServerClock(res.data.room.serverNow);
             saveRoomCredentials(creds);
             setCredentials(creds);
             setSavedReconnectCreds(creds);
@@ -268,6 +354,7 @@ export function useGameSession(): GameSessionController {
     };
 
     const onRoomState = (snapshot: PrivateRoomSnapshot) => {
+      syncServerClock(snapshot.serverNow);
       if (prevPlayerCountRef.current !== null) {
         if (snapshot.players.length > prevPlayerCountRef.current) {
           soundService.play('playerJoin');
@@ -281,18 +368,21 @@ export function useGameSession(): GameSessionController {
 
     const onGameState = (payload: {
       roomCode: string;
-      gameState: PrivateRoomSnapshot['gameState'];
+      gameState: ClientGameState;
       events: GameDomainEvent[];
+      serverNow?: number;
     }) => {
+      syncServerClock(payload.serverNow ?? payload.gameState.serverNow);
       setRoom((prev) => {
         if (!prev || prev.roomCode !== payload.roomCode) return prev;
         return {
           ...prev,
-          status: payload.gameState?.phase === 'GAME_OVER' ? 'FINISHED' : 'IN_GAME',
+          status: payload.gameState.phase === 'GAME_OVER' ? 'FINISHED' : 'IN_GAME',
           gameState: payload.gameState,
+          serverNow: payload.serverNow ?? prev.serverNow,
         };
       });
-      playEventSounds(payload.events);
+      handleDomainEvents(payload.events, payload.gameState);
     };
 
     const onChatMessage = (message: PrivateRoomSnapshot['chat'][number]) => {
@@ -308,6 +398,8 @@ export function useGameSession(): GameSessionController {
       setCredentials(null);
       setSavedReconnectCreds(null);
       setRoom(null);
+      dismissTradeBanner();
+      dismissVacationNotice();
       prevPlayerCountRef.current = null;
       soundService.play('error');
       pushToast('error', payload.reason);
@@ -333,6 +425,7 @@ export function useGameSession(): GameSessionController {
       credentials: RoomSessionCredentials;
       room: PrivateRoomSnapshot;
     }) => {
+      syncServerClock(payload.room.serverNow);
       saveRoomCredentials(payload.credentials);
       setCredentials(payload.credentials);
       setSavedReconnectCreds(payload.credentials);
@@ -341,7 +434,12 @@ export function useGameSession(): GameSessionController {
       setRoom(payload.room);
       window.history.replaceState({}, '', `/room/${payload.credentials.roomCode}`);
       soundService.play('playerJoin');
-      pushToast('success', 'Quick Match found! Game starting...');
+      pushToast(
+        'success',
+        payload.room.status === 'MATCH_SETUP'
+          ? 'Quick Match found! Review settings and click Ready.'
+          : 'Quick Match found! Starting game...',
+      );
     };
 
     socket.on('connect', onConnect);
@@ -365,7 +463,7 @@ export function useGameSession(): GameSessionController {
       socket.off('matchmaking:status', onMatchmakingStatus);
       socket.off('matchmaking:matched', onMatchmakingMatched);
     };
-  }, [playEventSounds, pushToast, reconnectRoom, socket]);
+  }, [dismissTradeBanner, dismissVacationNotice, handleDomainEvents, pushToast, reconnectRoom, socket]);
 
   // Auto-reconnect if browser URL is /room/:code and matching credentials exist
   useEffect(() => {
@@ -406,6 +504,7 @@ export function useGameSession(): GameSessionController {
               resolve(false);
               return;
             }
+            syncServerClock(res.data.room.serverNow);
             saveRoomCredentials(res.data.credentials);
             setCredentials(res.data.credentials);
             setSavedReconnectCreds(res.data.credentials);
@@ -458,6 +557,7 @@ export function useGameSession(): GameSessionController {
               resolve(false);
               return;
             }
+            syncServerClock(res.data.room.serverNow);
             saveRoomCredentials(res.data.credentials);
             setCredentials(res.data.credentials);
             setSavedReconnectCreds(res.data.credentials);
@@ -482,7 +582,10 @@ export function useGameSession(): GameSessionController {
       return new Promise<boolean>((resolve) => {
         socket.emit(
           'matchmaking:join',
-          { ...prefs, nickname: prefs.nickname.trim() },
+          {
+            ...prefs,
+            nickname: prefs.nickname.trim(),
+          },
           (res) => {
             setIsBusy(false);
             if (!res.ok) {
@@ -545,13 +648,14 @@ export function useGameSession(): GameSessionController {
         setCredentials(null);
         setSavedReconnectCreds(null);
         setRoom(null);
+        dismissTradeBanner();
+        dismissVacationNotice();
         prevPlayerCountRef.current = null;
         window.history.replaceState({}, '', '/');
-        soundService.play('playerLeave');
         resolve();
       });
     });
-  }, [requireAuth, socket]);
+  }, [dismissTradeBanner, dismissVacationNotice, requireAuth, socket]);
 
   const setReady = useCallback(
     async (isReady: boolean) => {
@@ -682,11 +786,14 @@ export function useGameSession(): GameSessionController {
     if (!auth) return;
     await new Promise<void>((resolve) => {
       socket.emit('room:returnToLobby', auth, (res) => {
-        handleAckError(res);
+        if (handleAckError(res)) {
+          dismissTradeBanner();
+          dismissVacationNotice();
+        }
         resolve();
       });
     });
-  }, [handleAckError, requireAuth, socket]);
+  }, [dismissTradeBanner, dismissVacationNotice, handleAckError, requireAuth, socket]);
 
   const sendGameAction = useCallback(
     async (action: GameAction): Promise<boolean> => {
@@ -696,7 +803,7 @@ export function useGameSession(): GameSessionController {
       return new Promise<boolean>((resolve) => {
         const timeoutId = window.setTimeout(() => {
           actionInFlightRef.current = false;
-          pushToast('warning', 'Action timed out. Syncing with server...');
+          pushToast('warning', 'Action timed out. Re-syncing state...');
           resolve(false);
         }, 8000);
 
@@ -723,14 +830,6 @@ export function useGameSession(): GameSessionController {
     [handleAckError, requireAuth, socket],
   );
 
-  const disconnectDiscord = useCallback(async () => {
-    const ok = await logoutDiscordSession();
-    if (ok) {
-      setDiscordUser(null);
-      pushToast('info', 'Discord account disconnected.');
-    }
-  }, [pushToast]);
-
   return {
     isConnected,
     isBusy,
@@ -740,9 +839,12 @@ export function useGameSession(): GameSessionController {
     savedReconnectCreds,
     matchmakingStatus,
     publicConfig,
-    discordUser,
     toasts,
+    tradeBanner,
+    vacationNotice,
     dismissToast,
+    dismissTradeBanner,
+    dismissVacationNotice,
     pushToast,
     createPrivateRoom,
     joinPrivateRoom,
@@ -762,6 +864,5 @@ export function useGameSession(): GameSessionController {
     returnToLobby,
     sendGameAction,
     sendChat,
-    disconnectDiscord,
   };
 }

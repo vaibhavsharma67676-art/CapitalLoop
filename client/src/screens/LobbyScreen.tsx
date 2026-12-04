@@ -9,6 +9,7 @@ import {
   type TokenShapeId,
 } from '@capitalloop/shared';
 import { useState } from 'react';
+import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import {
   CheckIcon,
   CopyIcon,
@@ -17,6 +18,7 @@ import {
   LockIcon,
   PaletteIcon,
   RobotIcon,
+  SunMoonIcon,
   UnlockIcon,
 } from '../assets/icons';
 import { TokenGlyph } from '../assets/tokenShapes';
@@ -24,10 +26,13 @@ import { AudioControlPopover } from '../components/AudioControlPopover';
 import { ChatPanel } from '../components/ChatPanel';
 import { SettingsPanel } from '../components/SettingsPanel';
 import type { InfoModalTab } from '../modals/AboutLegalModal';
+import type { ThemeMode } from '../types/theme';
 
 interface LobbyScreenProps {
   room: PrivateRoomSnapshot;
   myPlayerId: string;
+  themeMode: ThemeMode;
+  onToggleTheme: () => void;
   onSetReady: (isReady: boolean) => Promise<void>;
   onUpdateProfile: (updates: { color?: string; tokenShape?: TokenShapeId }) => Promise<void>;
   onUpdateSettings: (patch: PartialGameSettings) => Promise<void>;
@@ -47,6 +52,8 @@ interface LobbyScreenProps {
 export function LobbyScreen({
   room,
   myPlayerId,
+  themeMode,
+  onToggleTheme,
   onSetReady,
   onUpdateProfile,
   onUpdateSettings,
@@ -107,17 +114,24 @@ export function LobbyScreen({
   return (
     <div className="lobby-screen">
       <header className="panel-card lobby-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <div className="brand-wordmark">
-            CAPITAL<span>LOOP</span>
-          </div>
+        <div className="lobby-header-brand">
+          <CapitalLoopLogo variant="compact" size={30} />
           <span className="badge-pill">
             {room.isLocked ? <LockIcon size={12} /> : <UnlockIcon size={12} />}
             {room.visibility === 'PUBLIC_MATCH' ? 'Quick Match' : 'Private Lobby'}
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div className="lobby-header-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            title={themeMode === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+            onClick={onToggleTheme}
+            aria-label="Toggle theme"
+          >
+            <SunMoonIcon isLight={themeMode === 'light'} size={15} />
+          </button>
           <button
             type="button"
             className="icon-btn"
@@ -127,7 +141,13 @@ export function LobbyScreen({
           >
             <InfoIcon size={15} />
           </button>
-          <button type="button" className="icon-btn" title="Customize Theme" onClick={onOpenTheme}>
+          <button
+            type="button"
+            className="icon-btn"
+            title="Customize Theme"
+            onClick={onOpenTheme}
+            aria-label="Customize Theme"
+          >
             <PaletteIcon size={15} />
           </button>
           <AudioControlPopover />
@@ -174,8 +194,8 @@ export function LobbyScreen({
         <section className="panel-card lobby-section">
           {room.visibility !== 'PUBLIC_MATCH' && (
             <div className="invite-box">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 700 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 700 }}>
                   PRIVATE ROOM CODE
                 </span>
                 <span className="invite-code-big">{room.roomCode}</span>
@@ -198,7 +218,7 @@ export function LobbyScreen({
                 Players ({room.players.length}/{room.settings.maxPlayers})
               </span>
               {room.players.length < MIN_PLAYERS && (
-                <span style={{ fontSize: '0.72rem', color: '#fbbf24' }}>
+                <span style={{ fontSize: '0.72rem', color: '#f59e0b' }}>
                   Add friend or AI bot
                 </span>
               )}
@@ -212,7 +232,16 @@ export function LobbyScreen({
                       <TokenGlyph shape={player.tokenShape} size={14} />
                     </span>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.86rem', display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          fontSize: '0.86rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          flexWrap: 'wrap',
+                        }}
+                      >
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {player.nickname}
                         </span>
@@ -227,7 +256,12 @@ export function LobbyScreen({
                           <span style={{ fontSize: '0.7rem', color: 'var(--accent)' }}>(You)</span>
                         )}
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: player.isReady ? '#34d399' : 'var(--text-muted)' }}>
+                      <div
+                        style={{
+                          fontSize: '0.72rem',
+                          color: player.isReady ? '#10b981' : 'var(--text-muted)',
+                        }}
+                      >
                         {player.isHost
                           ? 'Host'
                           : player.isBot
@@ -283,7 +317,7 @@ export function LobbyScreen({
               <div className="lobby-add-bot-bar">
                 <select
                   className="select-field"
-                  style={{ flex: 1, padding: '7px 10px', fontSize: '0.82rem' }}
+                  style={{ flex: 1, minWidth: 0, padding: '7px 10px', fontSize: '0.82rem' }}
                   aria-label="New AI bot difficulty"
                   value={newBotDifficulty}
                   onChange={(e) => setNewBotDifficulty(e.target.value as BotDifficulty)}
@@ -297,6 +331,7 @@ export function LobbyScreen({
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
+                  style={{ flexShrink: 0 }}
                   disabled={!canAddMoreBots || addingBot}
                   onClick={() => void handleAddBot()}
                 >
@@ -308,7 +343,15 @@ export function LobbyScreen({
           </div>
 
           {me && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+                borderTop: '1px solid var(--border-subtle)',
+                paddingTop: 12,
+              }}
+            >
               <div className="setting-label">Your Token Color</div>
               <div className="color-swatch-grid">
                 {PLAYER_COLOR_PRESETS.map((preset) => {
@@ -351,20 +394,22 @@ export function LobbyScreen({
           )}
         </section>
 
-        {/* Center Column: Host-Controlled Game Settings */}
-        <section className="panel-card lobby-section">
+        {/* Center Column: Mobile-Portrait-Safe Scrollable Game Settings */}
+        <section className="panel-card lobby-section lobby-settings-section">
           <h3 className="section-heading">
             <span>Game Settings</span>
             <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
               {isHost ? 'Host Controls Active' : 'View Only (Host edits)'}
             </span>
           </h3>
-          <SettingsPanel
-            settings={room.settings}
-            editable={isHost}
-            currentPlayerCount={room.players.length}
-            onChange={(patch) => void onUpdateSettings(patch)}
-          />
+          <div className="lobby-settings-scroll">
+            <SettingsPanel
+              settings={room.settings}
+              editable={isHost}
+              currentPlayerCount={room.players.length}
+              onChange={(patch) => void onUpdateSettings(patch)}
+            />
+          </div>
         </section>
 
         {/* Right Column: Room Chat */}

@@ -6,9 +6,9 @@ import {
   type ClientGameState,
   type GameAction,
 } from '@capitalloop/shared';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { CountryFlag } from '../assets/countryFlags';
-import { CheckIcon } from '../assets/icons';
+import { CheckIcon, TileCategoryIcon } from '../assets/icons';
 
 interface ActionBarProps {
   gameState: ClientGameState;
@@ -18,7 +18,7 @@ interface ActionBarProps {
   onOpenMortgage: () => void;
 }
 
-export function ActionBar({
+export const ActionBar = memo(function ActionBar({
   gameState,
   myPlayerId,
   hideBannerHandledActions = false,
@@ -37,6 +37,7 @@ export function ActionBar({
   ).length;
 
   const dispatch = async (action: GameAction) => {
+    if (submitting) return;
     setSubmitting(true);
     try {
       await onAction(action);
@@ -245,9 +246,12 @@ export function ActionBar({
           onClick={() => void dispatch({ type: 'BUY_PROPERTY' })}
           title={canAfford ? `Buy ${tile.name}` : `Need $${shortfall} more cash`}
         >
-          {(tile.type === 'STREET' || tile.type === 'TRANSIT') && (
-            <CountryFlag code={tile.countryCode} countryName={tile.country} size={16} />
-          )}
+          {(tile.type === 'STREET' || tile.type === 'TRANSIT') &&
+            (tile.countryCode ? (
+              <CountryFlag code={tile.countryCode} countryName={tile.country} size={16} />
+            ) : (
+              <TileCategoryIcon kind={tile.iconKind} size={15} />
+            ))}
           <span>
             Buy {tile.shortLabel} (${price})
           </span>
@@ -307,4 +311,4 @@ export function ActionBar({
       <span className="badge-pill">Action in progress...</span>
     </div>
   );
-}
+});

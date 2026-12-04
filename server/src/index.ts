@@ -15,7 +15,6 @@ async function bootstrap(): Promise<void> {
       env: config.nodeEnv,
       clientOrigin: config.clientOrigin,
       matchmakingEnabled: config.matchmakingEnabled,
-      discordOAuthEnabled: instance.discordService.isOAuthConfigured(),
     });
   });
 

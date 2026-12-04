@@ -14,6 +14,7 @@ import {
 } from '../rules/bankruptcyRules';
 import {
   getPlayerBuildingCounts,
+  reconcileBankSupply,
   validateBuildHouse,
   validateSellHouse,
 } from '../rules/buildingRules';
@@ -36,7 +37,13 @@ import type { ActionErrorCode, ActionResult, GameAction } from '../types/actions
 import { isPurchasableTile } from '../types/board';
 import type { CardDeckType, CardDefinition } from '../types/cards';
 import type { GameDomainEvent } from '../types/events';
-import type { DiceRollResult, GamePhase, GameState, TradeOffer } from '../types/game';
+import type {
+  DiceRollResult,
+  GamePhase,
+  GameState,
+  TradeOffer,
+  TradeOfferItem,
+} from '../types/game';
 import {
   applyAuctionBid,
   applyAuctionPass,
@@ -46,6 +53,27 @@ import {
 import { advancePlayerSteps, findNearestTileOfType, movePlayerToTile } from './movementEngine';
 import { createDefaultRng, type RngProvider } from './rng';
 import { appendLog, computeTurnDeadline } from './stateFactory';
+
+function describeTradeBundle(state: GameState, item: TradeOfferItem): string {
+  const parts: string[] = [];
+  if (item.cash > 0) {
+    parts.push(`$${item.cash}`);
+  }
+  if (item.propertyIds.length > 0) {
+    const names = item.propertyIds.map((id) => {
+      try {
+        return getTileById(state.settings.mapId, id).shortLabel;
+      } catch {
+        return `#${id}`;
+      }
+    });
+    parts.push(names.join(', '));
+  }
+  if (item.jailFreeCards > 0) {
+    parts.push(`${item.jailFreeCards} Prison Card${item.jailFreeCards > 1 ? 's' : ''}`);
+  }
+  return parts.length > 0 ? parts.join(' + ') : 'nothing';
+}
 
 function fail(code: ActionErrorCode, error: string): ActionResult {
   return { ok: false, code, error };
@@ -284,17 +312,37 @@ function resolveLanding(
   }
 
   if (tile.type === 'VACATION') {
-    if (state.settings.vacationPotEnabled && state.vacationPot > 0) {
-      const pot = state.vacationPot;
-      player.cash += pot;
-      state.vacationPot = 0;
-      appendLog(state, rng, 'SYSTEM', `${player.nickname} collected $${pot} from the Vacation pot!`, {
+    const baseReward = Math.max(0, Math.floor(state.settings.vacationBaseReward ?? 0));
+    let rewardAmount = 0;
+
+    if (state.settings.vacationPotEnabled) {
+      rewardAmount = state.vacationPot > 0 ? state.vacationPot : baseReward;
+      state.vacationPot = baseReward;
+    } else if (baseReward > 0) {
+      rewardAmount = baseReward;
+    }
+
+    if (rewardAmount > 0) {
+      player.cash += rewardAmount;
+      appendLog(
+        state,
+        rng,
+        'SYSTEM',
+        `${player.nickname} landed on ${tile.name} and received $${rewardAmount}!`,
+        {
+          actorId: player.id,
+          tileId: tile.id,
+          amount: rewardAmount,
+        },
+      );
+      events.push({ type: 'VACATION_POT_WON', playerId: player.id, amount: rewardAmount });
+    } else {
+      appendLog(state, rng, 'MOVE', `${player.nickname} rested at ${tile.name}.`, {
         actorId: player.id,
         tileId: tile.id,
-        amount: pot,
       });
-      events.push({ type: 'VACATION_POT_WON', playerId: player.id, amount: pot });
     }
+
     finishTurnTransition(state, grantExtraTurn);
     return;
   }
@@ -967,6 +1015,7 @@ export function applyGameAction(
 
       player.cash -= check.cost;
       prop.houses += 1;
+      reconcileBankSupply(state);
 
       if (check.isHotelUpgrade) {
         state.bankHotelsRemaining = Math.max(0, state.bankHotelsRemaining - 1);
@@ -1015,6 +1064,7 @@ export function applyGameAction(
 
       player.cash += check.refund;
       prop.houses -= 1;
+      reconcileBankSupply(state);
 
       if (check.isHotelDowngrade) {
         state.bankHotelsRemaining += 1;
@@ -1271,7 +1321,7 @@ export function applyGameAction(
         state,
         rng,
         'TRADE',
-        `${proposer.nickname} sent a trade offer to ${recipient.nickname}.`,
+        `${proposer.nickname} offered ${recipient.nickname}: ${describeTradeBundle(state, trade.offered)} for ${describeTradeBundle(state, trade.requested)}.`,
         { actorId: proposer.id },
       );
       events.push({ type: 'TRADE_UPDATED', tradeId: trade.id, status: 'PROPOSED' });
@@ -1302,7 +1352,7 @@ export function applyGameAction(
         state,
         rng,
         'TRADE',
-        `${recipient.nickname} accepted the trade with ${proposer.nickname}!`,
+        `Trade completed: ${proposer.nickname} (${describeTradeBundle(state, trade.offered)}) ⇄ ${recipient.nickname} (${describeTradeBundle(state, trade.requested)}).`,
         { actorId: recipient.id },
       );
       events.push({ type: 'TRADE_UPDATED', tradeId: trade.id, status: 'ACCEPTED' });
@@ -1346,6 +1396,15 @@ export function applyGameAction(
       }
 
       trade.status = 'CANCELLED';
+      const canceller = state.players[actorId];
+      const cancelTarget = state.players[trade.recipientId];
+      appendLog(
+        state,
+        rng,
+        'TRADE',
+        `${canceller?.nickname ?? 'Player'} cancelled the trade offer to ${cancelTarget?.nickname ?? 'player'}.`,
+        { actorId },
+      );
       events.push({ type: 'TRADE_UPDATED', tradeId: trade.id, status: 'CANCELLED' });
 
       state.version += 1;
@@ -1403,7 +1462,7 @@ export function applyGameAction(
         state,
         rng,
         'TRADE',
-        `${sender.nickname} sent a counteroffer to ${target.nickname}.`,
+        `${sender.nickname} countered ${target.nickname}: ${describeTradeBundle(state, counter.offered)} for ${describeTradeBundle(state, counter.requested)}.`,
         { actorId: sender.id },
       );
       events.push({ type: 'TRADE_UPDATED', tradeId: original.id, status: 'COUNTERED' });

@@ -28,8 +28,6 @@ export interface ServerPlayerSeat {
   isBot?: boolean;
   /** AI difficulty level when isBot is true */
   botDifficulty?: BotDifficulty | null;
-  /** Optional linked Discord user ID */
-  discordId?: string | null;
 }
 
 export interface ServerRoomRecord {
@@ -44,6 +42,8 @@ export interface ServerRoomRecord {
   kickedIps: string[];
   chat: ChatMessage[];
   gameState: GameState | null;
+  /** Authoritative deadline for Quick Match pre-game settings confirmation stage */
+  setupDeadlineAt?: number | null;
   createdAt: number;
   updatedAt: number;
 }

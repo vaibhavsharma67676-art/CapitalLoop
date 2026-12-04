@@ -1,9 +1,24 @@
+import type { TradeOffer } from '@capitalloop/shared';
+
 export type ToastKind = 'info' | 'success' | 'warning' | 'error';
 
 export interface ToastItem {
   id: string;
   kind: ToastKind;
   message: string;
+}
+
+export interface TradeAlertBannerState {
+  id: string;
+  trade: TradeOffer;
+  status: 'PROPOSED' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | 'COUNTERED';
+}
+
+export interface VacationRewardNotice {
+  id: string;
+  playerId: string;
+  playerName: string;
+  amount: number;
 }
 
 export type MobileDrawerTab = 'board' | 'players' | 'chat' | 'log';

@@ -5,7 +5,6 @@ import type { GameController } from '../game/gameController';
 import type { MatchmakingManager } from '../rooms/matchmakingManager';
 import type { RoomManager } from '../rooms/roomManager';
 import { SlidingWindowRateLimiter } from '../security/rateLimiter';
-import type { DiscordService } from '../services/discordService';
 import type { Logger } from '../services/logger';
 import { registerChatSocketHandlers } from './chatSocketHandlers';
 import { registerGameSocketHandlers } from './gameSocketHandlers';
@@ -19,14 +18,13 @@ export function registerSocketHandlers(
   gameController: GameController,
   config: ServerConfig,
   logger: Logger,
-  discordService?: DiscordService,
 ): () => void {
-  const joinRateLimiter = new SlidingWindowRateLimiter(20, 60_000);
+  const joinRateLimiter = new SlidingWindowRateLimiter(30, 60_000);
   const eventRateLimiter = new SlidingWindowRateLimiter(
     config.socketMaxEventsPerWindow,
     config.socketWindowMs,
   );
-  const chatRateLimiter = new SlidingWindowRateLimiter(10, 10_000);
+  const chatRateLimiter = new SlidingWindowRateLimiter(12, 10_000);
 
   const pruneInterval = setInterval(() => {
     joinRateLimiter.prune();
@@ -53,7 +51,6 @@ export function registerSocketHandlers(
       eventRateLimiter,
       config.trustProxy,
       matchmakingManager,
-      discordService,
     );
     registerMatchmakingSocketHandlers(
       io,
@@ -63,7 +60,6 @@ export function registerSocketHandlers(
       gameController,
       joinRateLimiter,
       config.trustProxy,
-      discordService,
     );
     registerGameSocketHandlers(socket, gameController, eventRateLimiter);
     registerChatSocketHandlers(io, socket, roomManager, chatRateLimiter);
@@ -80,7 +76,11 @@ export function registerSocketHandlers(
 
       const result = roomManager.handleSocketDisconnect(socket.id);
       if (result) {
-        io.to(result.roomCode).emit('room:state', result.snapshot);
+        if (result.roomDeleted) {
+          gameController.clearQuickMatchSetupTimeout(result.roomCode);
+        } else if (result.snapshot) {
+          io.to(result.roomCode).emit('room:state', result.snapshot);
+        }
       }
     });
   });

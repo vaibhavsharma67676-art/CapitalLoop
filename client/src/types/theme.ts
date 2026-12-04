@@ -14,20 +14,20 @@ export interface ThemeConfig {
 
 export const DARK_THEME_PRESET: ThemeConfig = {
   mode: 'dark',
-  mainBg: '#0c0e1a',
-  surfaceBg: '#161a2c',
-  boardBg: '#111526',
-  accentColor: '#8b5cf6',
-  buttonColor: '#7c4dff',
+  mainBg: '#0b0f1c',
+  surfaceBg: '#141a2e',
+  boardBg: '#0f1526',
+  accentColor: '#6366f1',
+  buttonColor: '#4f46e5',
   groupColors: { ...DEFAULT_GROUP_COLORS },
 };
 
 export const LIGHT_THEME_PRESET: ThemeConfig = {
   mode: 'light',
-  mainBg: '#e8edf7',
+  mainBg: '#f2f4f9',
   surfaceBg: '#ffffff',
-  boardBg: '#dfe6f5',
-  accentColor: '#6d28d9',
-  buttonColor: '#7c3aed',
+  boardBg: '#e7ecf5',
+  accentColor: '#4f46e5',
+  buttonColor: '#4338ca',
   groupColors: { ...DEFAULT_GROUP_COLORS },
 };

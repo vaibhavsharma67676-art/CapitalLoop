@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 interface DiceRollerProps {
   die1: number;
   die2: number;
@@ -29,18 +31,23 @@ function DieFace({ value, rolling }: { value: number; rolling: boolean }) {
   );
 }
 
-export function DiceRoller({ die1, die2, isRolling, isDoubles }: DiceRollerProps) {
+export const DiceRoller = memo(function DiceRoller({
+  die1,
+  die2,
+  isRolling,
+  isDoubles,
+}: DiceRollerProps) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+    <div className="dice-roller-wrap">
       <div className="dice-pair">
         <DieFace value={die1} rolling={isRolling} />
         <DieFace value={die2} rolling={isRolling} />
       </div>
       {isDoubles && !isRolling && (
-        <span className="badge-pill" style={{ background: 'rgba(52, 211, 153, 0.2)', color: '#34d399' }}>
+        <span className="badge-pill dice-doubles-badge">
           Doubles! ({die1 + die2})
         </span>
       )}
     </div>
   );
-}
+});

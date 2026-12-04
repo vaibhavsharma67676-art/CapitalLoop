@@ -13,14 +13,14 @@ interface ThemeCustomizerProps {
 }
 
 const GROUP_LABELS: { key: ColorGroup; label: string }[] = [
-  { key: 'brown', label: 'Brazil' },
-  { key: 'lightBlue', label: 'Italy' },
-  { key: 'pink', label: 'Germany' },
-  { key: 'orange', label: 'India' },
-  { key: 'red', label: 'Japan' },
-  { key: 'yellow', label: 'France' },
-  { key: 'green', label: 'United Kingdom' },
-  { key: 'darkBlue', label: 'USA' },
+  { key: 'brown', label: 'Tier 1 (Brazil / Retail / Vineyards)' },
+  { key: 'lightBlue', label: 'Tier 2 (Italy / Industry / Shopping)' },
+  { key: 'pink', label: 'Tier 3 (Germany / Telecom / Alpine)' },
+  { key: 'orange', label: 'Tier 4 (India / Media / Stadiums)' },
+  { key: 'red', label: 'Tier 5 (Japan / Auto / Hotels)' },
+  { key: 'yellow', label: 'Tier 6 (France / Energy / Cruises)' },
+  { key: 'green', label: 'Tier 7 (UK / Finance / Resorts)' },
+  { key: 'darkBlue', label: 'Tier 8 (USA / Big Tech / Islands)' },
 ];
 
 export function ThemeCustomizer({
@@ -32,22 +32,39 @@ export function ThemeCustomizer({
 }: ThemeCustomizerProps) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div className="theme-preset-grid">
         <button
           type="button"
-          className={`btn ${theme.mode === 'dark' ? 'btn-primary' : 'btn-secondary'}`}
-          style={{ flex: 1 }}
+          className={`theme-preset-card ${theme.mode === 'dark' ? 'selected' : ''}`}
           onClick={() => onSetMode('dark')}
         >
-          Dark Theme
+          <span className="theme-swatch-preview theme-swatch-dark" aria-hidden="true">
+            <span />
+            <span />
+          </span>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: '0.88rem' }}>Obsidian Dark</div>
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              Deep slate canvas &amp; crisp frosted glass
+            </div>
+          </div>
         </button>
+
         <button
           type="button"
-          className={`btn ${theme.mode === 'light' ? 'btn-primary' : 'btn-secondary'}`}
-          style={{ flex: 1 }}
+          className={`theme-preset-card ${theme.mode === 'light' ? 'selected' : ''}`}
           onClick={() => onSetMode('light')}
         >
-          Light Theme
+          <span className="theme-swatch-preview theme-swatch-light" aria-hidden="true">
+            <span />
+            <span />
+          </span>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: '0.88rem' }}>Alabaster Light</div>
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              Calm daylight palette &amp; high-contrast ink
+            </div>
+          </div>
         </button>
       </div>
 
@@ -86,7 +103,7 @@ export function ThemeCustomizer({
 
       <div>
         <div className="setting-label" style={{ marginBottom: 8 }}>
-          Country Group Colors
+          Property Set Accent Colors (Deed &amp; Trade Badges)
         </div>
         <div className="settings-grid">
           {GROUP_LABELS.map((group) => (
@@ -120,7 +137,7 @@ function ColorPickerRow({
 }) {
   return (
     <label className="setting-item setting-item-toggle" style={{ cursor: 'pointer' }}>
-      <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>{label}</span>
+      <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>{label}</span>
       <input
         type="color"
         value={value}
@@ -132,6 +149,7 @@ function ColorPickerRow({
           background: 'transparent',
           cursor: 'pointer',
           padding: 0,
+          flexShrink: 0,
         }}
       />
     </label>

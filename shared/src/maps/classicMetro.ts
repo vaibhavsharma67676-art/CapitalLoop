@@ -3,9 +3,24 @@ import type { BoardMapDefinition } from '../types/board';
 export const CLASSIC_METRO_MAP: BoardMapDefinition = {
   id: 'classic-metro',
   name: 'Global World Edition',
+  tagline: '22 Iconic Cities • 8 Countries & 4 Airports',
   description:
     '22 iconic cities across 8 countries (Brazil to USA), 4 international airports, and 2 global utilities with balanced classic progression.',
+  visualStyle: 'GLOBAL_WORLD',
+  accentHex: '#8b5cf6',
+  secondaryHex: '#38bdf8',
   currencySymbol: '$',
+  transitLabel: 'International Airport',
+  groupLabels: {
+    brown: 'Brazil',
+    lightBlue: 'Italy',
+    pink: 'Germany',
+    orange: 'India',
+    red: 'Japan',
+    yellow: 'France',
+    green: 'United Kingdom',
+    darkBlue: 'USA',
+  },
   tiles: [
     {
       id: 0,

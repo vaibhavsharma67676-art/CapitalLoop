@@ -4,7 +4,7 @@ import {
   type CornerTile as CornerTileType,
   type GameAction,
 } from '@capitalloop/shared';
-import { useRef, type ReactNode } from 'react';
+import { memo, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { ActionBar } from '../components/ActionBar';
 import { ActivityLog } from '../components/ActivityLog';
 import { DiceRoller } from '../components/DiceRoller';
@@ -32,7 +32,7 @@ function getEdgeForTile(tileId: number): BoardEdge {
   return 'left';
 }
 
-export function GameBoard({
+export const GameBoard = memo(function GameBoard({
   gameState,
   myPlayerId,
   isRollingDice,
@@ -44,17 +44,38 @@ export function GameBoard({
   onOpenMortgage,
 }: GameBoardProps) {
   const boardGridRef = useRef<HTMLDivElement | null>(null);
-  const map = getBoardMap(gameState.settings.mapId);
+  const map = useMemo(() => getBoardMap(gameState.settings.mapId), [gameState.settings.mapId]);
   const currentPlayerId = gameState.turnOrder[gameState.currentPlayerIndex] ?? '';
   const currentPlayer = gameState.players[currentPlayerId];
-  const remainingSeconds = useCountdownSeconds(gameState.turnDeadlineAt);
-  const allPlayers = gameState.turnOrder
-    .map((id) => gameState.players[id])
-    .filter((p): p is NonNullable<typeof p> => Boolean(p));
+  const activeDeadline = gameState.phase === 'GAME_OVER' ? null : gameState.turnDeadlineAt;
+  const remainingSeconds = useCountdownSeconds(activeDeadline, gameState.serverNow);
+
+  const allPlayers = useMemo(
+    () =>
+      gameState.turnOrder
+        .map((id) => gameState.players[id])
+        .filter((p): p is NonNullable<typeof p> => Boolean(p)),
+    [gameState.turnOrder, gameState.players],
+  );
+
+  const boardStyleClass =
+    map.visualStyle === 'CORPORATE_EMPIRE'
+      ? 'board-style-corporate'
+      : map.visualStyle === 'LUXURY_EMPIRE'
+        ? 'board-style-luxury'
+        : 'board-style-global';
+
+  const boardThemeVars = {
+    '--board-accent': map.accentHex,
+    '--board-secondary': map.secondaryHex,
+  } as CSSProperties;
 
   return (
     <div className={`board-zoom-viewport ${mobileZoomed ? 'zoomed' : ''}`}>
-      <div className={`board-square-wrapper ${mobileZoomed ? 'board-zoomed' : ''}`}>
+      <div
+        className={`board-square-wrapper ${boardStyleClass} ${mobileZoomed ? 'board-zoomed' : ''}`}
+        style={boardThemeVars}
+      >
         <div className="board-grid" ref={boardGridRef}>
           {map.tiles.map((tile) => {
             const { colIndex, rowIndex } = getTileGridCoords(tile.id);
@@ -76,6 +97,7 @@ export function GameBoard({
                   passStartBonus={gameState.settings.passStartBonus}
                   vacationPot={gameState.vacationPot}
                   vacationPotEnabled={gameState.settings.vacationPotEnabled}
+                  vacationBaseReward={gameState.settings.vacationBaseReward ?? 200}
                 />
               );
             }
@@ -97,7 +119,7 @@ export function GameBoard({
             );
           })}
 
-          {/* Center Board Area: Turn Header, Compact Event Banner, Dice, Actions & Live Log */}
+          {/* Center Board Area: Turn Header, Inline Banner, Compact Dice Stage, Full Auto-Scroll Log */}
           <div className="board-center">
             <div className="center-turn-header">
               <div className="turn-pill">
@@ -113,6 +135,7 @@ export function GameBoard({
               </div>
 
               <div className="center-turn-meta">
+                <span className="badge-pill board-edition-badge">{map.name}</span>
                 <span className="badge-pill">Turn #{gameState.turnNumber}</span>
                 {remainingSeconds !== null && (
                   <span className={`timer-pill ${remainingSeconds <= 10 ? 'urgent' : ''}`}>
@@ -148,6 +171,10 @@ export function GameBoard({
             </div>
 
             <div className="center-log-box">
+              <div className="center-log-header">
+                <span>Live Activity</span>
+                <span className="center-log-count">{gameState.log.length} events</span>
+              </div>
               <ActivityLog entries={gameState.log} players={gameState.players} />
             </div>
           </div>
@@ -161,4 +188,4 @@ export function GameBoard({
       </div>
     </div>
   );
-}
+});

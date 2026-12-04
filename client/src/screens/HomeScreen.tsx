@@ -1,32 +1,33 @@
 import {
   BOT_DIFFICULTIES,
-  getAllBoardMaps,
   NICKNAME_MAX_LENGTH,
   NICKNAME_MIN_LENGTH,
   ROOM_CODE_LENGTH,
   type BotDifficulty,
-  type DiscordUserProfile,
   type GameSpeed,
   type MapId,
   type MatchmakingPreferences,
   type MatchmakingStatusPayload,
   type RoomSessionCredentials,
 } from '@capitalloop/shared';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useState } from 'react';
+import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import {
   BrandDiceIcon,
   ChestIcon,
-  DiscordIcon,
   GlobeIcon,
   InfoIcon,
   LockIcon,
   PaletteIcon,
   RobotIcon,
+  SunMoonIcon,
 } from '../assets/icons';
 import { AudioControlPopover } from '../components/AudioControlPopover';
+import { BoardSelectorCards } from '../components/BoardSelectorCards';
 import type { InfoModalTab } from '../modals/AboutLegalModal';
 import type { PublicAppConfig } from '../services/publicConfigService';
 import { loadNickname } from '../services/sessionStorage';
+import type { ThemeMode } from '../types/theme';
 
 type HomeModeTab = 'friends' | 'match' | 'bots';
 
@@ -37,7 +38,8 @@ interface HomeScreenProps {
   savedReconnectCreds: RoomSessionCredentials | null;
   matchmakingStatus: MatchmakingStatusPayload | null;
   publicConfig: PublicAppConfig;
-  discordUser: DiscordUserProfile | null;
+  themeMode: ThemeMode;
+  onToggleTheme: () => void;
   onCreateRoom: (
     nickname: string,
     options?: { bots?: Array<{ difficulty: BotDifficulty; nickname?: string }> },
@@ -46,7 +48,6 @@ interface HomeScreenProps {
   onStartQuickMatch: (prefs: MatchmakingPreferences) => Promise<boolean>;
   onCancelQuickMatch: () => Promise<void>;
   onReconnect: (creds: RoomSessionCredentials) => Promise<boolean>;
-  onDisconnectDiscord: () => Promise<void>;
   onOpenTheme: () => void;
   onOpenInfo: (tab?: InfoModalTab) => void;
 }
@@ -58,13 +59,13 @@ export function HomeScreen({
   savedReconnectCreds,
   matchmakingStatus,
   publicConfig,
-  discordUser,
+  themeMode,
+  onToggleTheme,
   onCreateRoom,
   onJoinRoom,
   onStartQuickMatch,
   onCancelQuickMatch,
   onReconnect,
-  onDisconnectDiscord,
   onOpenTheme,
   onOpenInfo,
 }: HomeScreenProps) {
@@ -72,7 +73,7 @@ export function HomeScreen({
   const [nickname, setNickname] = useState<string>(() => loadNickname());
   const [roomCode, setRoomCode] = useState<string>(initialJoinCode.toUpperCase());
 
-  // Quick Match preferences
+  // Quick Match preferences (all 3 boards supported)
   const [matchMapId, setMatchMapId] = useState<MapId>('classic-metro');
   const [matchSpeed, setMatchSpeed] = useState<GameSpeed>('NORMAL');
   const [matchTargetPlayers, setMatchTargetPlayers] = useState<number>(2);
@@ -81,24 +82,6 @@ export function HomeScreen({
   const [botCount, setBotCount] = useState<number>(1);
   const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('MEDIUM');
 
-  // Auto-fill nickname from Discord only once per Discord login so user can freely edit/clear it
-  const discordAutofilledRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!discordUser) {
-      discordAutofilledRef.current = null;
-      return;
-    }
-    if (discordAutofilledRef.current === discordUser.id) return;
-    discordAutofilledRef.current = discordUser.id;
-    const candidate = (discordUser.globalName || discordUser.username)
-      .replace(/[<>]/g, '')
-      .slice(0, NICKNAME_MAX_LENGTH);
-    if (candidate.length >= NICKNAME_MIN_LENGTH) {
-      setNickname((prev) => (prev.trim() ? prev : candidate));
-    }
-  }, [discordUser]);
-
-  const maps = getAllBoardMaps();
   const validNickname =
     nickname.trim().length >= NICKNAME_MIN_LENGTH && nickname.trim().length <= NICKNAME_MAX_LENGTH;
   const validCode = roomCode.trim().length === ROOM_CODE_LENGTH;
@@ -138,11 +121,20 @@ export function HomeScreen({
           className="badge-pill"
           style={{
             background: isConnected ? 'rgba(16, 185, 129, 0.16)' : 'rgba(245, 158, 11, 0.16)',
-            color: isConnected ? '#34d399' : '#fbbf24',
+            color: isConnected ? '#10b981' : '#f59e0b',
           }}
         >
           {isConnected ? 'Online' : 'Connecting...'}
         </span>
+        <button
+          type="button"
+          className="icon-btn"
+          title={themeMode === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+          onClick={onToggleTheme}
+          aria-label="Toggle Light or Dark Theme"
+        >
+          <SunMoonIcon isLight={themeMode === 'light'} size={16} />
+        </button>
         <button
           type="button"
           className="icon-btn"
@@ -165,12 +157,14 @@ export function HomeScreen({
       </div>
 
       <div className="home-hero">
-        <BrandDiceIcon className="home-brand-dice" size={64} />
-        <h1 className="home-title">
-          CAPITAL<span>LOOP</span>
-        </h1>
+        <CapitalLoopLogo
+          variant="full"
+          size={56}
+          subtitle="Global • Corporate • Luxury Strategy"
+          className="home-brand-logo"
+        />
         <p className="home-subtitle">
-          Play with friends, match online, or challenge fair AI opponents
+          Play private rooms with friends, match online with custom settings, or battle smart AI
         </p>
 
         <div className="panel-card home-card">
@@ -275,7 +269,7 @@ export function HomeScreen({
             </div>
           )}
 
-          {/* MODE B: PLAY WITH RANDOM PLAYERS */}
+          {/* MODE B: QUICK MATCH (Supports all 3 Boards + Pre-Game Settings Stage) */}
           {mode === 'match' && (
             <div className="home-mode-panel">
               {!publicConfig.matchmakingEnabled ? (
@@ -302,24 +296,18 @@ export function HomeScreen({
                 </div>
               ) : (
                 <>
-                  <div className="home-compact-grid">
-                    <div>
-                      <label className="setting-label" htmlFor="mm-map">
-                        Map
-                      </label>
-                      <select
-                        id="mm-map"
-                        className="select-field"
-                        value={matchMapId}
-                        onChange={(e) => setMatchMapId(e.target.value as MapId)}
-                      >
-                        {maps.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.name}
-                          </option>
-                        ))}
-                      </select>
+                  <div>
+                    <div className="setting-label" style={{ marginBottom: 6 }}>
+                      Choose Board
                     </div>
+                    <BoardSelectorCards
+                      selectedMapId={matchMapId}
+                      compact
+                      onSelect={setMatchMapId}
+                    />
+                  </div>
+
+                  <div className="home-compact-grid two-col">
                     <div>
                       <label className="setting-label" htmlFor="mm-players">
                         Players
@@ -350,6 +338,11 @@ export function HomeScreen({
                       </select>
                     </div>
                   </div>
+
+                  <p className="home-mode-note">
+                    Once matched, a settings confirmation popup lets you review and customize rules
+                    before the game begins.
+                  </p>
 
                   <button
                     type="button"
@@ -408,8 +401,8 @@ export function HomeScreen({
               </div>
 
               <p className="home-mode-note">
-                Fair AI bots follow identical rules and random dice. You can customize settings or
-                invite friends in the lobby before starting.
+                Fair AI bots follow identical rules and random dice. Pick any of the 3 boards and
+                customize settings in the lobby before starting.
               </p>
 
               <button
@@ -422,54 +415,6 @@ export function HomeScreen({
                 <RobotIcon size={17} />
                 Create Bot Match
               </button>
-            </div>
-          )}
-
-          {/* Optional Discord Login & Community Strip */}
-          {(publicConfig.discord.oauthEnabled ||
-            publicConfig.discord.communityEnabled ||
-            discordUser) && (
-            <div className="home-discord-row">
-              {discordUser ? (
-                <div className="discord-connected-pill">
-                  {discordUser.avatarUrl && (
-                    <img
-                      src={discordUser.avatarUrl}
-                      alt=""
-                      className="discord-avatar-img"
-                    />
-                  )}
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {discordUser.globalName || discordUser.username}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-xs"
-                    onClick={() => void onDisconnectDiscord()}
-                  >
-                    Disconnect
-                  </button>
-                </div>
-              ) : (
-                publicConfig.discord.oauthEnabled && (
-                  <a href="/api/auth/discord/login" className="btn btn-discord btn-sm">
-                    <DiscordIcon size={15} />
-                    Connect Discord
-                  </a>
-                )
-              )}
-
-              {publicConfig.discord.inviteUrl && (
-                <a
-                  href={publicConfig.discord.inviteUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-secondary btn-sm"
-                >
-                  <DiscordIcon size={15} />
-                  Community
-                </a>
-              )}
             </div>
           )}
         </div>

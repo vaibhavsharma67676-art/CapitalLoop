@@ -1,5 +1,6 @@
 import type { ClientGameState } from '@capitalloop/shared';
-import { CrownIcon, RobotIcon } from '../assets/icons';
+import { memo, useMemo } from 'react';
+import { CrownIcon, RobotIcon, TradeArrowsIcon } from '../assets/icons';
 import { TokenGlyph } from '../assets/tokenShapes';
 
 interface PlayerListPanelProps {
@@ -9,13 +10,25 @@ interface PlayerListPanelProps {
   onQuickTrade: (targetPlayerId: string) => void;
 }
 
-export function PlayerListPanel({
+export const PlayerListPanel = memo(function PlayerListPanel({
   gameState,
   hostId,
   myPlayerId,
   onQuickTrade,
 }: PlayerListPanelProps) {
   const currentPlayerId = gameState.turnOrder[gameState.currentPlayerIndex];
+
+  const { tradeInitiators, tradeRecipients } = useMemo(() => {
+    const initiators = new Set<string>();
+    const recipients = new Set<string>();
+    for (const trade of gameState.trades) {
+      if (trade.status === 'PENDING') {
+        initiators.add(trade.proposerId);
+        recipients.add(trade.recipientId);
+      }
+    }
+    return { tradeInitiators: initiators, tradeRecipients: recipients };
+  }, [gameState.trades]);
 
   return (
     <div className="panel-card players-panel">
@@ -29,6 +42,8 @@ export function PlayerListPanel({
 
         const isCurrent = playerId === currentPlayerId && gameState.phase !== 'GAME_OVER';
         const isMe = playerId === myPlayerId;
+        const isOfferingTrade = tradeInitiators.has(playerId);
+        const isReceivingTrade = tradeRecipients.has(playerId);
         const canTradeWith =
           !isMe &&
           !player.isBankrupt &&
@@ -36,10 +51,16 @@ export function PlayerListPanel({
           !gameState.players[myPlayerId]?.isBankrupt &&
           gameState.phase !== 'GAME_OVER';
 
+        const tradeHighlightClass = isReceivingTrade
+          ? 'trade-highlight-recipient'
+          : isOfferingTrade
+            ? 'trade-highlight-proposer'
+            : '';
+
         return (
           <div
             key={player.id}
-            className={`player-card-row ${isCurrent ? 'active-turn' : ''} ${player.isBankrupt ? 'bankrupt' : ''}`}
+            className={`player-card-row ${isCurrent ? 'active-turn' : ''} ${tradeHighlightClass} ${player.isBankrupt ? 'bankrupt' : ''}`}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
               <span className="player-avatar-dot" style={{ background: player.color }}>
@@ -69,11 +90,30 @@ export function PlayerListPanel({
                     <span style={{ fontSize: '0.68rem', color: 'var(--accent)' }}>(You)</span>
                   )}
                 </div>
-                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'flex', gap: 6 }}>
+                <div
+                  style={{
+                    fontSize: '0.68rem',
+                    color: 'var(--text-muted)',
+                    display: 'flex',
+                    gap: 5,
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                  }}
+                >
                   {player.isBankrupt ? (
                     <span style={{ color: '#fb7185' }}>Bankrupt</span>
                   ) : (
                     <>
+                      {isOfferingTrade && (
+                        <span className="trade-role-tag trade-role-offering">
+                          <TradeArrowsIcon size={9} /> Offering Trade
+                        </span>
+                      )}
+                      {isReceivingTrade && (
+                        <span className="trade-role-tag trade-role-receiving">
+                          <TradeArrowsIcon size={9} /> Trade Offer
+                        </span>
+                      )}
                       {player.inJail && <span style={{ color: '#fbbf24' }}>In Prison</span>}
                       {!player.isBot && !player.isConnected && (
                         <span style={{ color: '#f87171' }}>Offline</span>
@@ -86,7 +126,7 @@ export function PlayerListPanel({
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-              <span className="player-cash-badge">${player.cash}</span>
+              <span className="player-cash-badge">${player.cash.toLocaleString()}</span>
               {canTradeWith && (
                 <button
                   type="button"
@@ -103,4 +143,4 @@ export function PlayerListPanel({
       })}
     </div>
   );
-}
+});
