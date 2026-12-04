@@ -42,7 +42,9 @@ describe('Jail, Taxes, Vacation Pot & Cards', () => {
     if (!bailed.ok) return;
     expect(bailed.state.players[p1]!.inJail).toBe(false);
     expect(bailed.state.players[p1]!.cash).toBe(1500 - JAIL_BAIL_AMOUNT);
-    expect(bailed.state.vacationPot).toBe(JAIL_BAIL_AMOUNT);
+    expect(bailed.state.vacationPot).toBe(
+      DEFAULT_GAME_SETTINGS.vacationBaseReward + JAIL_BAIL_AMOUNT,
+    );
 
     // Test card escape
     bailed.state.players[p1]!.inJail = true;

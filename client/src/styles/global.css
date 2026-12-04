@@ -113,15 +113,6 @@ button:disabled {
   color: #161026;
 }
 
-.btn-discord {
-  background: #5865f2;
-  color: #ffffff;
-  text-decoration: none;
-}
-.btn-discord:hover {
-  background: #4752c4;
-}
-
 .btn-ghost {
   background: transparent;
   color: var(--text-secondary);
@@ -346,15 +337,6 @@ button:disabled {
   to { transform: rotate(360deg); }
 }
 
-.home-discord-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border-subtle);
-}
 
 .discord-connected-pill {
   display: inline-flex;
@@ -992,17 +974,6 @@ button:disabled {
 .info-muted {
   color: var(--text-muted);
   font-size: 0.76rem;
-}
-.info-discord-card {
-  padding: 12px 14px;
-  border-radius: var(--radius-sm);
-  background: rgba(88, 101, 242, 0.14);
-  border: 1px solid rgba(88, 101, 242, 0.36);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
 }
 
 /* Modals */
