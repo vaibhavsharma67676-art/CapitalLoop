@@ -6,6 +6,21 @@ export const GLOBAL_CAPITALS_MAP: BoardMapDefinition = {
   description:
     'Same 22 international cities, 4 airports, and 2 utilities with sharper mid-to-late-game rent scaling for faster matches.',
   currencySymbol: '$',
+  tagline: '22 Global Cities • 10 Countries & 4 Airports',
+  visualStyle: 'GLOBAL_WORLD',
+  accentHex: '#8b5cf6',
+  secondaryHex: '#38bdf8',
+  transitLabel: 'International Airport',
+  groupLabels: {
+   brown: 'Brazil',
+   lightBlue: 'Italy',
+   pink: 'Germany',
+    orange: 'India',
+   red: 'Japan',
+   yellow: 'France',
+   green: 'United Kingdom',
+   darkBlue: 'USA',
+  },
   tiles: [
     {
       id: 0,
