@@ -1,6 +1,35 @@
-export type MapId = 'classic-metro' | 'global-capitals';
+export type MapId = 'classic-metro' | 'corporate-empire' | 'luxury-empire';
+
+/** Legacy MapId accepted safely for backward-compatible saved sessions & configs */
+export type LegacyMapId = MapId | 'global-capitals';
+
+export type BoardVisualStyle = 'GLOBAL_WORLD' | 'CORPORATE_EMPIRE' | 'LUXURY_EMPIRE';
 
 export type CountryCode = 'BR' | 'IT' | 'DE' | 'IN' | 'JP' | 'FR' | 'GB' | 'US' | 'AE' | 'SG';
+
+export type TileIconKind =
+  | 'FLAG'
+  | 'TECH'
+  | 'BANK'
+  | 'AUTO'
+  | 'ENERGY'
+  | 'AVIATION'
+  | 'MEDIA'
+  | 'TELECOM'
+  | 'REAL_ESTATE'
+  | 'RETAIL'
+  | 'MANUFACTURING'
+  | 'RESORT'
+  | 'ISLAND'
+  | 'HOTEL'
+  | 'SHOPPING'
+  | 'STADIUM'
+  | 'CRUISE'
+  | 'VINEYARD'
+  | 'PENTHOUSE'
+  | 'AIRPORT'
+  | 'SOLAR'
+  | 'HYDRO';
 
 export type ColorGroup =
   | 'brown'
@@ -31,14 +60,16 @@ export interface BaseTile {
   shortLabel: string;
   type: TileType;
   badgeCode: string;
+  iconKind?: TileIconKind;
 }
 
 export interface StreetTile extends BaseTile {
   type: 'STREET';
   colorGroup: ColorGroup;
   country: string;
-  countryCode: CountryCode;
+  countryCode?: CountryCode;
   countryFlag: string;
+  categoryLabel?: string;
   price: number;
   baseRent: number;
   rent1House: number;
@@ -55,7 +86,7 @@ export interface StreetTile extends BaseTile {
 export interface TransitTile extends BaseTile {
   type: 'TRANSIT';
   country: string;
-  countryCode: CountryCode;
+  countryCode?: CountryCode;
   countryFlag: string;
   price: number;
   mortgageValue: number;
@@ -97,8 +128,14 @@ export type PurchasableTile = StreetTile | TransitTile | UtilityTile;
 export interface BoardMapDefinition {
   id: MapId;
   name: string;
+  tagline: string;
   description: string;
+  visualStyle: BoardVisualStyle;
+  accentHex: string;
+  secondaryHex: string;
   currencySymbol: string;
+  transitLabel: string;
+  groupLabels: Record<ColorGroup, string>;
   tiles: readonly BoardTile[];
 }
 

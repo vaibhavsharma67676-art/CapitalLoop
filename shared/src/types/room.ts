@@ -3,18 +3,11 @@ import type { MapId } from './board';
 import type { ClientGameState } from './game';
 import type { GameSettings, GameSpeed } from './settings';
 
-export type RoomStatus = 'LOBBY' | 'IN_GAME' | 'FINISHED';
+export type RoomStatus = 'LOBBY' | 'MATCH_SETUP' | 'IN_GAME' | 'FINISHED';
 export type RoomVisibility = 'PRIVATE' | 'PUBLIC_MATCH';
 
 export const BOT_DIFFICULTIES = ['EASY', 'MEDIUM', 'HARD', 'EXPERT'] as const;
 export type BotDifficulty = (typeof BOT_DIFFICULTIES)[number];
-
-export interface DiscordUserProfile {
-  id: string;
-  username: string;
-  globalName?: string | null;
-  avatarUrl?: string | null;
-}
 
 export interface LobbyPlayer {
   id: string;
@@ -27,7 +20,6 @@ export interface LobbyPlayer {
   joinedAt: number;
   isBot?: boolean;
   botDifficulty?: BotDifficulty | null;
-  discordId?: string | null;
 }
 
 export interface ChatMessage {
@@ -51,6 +43,8 @@ export interface PrivateRoomSnapshot {
   players: LobbyPlayer[];
   chat: ChatMessage[];
   gameState: ClientGameState | null;
+  setupDeadlineAt?: number | null;
+  serverNow: number;
   createdAt: number;
 }
 

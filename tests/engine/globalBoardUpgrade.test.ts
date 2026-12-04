@@ -26,7 +26,7 @@ function scriptedRng(rolls: number[]): RngProvider {
   };
 }
 
-const EXPECTED_COUNTRIES: Array<{
+const EXPECTED_GLOBAL_COUNTRIES: Array<{
   group: ColorGroup;
   country: string;
   flag: string;
@@ -47,53 +47,68 @@ const EXPECTED_COUNTRIES: Array<{
   { group: 'darkBlue', country: 'USA', flag: '🇺🇸', cities: ['San Francisco', 'New York'] },
 ];
 
-const EXPECTED_AIRPORTS = [
+const EXPECTED_GLOBAL_AIRPORTS = [
   'Heathrow Airport – London',
   'JFK Airport – New York',
   'Dubai International Airport (DXB)',
   'Changi Airport – Singapore',
 ];
 
-const EXPECTED_UTILITIES = ['Solar Power Plant', 'Water Supply / Hydro Company'];
+const EXPECTED_GLOBAL_UTILITIES = ['Solar Power Plant', 'Water Supply / Hydro Company'];
 
-describe('Global Property Board Redesign (28 Purchasable Properties & Ownership Colors)', () => {
-  it('contains exactly 22 cities across 8 countries, 4 airports, and 2 utilities (28 total) on all maps', () => {
-    for (const map of getAllBoardMaps()) {
+const COLOR_GROUP_ORDER: readonly ColorGroup[] = [
+  'brown',
+  'lightBlue',
+  'pink',
+  'orange',
+  'red',
+  'yellow',
+  'green',
+  'darkBlue',
+];
+
+describe('Multi-Board Architecture (3 Playable Boards & Authoritative Ownership Colors)', () => {
+  it('registers all 3 playable boards with 40 tiles, 22 properties, 4 transit hubs, 2 utilities, and progressive pricing', () => {
+    const maps = getAllBoardMaps();
+    expect(maps.map((m) => m.id)).toEqual([
+      'classic-metro',
+      'corporate-empire',
+      'luxury-empire',
+    ]);
+
+    for (const map of maps) {
       expect(map.tiles.length).toBe(40);
-
-      const purchasable = getPurchasableTiles(map.id);
-      expect(purchasable.length).toBe(28);
-
-      const streets = map.tiles.filter((t) => t.type === 'STREET');
-      expect(streets.length).toBe(22);
-
-      const airports = getTransitTiles(map.id);
-      expect(airports.length).toBe(4);
-      expect(airports.map((a) => a.name)).toEqual(EXPECTED_AIRPORTS);
-
-      const utilities = getUtilityTiles(map.id);
-      expect(utilities.length).toBe(2);
-      expect(utilities.map((u) => u.name)).toEqual(EXPECTED_UTILITIES);
+      expect(getPurchasableTiles(map.id).length).toBe(28);
+      expect(map.tiles.filter((t) => t.type === 'STREET').length).toBe(22);
+      expect(getTransitTiles(map.id).length).toBe(4);
+      expect(getUtilityTiles(map.id).length).toBe(2);
 
       let prevMaxPrice = 0;
-      for (const spec of EXPECTED_COUNTRIES) {
-        const groupTiles = getColorGroupTiles(map.id, spec.group);
-        expect(groupTiles.map((t) => t.name)).toEqual(spec.cities);
+      for (const group of COLOR_GROUP_ORDER) {
+        const groupTiles = getColorGroupTiles(map.id, group);
+        expect(groupTiles.length).toBeGreaterThanOrEqual(2);
         for (const tile of groupTiles) {
-          expect(tile.country).toBe(spec.country);
-          expect(tile.countryFlag).toBe(spec.flag);
           expect(tile.price).toBeGreaterThanOrEqual(prevMaxPrice);
         }
         prevMaxPrice = Math.max(...groupTiles.map((t) => t.price));
       }
     }
+
+    // Verify Global World Edition exact 22 cities, 8 country flags, 4 airports, 2 utilities
+    const globalMap = getBoardMap('classic-metro');
+    expect(getTransitTiles(globalMap.id).map((a) => a.name)).toEqual(EXPECTED_GLOBAL_AIRPORTS);
+    expect(getUtilityTiles(globalMap.id).map((u) => u.name)).toEqual(EXPECTED_GLOBAL_UTILITIES);
+    for (const spec of EXPECTED_GLOBAL_COUNTRIES) {
+      const groupTiles = getColorGroupTiles(globalMap.id, spec.group);
+      expect(groupTiles.map((t) => t.name)).toEqual(spec.cities);
+      for (const tile of groupTiles) {
+        expect(tile.country).toBe(spec.country);
+        expect(tile.countryFlag).toBe(spec.flag);
+      }
+    }
   });
 
-  it('derives property ownership color strictly from the owner player data and resets to null when returned to bank', () => {
-    const map = getBoardMap('classic-metro');
-    expect(map.tiles[1]!.name).toBe('Salvador');
-    expect(map.tiles[39]!.name).toBe('New York');
-
+  it('derives property ownership color strictly from owner player data and resets to null when returned to bank', () => {
     const state = createInitialGameState({
       roomCode: 'GLB01',
       settings: { ...DEFAULT_GAME_SETTINGS, bankruptcyTransferMode: 'BANK' },
@@ -108,10 +123,8 @@ describe('Global Property Board Redesign (28 Purchasable Properties & Ownership 
     const buyerId = state.turnOrder[0]!;
     const buyerColor = state.players[buyerId]!.color;
 
-    // Unowned property has no owner color
     expect(getPropertyOwnerColor(state, 3)).toBeNull();
 
-    // Buyer lands on tile 3 (Rio de Janeiro) via 1 + 2 = 3 and buys it
     const rolled = applyGameAction(state, buyerId, { type: 'ROLL_DICE' }, scriptedRng([1, 2]));
     expect(rolled.ok).toBe(true);
     if (!rolled.ok) return;
@@ -120,10 +133,8 @@ describe('Global Property Board Redesign (28 Purchasable Properties & Ownership 
     expect(bought.ok).toBe(true);
     if (!bought.ok) return;
 
-    // Ownership color matches buyer's authoritative player color
     expect(getPropertyOwnerColor(bought.state, 3)).toBe(buyerColor);
 
-    // Buyer declares bankruptcy -> property returns to Bank -> owner color resets to null
     const bankrupt = applyGameAction(
       bought.state,
       buyerId,

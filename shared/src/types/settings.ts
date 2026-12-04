@@ -9,6 +9,7 @@ export interface GameSettings {
   maxPlayers: number;
   startingCash: number;
   passStartBonus: number;
+  vacationBaseReward: number;
   turnTimerSeconds: number;
   incomeTaxMode: IncomeTaxMode;
   auctionDeclinedProperties: boolean;

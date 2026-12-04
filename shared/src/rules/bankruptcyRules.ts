@@ -2,6 +2,7 @@ import { HOTEL_LEVEL, MAX_HOUSES_BEFORE_HOTEL } from '../constants/limits';
 import { getTileById } from '../maps/mapRegistry';
 import { isPurchasableTile } from '../types/board';
 import type { GameState, PlayerRanking } from '../types/game';
+import { reconcileBankSupply } from './buildingRules';
 import { calculatePlayerNetWorth } from './taxRules';
 
 export function getActivePlayerIds(state: GameState): string[] {
@@ -68,7 +69,7 @@ export function executeBankruptcyTransfer(
     }
   }
 
-  // Liquidate all buildings on debtor's properties first and return them to bank supply
+  // Liquidate all buildings on debtor's properties first
   let buildingCash = 0;
   for (const prop of Object.values(state.properties)) {
     if (prop.ownerId !== debtorId) continue;
@@ -76,10 +77,8 @@ export function executeBankruptcyTransfer(
     if (tile.type === 'STREET' && prop.houses > 0) {
       if (prop.houses === HOTEL_LEVEL) {
         buildingCash += Math.floor((MAX_HOUSES_BEFORE_HOTEL * tile.houseCost + tile.hotelCost) / 2);
-        state.bankHotelsRemaining += 1;
       } else {
         buildingCash += Math.floor((prop.houses * tile.houseCost) / 2);
-        state.bankHousesRemaining += prop.houses;
       }
       prop.houses = 0;
     }
@@ -115,6 +114,8 @@ export function executeBankruptcyTransfer(
       debtor.jailFreeCards = 0;
     }
 
+    reconcileBankSupply(state);
+
     return {
       transferredToCreditor: true,
       transferredCash: totalCashToTransfer,
@@ -142,6 +143,8 @@ export function executeBankruptcyTransfer(
     }
     debtor.jailFreeCards = 0;
   }
+
+  reconcileBankSupply(state);
 
   return {
     transferredToCreditor: false,
@@ -177,6 +180,7 @@ export function computeRankings(state: GameState): PlayerRanking[] {
     netWorth: player.isBankrupt ? 0 : calculatePlayerNetWorth(state, player.id),
     cash: player.cash,
     isBankrupt: player.isBankrupt,
+    isBot: Boolean(player.isBot),
     propertiesOwned: ownedCounts[player.id] ?? 0,
   }));
 }

@@ -190,6 +190,7 @@ export interface GameState {
 }
 
 export interface ClientGameState extends Omit<GameState, 'decks'> {
+  serverNow?: number;
   deckCounts: {
     chanceRemaining: number;
     communityRemaining: number;

@@ -118,7 +118,7 @@ describe('AI Bot Opponents & Public Quick Matchmaking', () => {
     expect(record?.gameState?.phase).toBe('WAITING_FOR_ROLL');
   });
 
-  it('matches compatible Quick Match players into an isolated match room and supports cancel', async () => {
+  it('matches compatible Quick Match players into MATCH_SETUP for settings customization before starting', async () => {
     const s1 = await connectSocket();
     const s2 = await connectSocket();
     const sCancel = await connectSocket();
@@ -146,11 +146,14 @@ describe('AI Bot Opponents & Public Quick Matchmaking', () => {
     if (!q1.ok) return;
     expect(q1.data.status).toBe('SEARCHING');
 
-    const matchedPromise = new Promise<RoomJoinedResponse>((resolve) => {
+    const matchedP1 = new Promise<RoomJoinedResponse>((resolve) => {
       s1.once('matchmaking:matched', (payload) => resolve(payload));
     });
+    const matchedP2 = new Promise<RoomJoinedResponse>((resolve) => {
+      s2.once('matchmaking:matched', (payload) => resolve(payload));
+    });
 
-    // s2 enters compatible queue -> triggers match formation and starts game
+    // s2 enters compatible queue -> forms MATCH_SETUP confirmation room (does NOT auto-start immediately)
     const q2 = await emitAck<MatchmakingStatusPayload>(s2, 'matchmaking:join', {
       nickname: 'PlayerTwo',
       mapId: 'classic-metro',
@@ -159,16 +162,49 @@ describe('AI Bot Opponents & Public Quick Matchmaking', () => {
     });
     expect(q2.ok).toBe(true);
 
-    const matchedPayload = await matchedPromise;
-    expect(matchedPayload.room.visibility).toBe('PUBLIC_MATCH');
-    expect(matchedPayload.room.status).toBe('IN_GAME');
-    expect(matchedPayload.room.players.length).toBe(2);
+    const [p1Match, p2Match] = await Promise.all([matchedP1, matchedP2]);
+    expect(p1Match.room.visibility).toBe('PUBLIC_MATCH');
+    expect(p1Match.room.status).toBe('MATCH_SETUP');
+    expect(p1Match.room.players.length).toBe(2);
+    expect(p1Match.room.setupDeadlineAt).toBeTruthy();
 
-    // Private room code cannot be used to hijack Quick Match room
+    // Host customizes settings during MATCH_SETUP (Board 2 + custom starting cash)
+    const updated = await emitAck(s1, 'room:updateSettings', {
+      roomCode: p1Match.credentials.roomCode,
+      playerId: p1Match.credentials.playerId,
+      sessionToken: p1Match.credentials.sessionToken,
+      settings: { mapId: 'corporate-empire', startingCash: 2250, vacationBaseReward: 300 },
+    });
+    expect(updated.ok).toBe(true);
+
+    // Guest confirms Ready
+    const readyRes = await emitAck(s2, 'room:setReady', {
+      roomCode: p2Match.credentials.roomCode,
+      playerId: p2Match.credentials.playerId,
+      sessionToken: p2Match.credentials.sessionToken,
+      isReady: true,
+    });
+    expect(readyRes.ok).toBe(true);
+
+    // Host launches match with customized settings
+    const started = await emitAck(s1, 'room:startGame', {
+      roomCode: p1Match.credentials.roomCode,
+      playerId: p1Match.credentials.playerId,
+      sessionToken: p1Match.credentials.sessionToken,
+    });
+    expect(started.ok).toBe(true);
+
+    const record = server.roomManager.getRoomRecord(p1Match.room.roomCode);
+    expect(record?.status).toBe('IN_GAME');
+    expect(record?.gameState?.settings.mapId).toBe('corporate-empire');
+    expect(record?.gameState?.players[p1Match.credentials.playerId]?.cash).toBe(2250);
+    expect(record?.gameState?.vacationPot).toBe(300);
+
+    // Private room code cannot hijack Quick Match table
     const hijack = await emitAck<RoomJoinedResponse>(sCancel, 'room:join', {
-      roomCode: matchedPayload.room.roomCode,
+      roomCode: p1Match.room.roomCode,
       nickname: 'Intruder',
     });
     expect(hijack.ok).toBe(false);
   });
-});
+

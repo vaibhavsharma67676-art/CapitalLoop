@@ -132,6 +132,7 @@ export interface ServerToClientEvents {
     roomCode: string;
     gameState: ClientGameState;
     events: GameDomainEvent[];
+    serverNow: number;
   }) => void;
   'chat:message': (message: ChatMessage) => void;
   'room:kicked': (payload: { roomCode: string; reason: string }) => void;

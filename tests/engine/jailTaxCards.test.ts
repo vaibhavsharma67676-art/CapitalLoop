@@ -76,6 +76,7 @@ describe('Jail, Taxes, Vacation Pot & Cards', () => {
         ...DEFAULT_GAME_SETTINGS,
         incomeTaxMode: 'CHOICE_FLAT_OR_PERCENT',
         vacationPotEnabled: true,
+        vacationBaseReward: 200,
       },
       players: [
         { id: 'p1', nickname: 'Alice', color: '#2dd4bf', tokenShape: 'crown', isConnected: true },
@@ -85,6 +86,8 @@ describe('Jail, Taxes, Vacation Pot & Cards', () => {
     });
 
     const p1 = state.turnOrder[0]!;
+    expect(state.vacationPot).toBe(200);
+
     // Roll 1 + 3 = 4 (Income Tax)
     const landed = applyGameAction(state, p1, { type: 'ROLL_DICE' }, scriptedRng([1, 3]));
     expect(landed.ok).toBe(true);
@@ -92,7 +95,7 @@ describe('Jail, Taxes, Vacation Pot & Cards', () => {
     expect(landed.state.phase).toBe('TAX_DECISION');
     expect(landed.state.pendingTax?.percentAmount).toBe(150); // 10% of $1500
 
-    // Choose 10% ($150) instead of flat $200
+    // Choose 10% ($150) instead of flat $200 -> feeds Vacation pot (200 + 150 = 350)
     const taxed = applyGameAction(
       landed.state,
       p1,
@@ -102,17 +105,17 @@ describe('Jail, Taxes, Vacation Pot & Cards', () => {
     expect(taxed.ok).toBe(true);
     if (!taxed.ok) return;
     expect(taxed.state.players[p1]!.cash).toBe(1350);
-    expect(taxed.state.vacationPot).toBe(150);
+    expect(taxed.state.vacationPot).toBe(350);
 
-    // Move p1 to tile 16 and roll 1 + 3 = 4 to land on Vacation (20)
+    // Move p1 to tile 16 and roll 1 + 3 = 4 to land on Vacation (20) -> collects $350, pot refills to $200
     taxed.state.phase = 'WAITING_FOR_ROLL';
     taxed.state.players[p1]!.position = 16;
     const vacation = applyGameAction(taxed.state, p1, { type: 'ROLL_DICE' }, scriptedRng([1, 3]));
     expect(vacation.ok).toBe(true);
     if (!vacation.ok) return;
     expect(vacation.state.players[p1]!.position).toBe(20);
-    expect(vacation.state.players[p1]!.cash).toBe(1500);
-    expect(vacation.state.vacationPot).toBe(0);
+    expect(vacation.state.players[p1]!.cash).toBe(1700);
+    expect(vacation.state.vacationPot).toBe(200);
   });
 
   it('draws and resolves a Chance card cleanly', () => {
