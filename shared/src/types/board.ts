@@ -1,4 +1,4 @@
-export type MapId = 'classic-metro' | 'corporate-empire' | 'luxury-empire' | 'global-capitals';
+export type MapId = 'classic-metro' | 'corporate-empire' | 'luxury-empire';
 
 /** Legacy MapId accepted safely for backward-compatible saved sessions & configs */
 export type LegacyMapId = MapId | 'global-capitals';

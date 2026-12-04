@@ -3,7 +3,6 @@ import { COMMUNITY_CARD_BY_ID } from '../cards/communityCards';
 import {
   HOTEL_LEVEL,
   JAIL_BAIL_AMOUNT,
-  MAX_HOUSES_BEFORE_HOTEL,
   MAX_JAIL_TURNS,
 } from '../constants/limits';
 import { getTileById } from '../maps/mapRegistry';
@@ -1017,13 +1016,6 @@ export function applyGameAction(
       prop.houses += 1;
       reconcileBankSupply(state);
 
-      if (check.isHotelUpgrade) {
-        state.bankHotelsRemaining = Math.max(0, state.bankHotelsRemaining - 1);
-        state.bankHousesRemaining += MAX_HOUSES_BEFORE_HOTEL;
-      } else {
-        state.bankHousesRemaining = Math.max(0, state.bankHousesRemaining - 1);
-      }
-
       appendLog(
         state,
         rng,
@@ -1065,13 +1057,6 @@ export function applyGameAction(
       player.cash += check.refund;
       prop.houses -= 1;
       reconcileBankSupply(state);
-
-      if (check.isHotelDowngrade) {
-        state.bankHotelsRemaining += 1;
-        state.bankHousesRemaining = Math.max(0, state.bankHousesRemaining - MAX_HOUSES_BEFORE_HOTEL);
-      } else {
-        state.bankHousesRemaining += 1;
-      }
 
       appendLog(
         state,
