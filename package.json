@@ -21,7 +21,7 @@
     "start": "npm run start -w @capitalloop/server",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "npm run build -w @capitalloop/shared && npm run typecheck -w @capitalloop/server && npm run typecheck -w @capitalloop/client"
+    "typecheck": "npm run typecheck -w @capitalloop/shared && npm run typecheck -w @capitalloop/server && npm run typecheck -w @capitalloop/client"
   },
   "devDependencies": {
     "@types/node": "^22.5.4",
