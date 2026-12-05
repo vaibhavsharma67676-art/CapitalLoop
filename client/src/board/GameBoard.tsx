@@ -5,10 +5,11 @@ import {
   type GameAction,
 } from '@capitalloop/shared';
 import { memo, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
+import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import { ActionBar } from '../components/ActionBar';
 import { ActivityLog } from '../components/ActivityLog';
 import { DiceRoller } from '../components/DiceRoller';
-import { useCountdownSeconds } from '../hooks/useTurnTimer';
+import { TurnTimerPill } from '../components/TurnTimerPill';
 import { BoardTile, type BoardEdge } from './BoardTile';
 import { CornerTile } from './CornerTile';
 import { getTileGridCoords, PlayerTokenLayer } from './PlayerTokenLayer';
@@ -22,6 +23,8 @@ interface GameBoardProps {
   bannerHandlesPhaseAction?: boolean;
   onAction: (action: GameAction) => Promise<boolean>;
   onInspectTile: (tileId: number) => void;
+  onOpenBuild: () => void;
+  onOpenTrade: () => void;
   onOpenMortgage: () => void;
 }
 
@@ -41,6 +44,8 @@ export const GameBoard = memo(function GameBoard({
   bannerHandlesPhaseAction = false,
   onAction,
   onInspectTile,
+  onOpenBuild,
+  onOpenTrade,
   onOpenMortgage,
 }: GameBoardProps) {
   const boardGridRef = useRef<HTMLDivElement | null>(null);
@@ -48,7 +53,6 @@ export const GameBoard = memo(function GameBoard({
   const currentPlayerId = gameState.turnOrder[gameState.currentPlayerIndex] ?? '';
   const currentPlayer = gameState.players[currentPlayerId];
   const activeDeadline = gameState.phase === 'GAME_OVER' ? null : gameState.turnDeadlineAt;
-  const remainingSeconds = useCountdownSeconds(activeDeadline, gameState.serverNow);
 
   const allPlayers = useMemo(
     () =>
@@ -112,14 +116,16 @@ export const GameBoard = memo(function GameBoard({
                 edge={getEdgeForTile(tile.id)}
                 gridColumn={gridColumn}
                 gridRow={gridRow}
-                propertyState={propState}
-                owner={owner}
+                houses={propState?.houses ?? 0}
+                mortgaged={propState?.mortgaged ?? false}
+                ownerColor={owner?.color ?? null}
+                ownerName={owner?.nickname ?? null}
                 onInspect={onInspectTile}
               />
             );
           })}
 
-          {/* Center Board Area: Turn Header, Inline Banner, Compact Dice Stage, Full Auto-Scroll Log */}
+          {/* Center Board Area: Header, Compact Bottom-Faded Side Emblems, Dice, Centralized Actions & Live Log */}
           <div className="board-center">
             <div className="center-turn-header">
               <div className="turn-pill">
@@ -137,11 +143,7 @@ export const GameBoard = memo(function GameBoard({
               <div className="center-turn-meta">
                 <span className="badge-pill board-edition-badge">{map.name}</span>
                 <span className="badge-pill">Turn #{gameState.turnNumber}</span>
-                {remainingSeconds !== null && (
-                  <span className={`timer-pill ${remainingSeconds <= 10 ? 'urgent' : ''}`}>
-                    {remainingSeconds}s
-                  </span>
-                )}
+                <TurnTimerPill deadlineAt={activeDeadline} serverNow={gameState.serverNow} />
               </div>
             </div>
 
@@ -152,12 +154,25 @@ export const GameBoard = memo(function GameBoard({
             )}
 
             <div className="center-dice-stage">
-              <DiceRoller
-                die1={gameState.lastDiceRoll?.die1 ?? 5}
-                die2={gameState.lastDiceRoll?.die2 ?? 6}
-                isRolling={isRollingDice}
-                isDoubles={gameState.lastDiceRoll?.isDoubles ?? false}
-              />
+              <div className="center-dice-arena">
+                {/* Compact, Closer-to-Center Subtle Side Logos with Bottom Fade */}
+                <div className="center-side-emblem center-side-left" aria-hidden="true">
+                  <CapitalLoopLogo variant="mark" size={24} />
+                  <span>{map.visualStyle === 'LUXURY_EMPIRE' ? 'PRESTIGE' : map.visualStyle === 'CORPORATE_EMPIRE' ? 'BRANDS' : 'GLOBAL'}</span>
+                </div>
+
+                <DiceRoller
+                  die1={gameState.lastDiceRoll?.die1 ?? 5}
+                  die2={gameState.lastDiceRoll?.die2 ?? 6}
+                  isRolling={isRollingDice}
+                  isDoubles={gameState.lastDiceRoll?.isDoubles ?? false}
+                />
+
+                <div className="center-side-emblem center-side-right" aria-hidden="true">
+                  <CapitalLoopLogo variant="mark" size={24} />
+                  <span>LOOP</span>
+                </div>
+              </div>
 
               <div className="desktop-center-actions">
                 <ActionBar
@@ -165,6 +180,8 @@ export const GameBoard = memo(function GameBoard({
                   myPlayerId={myPlayerId}
                   hideBannerHandledActions={bannerHandlesPhaseAction}
                   onAction={onAction}
+                  onOpenBuild={onOpenBuild}
+                  onOpenTrade={onOpenTrade}
                   onOpenMortgage={onOpenMortgage}
                 />
               </div>

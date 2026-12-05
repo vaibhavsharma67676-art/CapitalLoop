@@ -6,15 +6,18 @@ import {
   type ClientGameState,
   type GameAction,
 } from '@capitalloop/shared';
-import { memo, useState } from 'react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
+import { BrandLogo } from '../assets/BrandLogo';
 import { CountryFlag } from '../assets/countryFlags';
-import { CheckIcon, TileCategoryIcon } from '../assets/icons';
+import { CheckIcon, TileCategoryIcon, TradeArrowsIcon } from '../assets/icons';
 
 interface ActionBarProps {
   gameState: ClientGameState;
   myPlayerId: string;
   hideBannerHandledActions?: boolean;
   onAction: (action: GameAction) => Promise<boolean>;
+  onOpenBuild: () => void;
+  onOpenTrade: () => void;
   onOpenMortgage: () => void;
 }
 
@@ -23,6 +26,8 @@ export const ActionBar = memo(function ActionBar({
   myPlayerId,
   hideBannerHandledActions = false,
   onAction,
+  onOpenBuild,
+  onOpenTrade,
   onOpenMortgage,
 }: ActionBarProps) {
   const [submitting, setSubmitting] = useState(false);
@@ -32,9 +37,17 @@ export const ActionBar = memo(function ActionBar({
   const me = gameState.players[myPlayerId];
   const currentPlayer = gameState.players[currentPlayerId];
 
-  const myPropertyCount = Object.values(gameState.properties).filter(
-    (p) => p.ownerId === myPlayerId,
-  ).length;
+  const { myPropertyCount, myStreetCount } = useMemo(() => {
+    let total = 0;
+    let streets = 0;
+    for (const p of Object.values(gameState.properties)) {
+      if (p.ownerId !== myPlayerId) continue;
+      total += 1;
+      const tile = getTileById(gameState.settings.mapId, p.tileId);
+      if (tile.type === 'STREET') streets += 1;
+    }
+    return { myPropertyCount: total, myStreetCount: streets };
+  }, [gameState.properties, gameState.settings.mapId, myPlayerId]);
 
   const dispatch = async (action: GameAction) => {
     if (submitting) return;
@@ -49,7 +62,7 @@ export const ActionBar = memo(function ActionBar({
   if (gameState.phase === 'GAME_OVER') {
     const winner = gameState.winnerId ? gameState.players[gameState.winnerId] : undefined;
     return (
-      <div className="center-action-deck">
+      <div className="action-hub">
         <span className="badge-pill" style={{ fontSize: '0.84rem', padding: '6px 14px' }}>
           Match Complete — Winner: {winner?.nickname ?? 'Champion'}
         </span>
@@ -59,7 +72,7 @@ export const ActionBar = memo(function ActionBar({
 
   if (!me || me.isBankrupt) {
     return (
-      <div className="center-action-deck">
+      <div className="action-hub">
         <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
           Spectating match
         </span>
@@ -67,41 +80,90 @@ export const ActionBar = memo(function ActionBar({
     );
   }
 
-  if (gameState.phase === 'CARD_REVEAL' && gameState.pendingCard) {
-    if (hideBannerHandledActions) return null;
+  const canBuildNow =
+    isMyTurn &&
+    myStreetCount > 0 &&
+    (gameState.phase === 'WAITING_FOR_ROLL' || gameState.phase === 'POST_ROLL_ACTIONS');
 
-    const isMyCard = gameState.pendingCard.drawnByPlayerId === myPlayerId;
-    const drawer = gameState.players[gameState.pendingCard.drawnByPlayerId];
-    if (isMyCard) {
-      return (
-        <div className="center-action-deck">
+  const canTradeNow =
+    gameState.settings.tradingEnabled &&
+    gameState.phase !== 'AUCTION_ACTIVE';
+
+  const canMortgageNow =
+    gameState.settings.mortgageEnabled &&
+    myPropertyCount > 0 &&
+    ((isMyTurn &&
+      (gameState.phase === 'WAITING_FOR_ROLL' ||
+        gameState.phase === 'AWAITING_BUY_DECISION' ||
+        gameState.phase === 'POST_ROLL_ACTIONS')) ||
+      (gameState.phase === 'DEBT_RESOLUTION' && gameState.pendingDebt?.debtorId === myPlayerId));
+
+  // Separate Asset-Management Controls Row (Build, Trade, Mortgage) — One Clear Home
+  const renderUtilityRow = () => {
+    if (!canBuildNow && !canTradeNow && !canMortgageNow) return null;
+    return (
+      <div className="action-hub-utilities" role="toolbar" aria-label="Asset actions">
+        {canBuildNow && (
           <button
             type="button"
-            className="btn btn-primary"
-            disabled={submitting}
-            onClick={() => void dispatch({ type: 'ACKNOWLEDGE_CARD' })}
+            className="btn btn-secondary btn-xs"
+            onClick={onOpenBuild}
+            title="Build houses or construct a hotel directly"
           >
-            Resolve Card
+            Build
           </button>
-        </div>
-      );
-    }
-    return (
-      <div className="center-action-deck">
-        <span style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', fontWeight: 600 }}>
-          {drawer?.nickname ?? 'Player'} drew a card...
-        </span>
+        )}
+        {canTradeNow && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-xs"
+            onClick={onOpenTrade}
+            title="Propose a player-to-player trade"
+          >
+            <TradeArrowsIcon size={12} />
+            Trade
+          </button>
+        )}
+        {canMortgageNow && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-xs"
+            onClick={onOpenMortgage}
+            title="Mortgage or redeem owned properties"
+          >
+            Mortgage
+          </button>
+        )}
       </div>
     );
-  }
+  };
 
-  if (gameState.phase === 'TAX_DECISION' && gameState.pendingTax) {
+  let primaryContent: ReactNode = null;
+
+  if (gameState.phase === 'CARD_REVEAL' && gameState.pendingCard) {
+    if (hideBannerHandledActions) return null;
+    const isMyCard = gameState.pendingCard.drawnByPlayerId === myPlayerId;
+    const drawer = gameState.players[gameState.pendingCard.drawnByPlayerId];
+    primaryContent = isMyCard ? (
+      <button
+        type="button"
+        className="btn btn-primary"
+        disabled={submitting}
+        onClick={() => void dispatch({ type: 'ACKNOWLEDGE_CARD' })}
+      >
+        Resolve Card
+      </button>
+    ) : (
+      <span className="action-wait-text">
+        {drawer?.nickname ?? 'Player'} drew a card...
+      </span>
+    );
+  } else if (gameState.phase === 'TAX_DECISION' && gameState.pendingTax) {
     const isMyTax = gameState.pendingTax.playerId === myPlayerId;
     if (isMyTax) {
       if (hideBannerHandledActions) return null;
-
-      return (
-        <div className="center-action-deck">
+      primaryContent = (
+        <>
           <button
             type="button"
             className="btn btn-primary btn-sm"
@@ -118,75 +180,59 @@ export const ActionBar = memo(function ActionBar({
           >
             10% Worth (${gameState.pendingTax.percentAmount})
           </button>
-        </div>
+        </>
       );
-    }
-    const taxPayer = gameState.players[gameState.pendingTax.playerId];
-    return (
-      <div className="center-action-deck">
-        <span style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', fontWeight: 600 }}>
+    } else {
+      const taxPayer = gameState.players[gameState.pendingTax.playerId];
+      primaryContent = (
+        <span className="action-wait-text">
           {taxPayer?.nickname ?? 'Player'} is choosing tax...
         </span>
-      </div>
-    );
-  }
-
-  if (gameState.phase === 'DEBT_RESOLUTION' && gameState.pendingDebt) {
+      );
+    }
+  } else if (gameState.phase === 'DEBT_RESOLUTION' && gameState.pendingDebt) {
     const isDebtor = gameState.pendingDebt.debtorId === myPlayerId;
     const canPayNow = me.cash >= gameState.pendingDebt.amount;
     if (!isDebtor) {
       const debtor = gameState.players[gameState.pendingDebt.debtorId];
-      return (
-        <div className="center-action-deck">
-          <span style={{ color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
-            Waiting for {debtor?.nickname ?? 'player'} to settle ${gameState.pendingDebt.amount}...
-          </span>
-        </div>
+      primaryContent = (
+        <span className="action-wait-text">
+          Waiting for {debtor?.nickname ?? 'player'} to settle ${gameState.pendingDebt.amount}...
+        </span>
+      );
+    } else {
+      primaryContent = (
+        <>
+          <button
+            type="button"
+            className="btn btn-success btn-sm"
+            disabled={!canPayNow || submitting}
+            onClick={() => void dispatch({ type: 'PAY_DEBT' })}
+          >
+            Pay ${gameState.pendingDebt.amount}
+          </button>
+          <button
+            type="button"
+            className="btn btn-danger btn-sm"
+            disabled={submitting}
+            onClick={() => void dispatch({ type: 'DECLARE_BANKRUPTCY' })}
+          >
+            Bankrupt
+          </button>
+        </>
       );
     }
-
-    return (
-      <div className="center-action-deck">
-        <button
-          type="button"
-          className="btn btn-success btn-sm"
-          disabled={!canPayNow || submitting}
-          onClick={() => void dispatch({ type: 'PAY_DEBT' })}
-        >
-          Pay ${gameState.pendingDebt.amount}
-        </button>
-        {gameState.settings.mortgageEnabled && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenMortgage}>
-            Raise Funds
-          </button>
-        )}
-        <button
-          type="button"
-          className="btn btn-danger btn-sm"
-          disabled={submitting}
-          onClick={() => void dispatch({ type: 'DECLARE_BANKRUPTCY' })}
-        >
-          Bankrupt
-        </button>
-      </div>
+  } else if (!isMyTurn) {
+    primaryContent = (
+      <span className="action-wait-text">
+        {currentPlayer?.isBot
+          ? `${currentPlayer.nickname} (AI) is thinking...`
+          : `Waiting for ${currentPlayer?.nickname ?? 'player'}...`}
+      </span>
     );
-  }
-
-  if (!isMyTurn) {
-    return (
-      <div className="center-action-deck">
-        <span style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', fontWeight: 600 }}>
-          {currentPlayer?.isBot
-            ? `${currentPlayer.nickname} (AI) is thinking...`
-            : `Waiting for ${currentPlayer?.nickname ?? 'player'}...`}
-        </span>
-      </div>
-    );
-  }
-
-  if (gameState.phase === 'WAITING_FOR_ROLL') {
-    return (
-      <div className="center-action-deck">
+  } else if (gameState.phase === 'WAITING_FOR_ROLL') {
+    primaryContent = (
+      <>
         <button
           type="button"
           className="btn btn-primary"
@@ -218,27 +264,17 @@ export const ActionBar = memo(function ActionBar({
             )}
           </>
         )}
-
-        {gameState.settings.mortgageEnabled && myPropertyCount > 0 && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenMortgage}>
-            Mortgages
-          </button>
-        )}
-      </div>
+      </>
     );
-  }
-
-  if (gameState.phase === 'AWAITING_BUY_DECISION' && gameState.pendingPurchaseTileId !== null) {
+  } else if (gameState.phase === 'AWAITING_BUY_DECISION' && gameState.pendingPurchaseTileId !== null) {
     const tile = getTileById(gameState.settings.mapId, gameState.pendingPurchaseTileId);
     const price = isPurchasableTile(tile) ? tile.price : 0;
     const canAfford = me.cash >= price;
     const shortfall = Math.max(0, price - me.cash);
     const availableMortgage = getTotalAvailableMortgagePayout(gameState, myPlayerId);
-    const canOpenMortgageDuringPurchase =
-      gameState.settings.mortgageEnabled && myPropertyCount > 0;
 
-    return (
-      <div className="center-action-deck">
+    primaryContent = (
+      <>
         <button
           type="button"
           className="btn btn-success"
@@ -246,18 +282,24 @@ export const ActionBar = memo(function ActionBar({
           onClick={() => void dispatch({ type: 'BUY_PROPERTY' })}
           title={canAfford ? `Buy ${tile.name}` : `Need $${shortfall} more cash`}
         >
-          {(tile.type === 'STREET' || tile.type === 'TRANSIT') &&
-            (tile.countryCode ? (
-              <CountryFlag code={tile.countryCode} countryName={tile.country} size={16} />
-            ) : (
-              <TileCategoryIcon kind={tile.iconKind} size={15} />
-            ))}
+          {tile.brandKey ? (
+            <BrandLogo
+              brandKey={tile.brandKey}
+              brandColor={tile.brandColor}
+              badgeCode={tile.badgeCode}
+              size={16}
+            />
+          ) : (tile.type === 'STREET' || tile.type === 'TRANSIT') && tile.countryCode ? (
+            <CountryFlag code={tile.countryCode} countryName={tile.country} size={16} />
+          ) : (
+            <TileCategoryIcon kind={tile.iconKind} size={15} />
+          )}
           <span>
             Buy {tile.shortLabel} (${price})
           </span>
         </button>
 
-        {!canAfford && canOpenMortgageDuringPurchase && (
+        {!canAfford && canMortgageNow && (
           <button
             type="button"
             className="btn btn-warning btn-sm"
@@ -265,11 +307,11 @@ export const ActionBar = memo(function ActionBar({
             onClick={onOpenMortgage}
             title={
               availableMortgage > 0
-                ? `Mortgage owned properties to raise up to $${availableMortgage}`
-                : 'Manage properties or sell buildings to raise cash'
+                ? `Raise up to $${availableMortgage} by mortgaging`
+                : 'Manage properties to raise cash'
             }
           >
-            Mortgage (+${shortfall} needed)
+            Raise +${shortfall}
           </button>
         )}
 
@@ -281,34 +323,28 @@ export const ActionBar = memo(function ActionBar({
         >
           {gameState.settings.auctionDeclinedProperties ? 'Auction' : 'Skip'}
         </button>
-      </div>
+      </>
     );
-  }
-
-  if (gameState.phase === 'POST_ROLL_ACTIONS') {
-    return (
-      <div className="center-action-deck">
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={submitting}
-          onClick={() => void dispatch({ type: 'END_TURN' })}
-        >
-          <CheckIcon size={16} />
-          End Turn
-        </button>
-        {gameState.settings.mortgageEnabled && myPropertyCount > 0 && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenMortgage}>
-            Mortgages
-          </button>
-        )}
-      </div>
+  } else if (gameState.phase === 'POST_ROLL_ACTIONS') {
+    primaryContent = (
+      <button
+        type="button"
+        className="btn btn-primary"
+        disabled={submitting}
+        onClick={() => void dispatch({ type: 'END_TURN' })}
+      >
+        <CheckIcon size={16} />
+        End Turn
+      </button>
     );
+  } else {
+    primaryContent = <span className="badge-pill">Auction in progress...</span>;
   }
 
   return (
-    <div className="center-action-deck">
-      <span className="badge-pill">Action in progress...</span>
+    <div className="action-hub">
+      <div className="center-action-deck">{primaryContent}</div>
+      {renderUtilityRow()}
     </div>
   );
 });

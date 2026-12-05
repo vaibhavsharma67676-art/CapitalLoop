@@ -7,6 +7,9 @@ const NICKNAME_KEY = 'capitalloop:nickname';
 const THEME_KEY = 'capitalloop:theme';
 const MUTE_KEY = 'capitalloop:muted';
 const VOLUME_KEY = 'capitalloop:volume';
+const SFX_VOLUME_KEY = 'capitalloop:sfxVolume';
+const MUSIC_VOLUME_KEY = 'capitalloop:musicVolume';
+const MUSIC_ENABLED_KEY = 'capitalloop:musicEnabled';
 
 export function saveRoomCredentials(creds: RoomSessionCredentials): void {
   try {
@@ -122,5 +125,65 @@ export function loadSoundVolume(): number {
     return Math.max(0, Math.min(1, parsed));
   } catch {
     return 0.75;
+  }
+}
+
+export function saveSfxVolume(volume: number): void {
+  try {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.8));
+    localStorage.setItem(SFX_VOLUME_KEY, clamped.toFixed(2));
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadSfxVolume(): number {
+  try {
+    const raw = localStorage.getItem(SFX_VOLUME_KEY);
+    if (!raw) return loadSoundVolume();
+    const parsed = Number.parseFloat(raw);
+    if (!Number.isFinite(parsed)) return 0.8;
+    return Math.max(0, Math.min(1, parsed));
+  } catch {
+    return 0.8;
+  }
+}
+
+export function saveMusicVolume(volume: number): void {
+  try {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.35));
+    localStorage.setItem(MUSIC_VOLUME_KEY, clamped.toFixed(2));
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadMusicVolume(): number {
+  try {
+    const raw = localStorage.getItem(MUSIC_VOLUME_KEY);
+    if (!raw) return 0.35;
+    const parsed = Number.parseFloat(raw);
+    if (!Number.isFinite(parsed)) return 0.35;
+    return Math.max(0, Math.min(1, parsed));
+  } catch {
+    return 0.35;
+  }
+}
+
+export function saveMusicEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(MUSIC_ENABLED_KEY, enabled ? '1' : '0');
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadMusicEnabled(): boolean {
+  try {
+    const raw = localStorage.getItem(MUSIC_ENABLED_KEY);
+    // Default off until user toggles on or adjusts music slider, keeping first-load calm
+    return raw === '1';
+  } catch {
+    return false;
   }
 }

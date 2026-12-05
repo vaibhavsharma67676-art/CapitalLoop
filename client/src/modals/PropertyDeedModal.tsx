@@ -2,6 +2,7 @@ import {
   canLiquidateInPhase,
   getBoardMap,
   getColorGroupTiles,
+  getDirectHotelUpgradeCost,
   getTileById,
   getUnmortgageCost,
   HOTEL_LEVEL,
@@ -13,6 +14,7 @@ import {
   type GameAction,
 } from '@capitalloop/shared';
 import { useState } from 'react';
+import { BrandLogo } from '../assets/BrandLogo';
 import { CountryFlag } from '../assets/countryFlags';
 import { PlaneIcon, SolarSunIcon, TileCategoryIcon, WaterDropIcon } from '../assets/icons';
 import { HouseIndicators } from '../board/HouseIndicators';
@@ -79,29 +81,46 @@ export function PropertyDeedModal({
     }
   }
 
-  const isNextHotel = Boolean(prop && prop.houses === MAX_HOUSES_BEFORE_HOTEL);
+  const isNextStepHotel = Boolean(prop && prop.houses === MAX_HOUSES_BEFORE_HOTEL);
   const nextBuildCost =
     tile.type === 'STREET' && prop
-      ? isNextHotel
+      ? isNextStepHotel
         ? tile.hotelCost
         : tile.houseCost
       : 0;
 
-  const hasBankSupply =
-    !gameState.settings.limitedSupply ||
-    (isNextHotel ? gameState.bankHotelsRemaining > 0 : gameState.bankHousesRemaining > 0);
+  const directHotelCost =
+    tile.type === 'STREET' && prop ? getDirectHotelUpgradeCost(tile, prop.houses) : 0;
 
-  const canBuild =
+  const hasStepSupply =
+    !gameState.settings.limitedSupply ||
+    (isNextStepHotel ? gameState.bankHotelsRemaining > 0 : gameState.bankHousesRemaining > 0);
+  const hasHotelSupply =
+    !gameState.settings.limitedSupply || gameState.bankHotelsRemaining > 0;
+
+  const passesRuleChecks = gameState.settings.evenBuilding
+    ? ownsFullSet && !groupHasMortgaged && canBuildEvenly
+    : !prop?.mortgaged;
+
+  const canBuildHouse =
     tile.type === 'STREET' &&
     Boolean(prop && me) &&
     isMyProp &&
     canBuildPhase &&
-    ownsFullSet &&
-    !groupHasMortgaged &&
+    passesRuleChecks &&
     (prop?.houses ?? 0) < HOTEL_LEVEL &&
-    canBuildEvenly &&
-    hasBankSupply &&
+    hasStepSupply &&
     (me?.cash ?? 0) >= nextBuildCost;
+
+  const canBuildDirectHotel =
+    tile.type === 'STREET' &&
+    Boolean(prop && me) &&
+    isMyProp &&
+    canBuildPhase &&
+    !prop?.mortgaged &&
+    (prop?.houses ?? 0) < MAX_HOUSES_BEFORE_HOTEL &&
+    hasHotelSupply &&
+    (me?.cash ?? 0) >= directHotelCost;
 
   const canSell =
     tile.type === 'STREET' &&
@@ -157,19 +176,25 @@ export function PropertyDeedModal({
               : undefined
         }
       >
-        {(tile.type === 'STREET' || tile.type === 'TRANSIT') &&
-          (tile.countryCode ? (
-            <CountryFlag code={tile.countryCode} countryName={tile.country} size={26} />
-          ) : (
-            <TileCategoryIcon kind={tile.iconKind} size={22} />
-          ))}
-        {tile.type === 'TRANSIT' && tile.countryCode && <PlaneIcon size={18} />}
-        {tile.type === 'UTILITY' &&
-          (tile.utilityKind === 'ELECTRIC' ? (
+        {tile.brandKey ? (
+          <BrandLogo
+            brandKey={tile.brandKey}
+            brandColor={tile.brandColor}
+            badgeCode={tile.badgeCode}
+            size={28}
+          />
+        ) : (tile.type === 'STREET' || tile.type === 'TRANSIT') && tile.countryCode ? (
+          <CountryFlag code={tile.countryCode} countryName={tile.country} size={26} />
+        ) : tile.type === 'UTILITY' ? (
+          tile.utilityKind === 'ELECTRIC' ? (
             <SolarSunIcon size={20} style={{ color: '#fbbf24' }} />
           ) : (
             <WaterDropIcon size={20} style={{ color: '#38bdf8' }} />
-          ))}
+          )
+        ) : (
+          <TileCategoryIcon kind={tile.iconKind} size={22} />
+        )}
+        {tile.type === 'TRANSIT' && !tile.brandKey && tile.countryCode && <PlaneIcon size={18} />}
         <span>{tile.name}</span>
       </div>
 
@@ -367,26 +392,38 @@ export function PropertyDeedModal({
 
           {isMyProp && (
             <div className="modal-actions" style={{ justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {tile.type === 'STREET' && (
                   <>
                     <button
                       type="button"
                       className="btn btn-success btn-sm"
-                      disabled={!canBuild || busy}
+                      disabled={!canBuildHouse || busy}
                       onClick={() => void runAction({ type: 'BUILD_HOUSE', tileId: tile.id })}
                     >
-                      {isNextHotel
+                      {isNextStepHotel
                         ? `Build Hotel ($${tile.hotelCost})`
-                        : `Build House ($${tile.houseCost})`}
+                        : `+1 House ($${tile.houseCost})`}
                     </button>
+
+                    {(prop?.houses ?? 0) < MAX_HOUSES_BEFORE_HOTEL && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={!canBuildDirectHotel || busy}
+                        onClick={() => void runAction({ type: 'BUILD_HOTEL', tileId: tile.id })}
+                      >
+                     {'Direct Hotel ($' + directHotelCost + ')'}
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
                       disabled={!canSell || busy}
                       onClick={() => void runAction({ type: 'SELL_HOUSE', tileId: tile.id })}
                     >
-                      Sell Building (+${Math.floor(tile.houseCost / 2)})
+                      Sell (+${Math.floor(tile.houseCost / 2)})
                     </button>
                   </>
                 )}

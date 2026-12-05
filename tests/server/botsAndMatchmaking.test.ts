@@ -207,4 +207,5 @@ describe('AI Bot Opponents & Public Quick Matchmaking', () => {
     });
     expect(hijack.ok).toBe(false);
   });
+});
 

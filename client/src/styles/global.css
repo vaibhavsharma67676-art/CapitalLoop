@@ -337,27 +337,6 @@ button:disabled {
   to { transform: rotate(360deg); }
 }
 
-
-.discord-connected-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border-radius: var(--radius-pill);
-  background: rgba(88, 101, 242, 0.16);
-  border: 1px solid rgba(88, 101, 242, 0.36);
-  font-size: 0.76rem;
-  font-weight: 700;
-  max-width: 100%;
-}
-
-.discord-avatar-img {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
 .home-footer {
   margin-top: 16px;
   display: flex;
@@ -457,13 +436,21 @@ button:disabled {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  width: 210px;
+  width: 248px;
   padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
   z-index: 80;
   background: var(--bg-surface-solid);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+.audio-channel-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .audio-popover-row {
@@ -476,6 +463,8 @@ button:disabled {
 .audio-popover-actions {
   display: flex;
   gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-subtle);
 }
 
 /* Lobby Screen */
@@ -1829,4 +1818,79 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+/* Dedicated 1-Click House & Hotel Builder Modal */
+.build-supply-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.build-assets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.build-asset-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.build-asset-row.is-mortgaged {
+  opacity: 0.65;
+}
+
+.build-asset-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.build-asset-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.build-asset-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.build-asset-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex-shrink: 0;
 }

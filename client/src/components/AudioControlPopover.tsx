@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { VolumeIcon } from '../assets/icons';
-import { soundService } from '../services/soundService';
+import { soundService, type AudioStateSnapshot } from '../services/soundService';
 
 interface AudioControlPopoverProps {
   compact?: boolean;
@@ -8,14 +8,12 @@ interface AudioControlPopoverProps {
 
 export function AudioControlPopover({ compact = false }: AudioControlPopoverProps) {
   const [open, setOpen] = useState(false);
-  const [muted, setMuted] = useState<boolean>(() => soundService.isMuted());
-  const [volume, setVolume] = useState<number>(() => soundService.getVolume());
+  const [audio, setAudio] = useState<AudioStateSnapshot>(() => soundService.getState());
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     return soundService.subscribe((next) => {
-      setMuted(next.muted);
-      setVolume(next.volume);
+      setAudio(next);
     });
   }, []);
 
@@ -30,57 +28,94 @@ export function AudioControlPopover({ compact = false }: AudioControlPopoverProp
     return () => window.removeEventListener('mousedown', onPointerDown);
   }, [open]);
 
-  const percent = Math.round((muted ? 0 : volume) * 100);
+  const sfxPercent = Math.round((audio.muted ? 0 : audio.sfxVolume) * 100);
+  const musicPercent = Math.round(
+    (audio.muted || !audio.musicEnabled ? 0 : audio.musicVolume) * 100,
+  );
+  const isAllSilent =
+    audio.muted || (audio.sfxVolume <= 0.005 && (!audio.musicEnabled || audio.musicVolume <= 0.005));
 
   return (
     <div className="audio-control-wrap" ref={wrapRef}>
       <button
         type="button"
         className={`icon-btn ${compact ? 'mobile-hud-icon-btn' : ''}`}
-        title={muted ? 'Sound Muted — Click for Audio Controls' : `Volume ${percent}% — Click for Audio Controls`}
-        aria-label="Sound and Volume Controls"
+        title={
+          audio.muted
+            ? 'Audio Muted — Click for Music & SFX Controls'
+            : `SFX ${sfxPercent}% • Music ${musicPercent}%`
+        }
+        aria-label="Sound Effects and Music Volume Controls"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        <VolumeIcon muted={muted || volume <= 0.005} size={compact ? 13 : 15} />
+        <VolumeIcon muted={isAllSilent} size={compact ? 13 : 15} />
       </button>
 
       {open && (
         <div className="panel-card audio-popover" role="dialog" aria-label="Audio settings">
-          <div className="audio-popover-row">
-            <span className="setting-label">Master Audio</span>
-            <span className="badge-pill">{muted ? 'Muted' : `${percent}%`}</span>
+          {/* Sound Effects Channel */}
+          <div className="audio-channel-block">
+            <div className="audio-popover-row">
+              <span className="setting-label">Sound Effects (SFX)</span>
+              <span className="badge-pill">{audio.muted ? 'Muted' : `${sfxPercent}%`}</span>
+            </div>
+            <input
+              type="range"
+              className="trade-range-slider"
+              min={0}
+              max={100}
+              step={5}
+              value={sfxPercent}
+              aria-label="Sound effects volume"
+              onChange={(e) => {
+                soundService.setSfxVolume(Number(e.target.value) / 100);
+              }}
+            />
           </div>
 
-          <input
-            type="range"
-            className="trade-range-slider"
-            min={0}
-            max={100}
-            step={5}
-            value={percent}
-            aria-label="Master sound volume"
-            onChange={(e) => {
-              const next = Number(e.target.value) / 100;
-              soundService.setVolume(next);
-            }}
-          />
+          {/* Ambient Music Channel */}
+          <div className="audio-channel-block">
+            <div className="audio-popover-row">
+              <span className="setting-label">Ambient Music</span>
+              <button
+                type="button"
+                className={`btn btn-xs ${audio.musicEnabled && !audio.muted ? 'btn-success' : 'btn-secondary'}`}
+                onClick={() => soundService.toggleMusic()}
+              >
+                {audio.musicEnabled && !audio.muted ? `On (${musicPercent}%)` : 'Off'}
+              </button>
+            </div>
+            <input
+              type="range"
+              className="trade-range-slider"
+              min={0}
+              max={100}
+              step={5}
+              value={musicPercent}
+              aria-label="Background music volume"
+              onChange={(e) => {
+                soundService.setMusicVolume(Number(e.target.value) / 100);
+              }}
+            />
+          </div>
 
           <div className="audio-popover-actions">
             <button
               type="button"
-              className={`btn btn-xs ${muted ? 'btn-primary' : 'btn-secondary'}`}
+              className={`btn btn-xs ${audio.muted ? 'btn-primary' : 'btn-secondary'}`}
+              style={{ flex: 1 }}
               onClick={() => soundService.toggleMute()}
             >
-              {muted ? 'Unmute' : 'Mute'}
+              {audio.muted ? 'Unmute All' : 'Mute All'}
             </button>
             <button
               type="button"
               className="btn btn-xs btn-secondary"
-              disabled={muted}
+              disabled={audio.muted || audio.sfxVolume <= 0.005}
               onClick={() => soundService.play('buy')}
             >
-              Test Sound
+              Test SFX
             </button>
           </div>
         </div>

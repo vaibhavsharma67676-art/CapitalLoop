@@ -9,6 +9,7 @@ import {
   type GameAction,
 } from '@capitalloop/shared';
 import { useState } from 'react';
+import { BrandLogo } from '../assets/BrandLogo';
 import { CountryFlag } from '../assets/countryFlags';
 import { TileCategoryIcon } from '../assets/icons';
 import { ModalShell } from './ModalShell';
@@ -163,12 +164,18 @@ export function MortgageModal({
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                   <span className="color-dot" style={{ background: dotColor }} />
-                  {(tile.type === 'STREET' || tile.type === 'TRANSIT') &&
-                    (tile.countryCode ? (
-                      <CountryFlag code={tile.countryCode} countryName={tile.country} size={17} />
-                    ) : (
-                      <TileCategoryIcon kind={tile.iconKind} size={16} />
-                    ))}
+                  {tile.brandKey ? (
+                    <BrandLogo
+                      brandKey={tile.brandKey}
+                      brandColor={tile.brandColor}
+                      badgeCode={tile.badgeCode}
+                      size={18}
+                    />
+                  ) : (tile.type === 'STREET' || tile.type === 'TRANSIT') && tile.countryCode ? (
+                    <CountryFlag code={tile.countryCode} countryName={tile.country} size={17} />
+                  ) : (
+                    <TileCategoryIcon kind={tile.iconKind} size={16} />
+                  )}
 
                   <div style={{ minWidth: 0 }}>
                     <div

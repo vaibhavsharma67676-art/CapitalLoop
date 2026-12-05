@@ -8,6 +8,7 @@ import {
   type TradeOfferItem,
 } from '@capitalloop/shared';
 import { useEffect, useMemo, useState } from 'react';
+import { BrandLogo } from '../assets/BrandLogo';
 import { CountryFlag } from '../assets/countryFlags';
 import { TileCategoryIcon, TradeArrowsIcon } from '../assets/icons';
 import { ModalShell } from './ModalShell';
@@ -429,17 +430,23 @@ function TradeColumn({
               >
                 <span style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                   <span className="color-dot" style={{ background: dotColor }} />
-                  {(tile.type === 'STREET' || tile.type === 'TRANSIT') &&
-                    (tile.countryCode ? (
-                      <CountryFlag code={tile.countryCode} countryName={tile.country} size={15} />
-                    ) : (
-                      <TileCategoryIcon kind={tile.iconKind} size={14} />
-                    ))}
+                  {tile.brandKey ? (
+                    <BrandLogo
+                      brandKey={tile.brandKey}
+                      brandColor={tile.brandColor}
+                      badgeCode={tile.badgeCode}
+                      size={16}
+                    />
+                  ) : (tile.type === 'STREET' || tile.type === 'TRANSIT') && tile.countryCode ? (
+                    <CountryFlag code={tile.countryCode} countryName={tile.country} size={15} />
+                  ) : (
+                    <TileCategoryIcon kind={tile.iconKind} size={14} />
+                  )}
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {tile.name}
                   </span>
                 </span>
-                <span style={{ flexShrink: 0 }}>${price}</span>
+                <span style={{ flexShrink: 0 }}>{'$'}{price}</span>
               </button>
             );
           })

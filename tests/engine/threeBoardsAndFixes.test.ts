@@ -2,13 +2,17 @@ import {
   applyGameAction,
   BANK_HOTEL_SUPPLY,
   BANK_HOUSE_SUPPLY,
+  calculateRent,
   createInitialGameState,
   createSeededRng,
   DEFAULT_GAME_SETTINGS,
+  getBoardMap,
+  getDirectHotelUpgradeCost,
   HOTEL_LEVEL,
   reconcileBankSupply,
   type MapId,
   type RngProvider,
+  type StreetTile,
 } from '@capitalloop/shared';
 import { describe, expect, it } from 'vitest';
 
@@ -23,7 +27,7 @@ function scriptedRng(rolls: number[]): RngProvider {
   };
 }
 
-describe('CapitalLoop v3.0 Core Fixes — 3 Playable Boards, Vacation Reward, Bank Supply & Trade Logs', () => {
+describe('CapitalLoop v4.0 — Branded Boards, Simplified Building, Direct Hotel & Core Fixes', () => {
   const allBoardIds: MapId[] = ['classic-metro', 'corporate-empire', 'luxury-empire'];
 
   it.each(allBoardIds)('awards automatic Vacation Cash Reward on board "%s"', (mapId) => {
@@ -45,7 +49,6 @@ describe('CapitalLoop v3.0 Core Fixes — 3 Playable Boards, Vacation Reward, Ba
     const p1 = state.turnOrder[0]!;
     state.players[p1]!.position = 16;
 
-    // Roll 1 + 3 = 4 -> lands directly on Vacation (tile #20)
     const landed = applyGameAction(state, p1, { type: 'ROLL_DICE' }, scriptedRng([1, 3]));
     expect(landed.ok).toBe(true);
     if (!landed.ok) return;
@@ -54,6 +57,74 @@ describe('CapitalLoop v3.0 Core Fixes — 3 Playable Boards, Vacation Reward, Ba
     expect(landed.state.players[p1]!.cash).toBe(1500 + 250);
     expect(landed.events.some((e) => e.type === 'VACATION_POT_WON' && e.amount === 250)).toBe(true);
     expect(landed.state.log.some((l) => l.message.includes('$250'))).toBe(true);
+  });
+
+  it('includes recognizable Indian & international brands with brandKey logos and boosted competitive rents on Boards 2 & 3', () => {
+    const corp = getBoardMap('corporate-empire');
+    const lux = getBoardMap('luxury-empire');
+
+    expect(corp.tiles[1]!.name).toBe('Zomato');
+    expect(corp.tiles[6]!.name).toBe('Jio Platforms');
+    expect(corp.tiles[39]!.name).toBe('Apple');
+    expect((corp.tiles[39] as StreetTile).baseRent).toBeGreaterThan(50);
+
+    expect(lux.tiles[1]!.name).toBe('Taj Hotels');
+    expect(lux.tiles[13]!.name).toBe('Rolex');
+    expect(lux.tiles[39]!.name).toBe('Bugatti');
+    expect((lux.tiles[39] as StreetTile).baseRent).toBeGreaterThan(60);
+
+    for (const board of [corp, lux]) {
+      const purchasables = board.tiles.filter(
+        (t) => t.type === 'STREET' || t.type === 'TRANSIT' || t.type === 'UTILITY',
+      );
+      expect(purchasables.length).toBe(28);
+      for (const tile of purchasables) {
+        expect(tile.brandKey).toBeTruthy();
+      }
+    }
+  });
+
+  it('allows simplified building and 1-click direct BUILD_HOTEL without requiring 4 houses across the entire group', () => {
+    const state = createInitialGameState({
+      roomCode: 'HTL01',
+      settings: { ...DEFAULT_GAME_SETTINGS, mapId: 'corporate-empire', startingCash: 4000 },
+      players: [
+        { id: 'p1', nickname: 'Vaibhav', color: '#0ea5e9', tokenShape: 'crown', isConnected: true },
+        { id: 'p2', nickname: 'Rival', color: '#f43f5e', tokenShape: 'bolt', isConnected: true },
+      ],
+      rng: createSeededRng(55),
+    });
+
+    const owner = state.turnOrder[0]!;
+    // Owner holds ONLY tile 1 (Zomato), NOT tile 3 (Swiggy)
+    state.properties[1]!.ownerId = owner;
+
+    // 1. Can build a house directly on Zomato in default simplified mode
+    const h1 = applyGameAction(state, owner, { type: 'BUILD_HOUSE', tileId: 1 }, scriptedRng([]));
+    expect(h1.ok).toBe(true);
+    if (!h1.ok) return;
+    expect(h1.state.properties[1]!.houses).toBe(1);
+    expect(h1.state.bankHousesRemaining).toBe(BANK_HOUSE_SUPPLY - 1);
+
+    // 2. Can upgrade directly from 1 house to a Hotel in 1 click at balanced cost
+    const zomatoTile = getBoardMap('corporate-empire').tiles[1] as StreetTile;
+    const expectedHotelCost = getDirectHotelUpgradeCost(zomatoTile, 1);
+    const cashBefore = h1.state.players[owner]!.cash;
+
+    const hotelRes = applyGameAction(
+      h1.state,
+      owner,
+      { type: 'BUILD_HOTEL', tileId: 1 },
+      scriptedRng([]),
+    );
+    expect(hotelRes.ok).toBe(true);
+    if (!hotelRes.ok) return;
+
+    expect(hotelRes.state.properties[1]!.houses).toBe(HOTEL_LEVEL);
+    expect(hotelRes.state.players[owner]!.cash).toBe(cashBefore - expectedHotelCost);
+    expect(hotelRes.state.bankHousesRemaining).toBe(BANK_HOUSE_SUPPLY);
+    expect(hotelRes.state.bankHotelsRemaining).toBe(BANK_HOTEL_SUPPLY - 1);
+    expect(calculateRent(hotelRes.state, 1, 7).amount).toBe(zomatoTile.rentHotel);
   });
 
   it('reconciles Bank Supply accurately across builds, hotel upgrades, downgrades, and bankruptcy', () => {
@@ -71,14 +142,12 @@ describe('CapitalLoop v3.0 Core Fixes — 3 Playable Boards, Vacation Reward, Ba
     state.properties[1]!.ownerId = owner;
     state.properties[3]!.ownerId = owner;
 
-    // Simulate corrupted supply counters before reconcile
     state.bankHousesRemaining = 2;
     state.bankHotelsRemaining = 0;
     reconcileBankSupply(state);
     expect(state.bankHousesRemaining).toBe(BANK_HOUSE_SUPPLY);
     expect(state.bankHotelsRemaining).toBe(BANK_HOTEL_SUPPLY);
 
-    // Build 4 houses each on tiles 1 and 3, then upgrade tile 1 to a Hotel
     let cur = state;
     for (const tileId of [1, 3, 1, 3, 1, 3, 1, 3, 1]) {
       const res = applyGameAction(cur, owner, { type: 'BUILD_HOUSE', tileId }, scriptedRng([]));
@@ -92,7 +161,6 @@ describe('CapitalLoop v3.0 Core Fixes — 3 Playable Boards, Vacation Reward, Ba
     expect(cur.bankHousesRemaining).toBe(BANK_HOUSE_SUPPLY - 4);
     expect(cur.bankHotelsRemaining).toBe(BANK_HOTEL_SUPPLY - 1);
 
-    // Sell Hotel back down -> consumes 4 houses, restores 1 hotel
     const sold = applyGameAction(cur, owner, { type: 'SELL_HOUSE', tileId: 1 }, scriptedRng([]));
     expect(sold.ok).toBe(true);
     if (!sold.ok) return;

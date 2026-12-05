@@ -26,6 +26,7 @@ export type MobileDrawerTab = 'board' | 'players' | 'chat' | 'log';
 export type ActiveModalState =
   | { kind: 'NONE' }
   | { kind: 'DEED'; tileId: number }
+  | { kind: 'BUILD_ASSETS' }
   | { kind: 'TRADE_CREATE'; targetPlayerId?: string }
   | { kind: 'TRADE_VIEW'; tradeId: string }
   | { kind: 'MORTGAGE' }

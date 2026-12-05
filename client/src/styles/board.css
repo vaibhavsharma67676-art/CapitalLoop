@@ -14,15 +14,14 @@
   position: relative;
   width: min(calc(100vh - 20px), calc(100vw - 590px));
   height: min(calc(100vh - 20px), calc(100vw - 590px));
-  width: min(100cqw, 100cqh, 960px);
-  height: min(100cqw, 100cqh, 960px);
-  max-width: 960px;
-  max-height: 960px;
+  width: min(100cqw, 100cqh, 980px);
+  height: min(100cqw, 100cqh, 980px);
+  max-width: 980px;
+  max-height: 980px;
   min-width: 260px;
   min-height: 260px;
   background:
-    radial-gradient(circle at 20% 15%, rgba(99, 102, 241, 0.14), transparent 48%),
-    radial-gradient(circle at 82% 85%, rgba(14, 165, 233, 0.11), transparent 48%),
+    radial-gradient(circle at 22% 18%, rgba(99, 102, 241, 0.09), transparent 52%),
     var(--bg-board);
   border: 1.5px solid var(--border-strong);
   border-radius: 16px;
@@ -31,18 +30,16 @@
   flex-shrink: 0;
 }
 
-/* Distinct Subtle Atmosphere per Playable Board Edition */
+/* Subtle, Classic Board Atmosphere per Playable Edition (Zero Distracting Glow) */
 .board-square-wrapper.board-style-corporate {
   background:
-    radial-gradient(circle at 18% 18%, rgba(14, 165, 233, 0.18), transparent 50%),
-    radial-gradient(circle at 84% 82%, rgba(16, 185, 129, 0.14), transparent 50%),
+    radial-gradient(circle at 20% 20%, rgba(14, 165, 233, 0.1), transparent 54%),
     var(--bg-board);
 }
 
 .board-square-wrapper.board-style-luxury {
   background:
-    radial-gradient(circle at 18% 18%, rgba(245, 158, 11, 0.18), transparent 50%),
-    radial-gradient(circle at 84% 82%, rgba(236, 72, 153, 0.13), transparent 50%),
+    radial-gradient(circle at 20% 20%, rgba(212, 175, 55, 0.1), transparent 54%),
     var(--bg-board);
 }
 
@@ -59,12 +56,10 @@
   background: transparent;
 }
 
-/* Unified Premium Glassmorphism Property Tile — Zero Colored Tile Backgrounds */
+/* Zero-Lag Translucent Glass Property Tile (No 40x stacked backdrop-filter GPU bottleneck) */
 .board-tile {
   position: relative;
   background: var(--glass-tile-bg);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   border-radius: 7px;
   overflow: hidden;
   display: flex;
@@ -73,9 +68,10 @@
   padding: 0 0 6px 0;
   border: 1px solid var(--glass-tile-border);
   box-shadow: var(--glass-tile-shadow);
-  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
   user-select: none;
   text-align: center;
+  contain: layout style paint;
 }
 
 .board-tile:hover {
@@ -109,7 +105,7 @@
   font-size: clamp(0.5rem, 0.72vw, 0.7rem);
   font-weight: 800;
   color: var(--text-primary);
-  opacity: 0.9;
+  opacity: 0.92;
   letter-spacing: 0.01em;
   line-height: 1;
 }
@@ -160,11 +156,15 @@
   flex-shrink: 0;
 }
 
-.country-flag-svg {
+.country-flag-svg,
+.brand-logo-svg {
   display: block;
-  border-radius: 2.5px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
   flex-shrink: 0;
+}
+
+.country-flag-svg {
+  border-radius: 2.5px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
 .tile-flag {
@@ -173,7 +173,12 @@
   aspect-ratio: 28 / 20;
 }
 
-/* Corporate & Luxury Category Emblem Pill (Neutral Glass + Subtle Set Border) */
+.tile-brand-logo {
+  width: clamp(14px, 1.65vw, 21px);
+  height: clamp(14px, 1.65vw, 21px);
+}
+
+/* Category Emblem Pill (Fallback when no flag or brand emblem) */
 .tile-category-pill {
   width: clamp(16px, 1.75vw, 22px);
   height: clamp(16px, 1.75vw, 22px);
@@ -186,7 +191,7 @@
   flex-shrink: 0;
 }
 
-/* Clean, Larger Readable Property Name */
+/* Clean, Readable Property Name */
 .tile-name {
   font-size: clamp(0.47rem, 0.67vw, 0.7rem);
   font-weight: 700;
@@ -213,7 +218,7 @@
   font-size: clamp(0.48rem, 0.64vw, 0.64rem);
   font-weight: 800;
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.1);
   border: 1px solid var(--glass-tile-border);
   flex-shrink: 0;
 }
@@ -238,18 +243,18 @@
   flex-shrink: 0;
 }
 
-/* Thicker, Bold Bottom-Edge Player Ownership Color Strip (Consistent on All 4 Sides) */
+/* Crisp Bottom-Edge Player Ownership Color Strip (No Heavy Glow) */
 .tile-owner-indicator {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: clamp(5.5px, 0.7vw, 7px);
+  height: clamp(5.5px, 0.68vw, 7px);
   border-bottom-left-radius: 6px;
   border-bottom-right-radius: 6px;
   pointer-events: none;
   z-index: 4;
-  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+  transition: background-color 0.18s ease;
 }
 
 /* Mortgage Tag */
@@ -260,7 +265,7 @@
   transform: translateX(-50%);
   padding: 1px 5px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.9);
+  background: rgba(15, 23, 42, 0.92);
   border: 1px solid rgba(251, 113, 133, 0.85);
   color: #fda4af;
   font-size: clamp(0.4rem, 0.52vw, 0.54rem);
@@ -284,21 +289,17 @@
   width: clamp(8px, 1vw, 13px);
   height: clamp(8px, 1vw, 13px);
   flex: 0 1 auto;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
 
 .hotel-svg {
   width: clamp(12px, 1.45vw, 18px);
   height: clamp(10px, 1.2vw, 15px);
   flex: 0 1 auto;
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5));
 }
 
-/* Unified Glassmorphism Corner Tiles */
+/* Unified Corner Tiles (Zero-Lag Paint Contained) */
 .corner-tile {
   background: var(--glass-tile-bg);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   border-radius: 8px;
   border: 1px solid var(--glass-tile-border);
   box-shadow: var(--glass-tile-shadow);
@@ -310,6 +311,7 @@
   padding: 4px;
   text-align: center;
   position: relative;
+  contain: layout style paint;
 }
 
 .corner-label {
@@ -352,23 +354,23 @@
   font-size: clamp(0.48rem, 0.64vw, 0.66rem);
   font-weight: 800;
   color: #f59e0b;
-  background: rgba(245, 158, 11, 0.16);
+  background: rgba(245, 158, 11, 0.15);
   padding: 1px 6px;
   border-radius: 999px;
 }
 
-/* Center Board Canvas — Full Space Utilization Beneath Dice */
+/* Center Board Canvas */
 .board-center {
   grid-column: 2 / 11;
   grid-row: 2 / 11;
-  background: rgba(255, 255, 255, 0.025);
+  background: rgba(255, 255, 255, 0.02);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
-  padding: clamp(8px, 1.3vw, 15px);
+  padding: clamp(8px, 1.25vw, 14px);
   gap: 8px;
   min-height: 0;
   overflow: hidden;
@@ -376,7 +378,7 @@
 }
 
 [data-theme='light'] .board-center {
-  background: rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.45);
 }
 
 .center-turn-header {
@@ -417,22 +419,22 @@
 .timer-pill {
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(99, 102, 241, 0.18);
+  background: rgba(99, 102, 241, 0.16);
   color: var(--text-primary);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
 .timer-pill.urgent {
-  background: rgba(225, 29, 72, 0.22);
+  background: rgba(220, 38, 38, 0.22);
   color: #fb7185;
 }
 
 [data-theme='light'] .timer-pill.urgent {
-  color: #be123c;
+  color: #b91c1c;
 }
 
-/* Non-Blocking Compact Inline Event Notification Banner (Cards, Tax, Vacation, Prison) */
+/* Non-Blocking Compact Inline Event Banner */
 .desktop-event-slot {
   width: 100%;
   flex-shrink: 0;
@@ -453,8 +455,8 @@
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-tile-border-hover);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
-  animation: bannerSlideIn 0.2s ease-out;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  animation: bannerSlideIn 0.18s ease-out;
 }
 
 @keyframes bannerSlideIn {
@@ -559,6 +561,7 @@
   height: 24px;
 }
 
+/* Central Dice Stage + Closer, Compact Side Emblems with Smooth Bottom Fade */
 .center-dice-stage {
   display: flex;
   flex-direction: column;
@@ -566,6 +569,36 @@
   gap: 8px;
   flex-shrink: 0;
   padding: 2px 0;
+}
+
+.center-dice-arena {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2vw, 26px);
+  width: 100%;
+}
+
+.center-side-emblem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  opacity: 0.36;
+  pointer-events: none;
+  user-select: none;
+  min-width: 44px;
+  /* Subtle bottom fade blending smoothly into the central canvas */
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 28%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 28%, rgba(0, 0, 0, 0) 100%);
+}
+
+.center-side-emblem span {
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--text-secondary);
 }
 
 .dice-roller-wrap {
@@ -589,20 +622,20 @@
 }
 
 .die-cube {
-  width: clamp(38px, 4.6vw, 54px);
-  height: clamp(38px, 4.6vw, 54px);
+  width: clamp(38px, 4.5vw, 52px);
+  height: clamp(38px, 4.5vw, 52px);
   border-radius: 11px;
   background: linear-gradient(145deg, #ffffff 0%, #e5e7eb 100%);
   box-shadow:
-    inset -3px -4px 8px rgba(0, 0, 0, 0.16),
-    0 8px 18px rgba(0, 0, 0, 0.36);
+    inset -3px -4px 8px rgba(0, 0, 0, 0.15),
+    0 6px 14px rgba(0, 0, 0, 0.32);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
   padding: 7px;
   gap: 3px;
   transform: rotate(-4deg);
-  transition: transform 0.22s ease;
+  transition: transform 0.2s ease;
 }
 
 .die-cube:nth-child(2) {
@@ -610,14 +643,14 @@
 }
 
 .die-cube.rolling {
-  animation: diceShake 0.42s ease-in-out infinite;
+  animation: diceShake 0.4s ease-in-out infinite;
 }
 
 @keyframes diceShake {
   0% { transform: rotate(0deg) scale(1); }
-  25% { transform: rotate(-14deg) scale(1.07); }
-  50% { transform: rotate(12deg) scale(0.96); }
-  75% { transform: rotate(-8deg) scale(1.05); }
+  25% { transform: rotate(-13deg) scale(1.06); }
+  50% { transform: rotate(11deg) scale(0.96); }
+  75% { transform: rotate(-7deg) scale(1.04); }
   100% { transform: rotate(0deg) scale(1); }
 }
 
@@ -632,6 +665,15 @@
   max-height: 9px;
 }
 
+/* Centralized Action Hub (Primary Turn Controls + Separate Asset Toolbar) */
+.action-hub {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
 .center-action-deck {
   display: flex;
   flex-wrap: wrap;
@@ -640,7 +682,23 @@
   gap: 7px;
 }
 
-/* FULL-HEIGHT CENTER LOG BOX — Utilizes ALL remaining space under Dice */
+.action-hub-utilities {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.action-wait-text {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* FULL-HEIGHT CENTER LOG BOX */
 .center-log-box {
   width: 100%;
   flex: 1 1 0%;
@@ -648,7 +706,6 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-top: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
@@ -674,7 +731,7 @@
   opacity: 0.85;
 }
 
-/* Smoothly Gliding Player Token Overlay */
+/* Smoothly Gliding GPU-Accelerated Player Token Overlay */
 .token-overlay-layer {
   position: absolute;
   inset: 0;
@@ -694,9 +751,9 @@
   justify-content: center;
   border: 2px solid #ffffff;
   color: #0f172a;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
   will-change: transform;
-  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .board-player-token.fallback-pos {
@@ -710,7 +767,7 @@
 }
 
 .board-player-token.active-mover {
-  box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.92), 0 0 14px var(--accent);
+  box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.92), 0 3px 12px rgba(0, 0, 0, 0.55);
   z-index: 20;
 }
 

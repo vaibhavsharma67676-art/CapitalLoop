@@ -1,6 +1,11 @@
 import {
+  loadMusicEnabled,
+  loadMusicVolume,
+  loadSfxVolume,
   loadSoundMuted,
-  loadSoundVolume,
+  saveMusicEnabled,
+  saveMusicVolume,
+  saveSfxVolume,
   saveSoundMuted,
   saveSoundVolume,
 } from './sessionStorage';
@@ -31,26 +36,61 @@ export type SoundCue =
   | 'playerJoin'
   | 'playerLeave';
 
-type SoundListener = (state: { muted: boolean; volume: number }) => void;
+export interface AudioStateSnapshot {
+  muted: boolean;
+  volume: number;
+  sfxVolume: number;
+  musicVolume: number;
+  musicEnabled: boolean;
+}
 
-const MIN_CUE_INTERVAL_MS = 110;
+type SoundListener = (state: AudioStateSnapshot) => void;
+
+const MIN_CUE_INTERVAL_MS = 100;
+
+// Subtle, warm ambient strategy chord progression (Cmaj9 -> Am9 -> Fmaj7 -> G6)
+const AMBIENT_CHORDS: readonly (readonly number[])[] = [
+  [130.81, 196.0, 246.94, 293.66],
+  [110.0, 164.81, 220.0, 246.94],
+  [87.31, 130.81, 174.61, 220.0],
+  [98.0, 146.83, 196.0, 246.94],
+];
 
 /**
- * Zero-dependency Web Audio synthesizer providing 24 clean, non-fatiguing game sound effects.
- * - Handles mobile iOS/Android audio context unlocking on first user gesture.
- * - Throttles duplicate overlapping triggers cleanly.
- * - Persists mute and master volume preferences in localStorage.
+ * Lightweight, zero-dependency Web Audio engine with independent SFX and Ambient Music controls.
+ * - Live real-time gain updates with zero restart required.
+ * - Persists all preferences in localStorage and restores on reopen.
+ * - Automatically pauses background music when tab is hidden to save CPU & battery.
  */
 class SoundService {
   private ctx: AudioContext | null = null;
+  private musicGainNode: GainNode | null = null;
+  private musicTimerId: number | null = null;
+  private chordIndex = 0;
+
   private muted: boolean = loadSoundMuted();
-  private volume: number = loadSoundVolume();
+  private sfxVolume: number = loadSfxVolume();
+  private musicVolume: number = loadMusicVolume();
+  private musicEnabled: boolean = loadMusicEnabled();
+
   private lastPlayedAt = new Map<SoundCue, number>();
   private listeners = new Set<SoundListener>();
   private unlockBound = false;
+  private visibilityBound = false;
 
   constructor() {
     this.bindAutoplayUnlock();
+    this.bindVisibilityPause();
+  }
+
+  getState(): AudioStateSnapshot {
+    return {
+      muted: this.muted,
+      volume: this.sfxVolume,
+      sfxVolume: this.sfxVolume,
+      musicVolume: this.musicVolume,
+      musicEnabled: this.musicEnabled,
+    };
   }
 
   subscribe(listener: SoundListener): () => void {
@@ -65,24 +105,81 @@ class SoundService {
   }
 
   getVolume(): number {
-    return this.volume;
+    return this.sfxVolume;
+  }
+
+  getSfxVolume(): number {
+    return this.sfxVolume;
+  }
+
+  getMusicVolume(): number {
+    return this.musicVolume;
+  }
+
+  isMusicEnabled(): boolean {
+    return this.musicEnabled;
   }
 
   setVolume(nextVolume: number): number {
-    const clamped = Math.max(0, Math.min(1, Number.isFinite(nextVolume) ? nextVolume : 0.75));
-    this.volume = clamped;
+    return this.setSfxVolume(nextVolume);
+  }
+
+  setSfxVolume(nextVolume: number): number {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(nextVolume) ? nextVolume : 0.8));
+    this.sfxVolume = clamped;
     if (clamped > 0 && this.muted) {
       this.muted = false;
       saveSoundMuted(false);
     }
+    saveSfxVolume(clamped);
     saveSoundVolume(clamped);
+    this.syncMusicLoop();
     this.notify();
-    return this.volume;
+    return this.sfxVolume;
+  }
+
+  setMusicVolume(nextVolume: number): number {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(nextVolume) ? nextVolume : 0.35));
+    this.musicVolume = clamped;
+    if (clamped > 0 && !this.musicEnabled) {
+      this.musicEnabled = true;
+      saveMusicEnabled(true);
+    }
+    if (clamped > 0 && this.muted) {
+      this.muted = false;
+      saveSoundMuted(false);
+    }
+    saveMusicVolume(clamped);
+    this.updateMusicGainLive();
+    this.syncMusicLoop();
+    this.notify();
+    return this.musicVolume;
+  }
+
+  setMusicEnabled(enabled: boolean): boolean {
+    this.musicEnabled = enabled;
+    if (enabled && this.muted) {
+      this.muted = false;
+      saveSoundMuted(false);
+    }
+    saveMusicEnabled(enabled);
+    if (enabled) {
+      this.unlock();
+    }
+    this.syncMusicLoop();
+    this.notify();
+    return this.musicEnabled;
+  }
+
+  toggleMusic(): boolean {
+    return this.setMusicEnabled(!this.musicEnabled);
   }
 
   toggleMute(): boolean {
     this.muted = !this.muted;
     saveSoundMuted(this.muted);
+    this.updateMusicGainLive();
+    this.syncMusicLoop();
     this.notify();
     return this.muted;
   }
@@ -94,13 +191,14 @@ class SoundService {
       if (ctx && ctx.state === 'suspended') {
         void ctx.resume();
       }
+      this.syncMusicLoop();
     } catch {
       // Ignore blocked resume before gesture
     }
   }
 
   play(cue: SoundCue): void {
-    if (this.muted || this.volume <= 0.005 || typeof window === 'undefined') return;
+    if (this.muted || this.sfxVolume <= 0.005 || typeof window === 'undefined') return;
 
     const nowMs = Date.now();
     const prev = this.lastPlayedAt.get(cue) ?? 0;
@@ -243,6 +341,18 @@ class SoundService {
     window.addEventListener('touchstart', handler, { passive: true });
   }
 
+  private bindVisibilityPause(): void {
+    if (this.visibilityBound || typeof document === 'undefined') return;
+    this.visibilityBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.stopMusicLoop();
+      } else {
+        this.syncMusicLoop();
+      }
+    });
+  }
+
   private ensureContext(): AudioContext | null {
     if (!this.ctx) {
       const AudioCtx =
@@ -254,8 +364,93 @@ class SoundService {
     return this.ctx;
   }
 
+  private ensureMusicBus(ctx: AudioContext): GainNode {
+    if (!this.musicGainNode) {
+      const bus = ctx.createGain();
+      bus.gain.setValueAtTime(this.computeMusicGain(), ctx.currentTime);
+      bus.connect(ctx.destination);
+      this.musicGainNode = bus;
+    }
+    return this.musicGainNode;
+  }
+
+  private computeMusicGain(): number {
+    if (this.muted || !this.musicEnabled || this.musicVolume <= 0.005) {
+      return 0.0001;
+    }
+    return Math.max(0.0001, this.musicVolume * 0.055);
+  }
+
+  private updateMusicGainLive(): void {
+    if (!this.ctx || !this.musicGainNode) return;
+    const now = this.ctx.currentTime;
+    this.musicGainNode.gain.cancelScheduledValues(now);
+    this.musicGainNode.gain.setTargetAtTime(this.computeMusicGain(), now, 0.08);
+  }
+
+  private syncMusicLoop(): void {
+    if (typeof window === 'undefined') return;
+    const shouldPlay =
+      !this.muted &&
+      this.musicEnabled &&
+      this.musicVolume > 0.005 &&
+      (typeof document === 'undefined' || !document.hidden);
+
+    if (!shouldPlay) {
+      this.stopMusicLoop();
+      return;
+    }
+
+    if (this.musicTimerId !== null) {
+      this.updateMusicGainLive();
+      return;
+    }
+
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      void ctx.resume();
+    }
+    this.ensureMusicBus(ctx);
+    this.updateMusicGainLive();
+
+    const triggerPadChord = () => {
+      if (!this.ctx || this.muted || !this.musicEnabled || this.musicVolume <= 0.005) return;
+      if (this.ctx.state === 'suspended') return;
+      const bus = this.ensureMusicBus(this.ctx);
+      const chord = AMBIENT_CHORDS[this.chordIndex % AMBIENT_CHORDS.length]!;
+      this.chordIndex = (this.chordIndex + 1) % AMBIENT_CHORDS.length;
+      const now = this.ctx.currentTime;
+
+      for (const freq of chord) {
+        const osc = this.ctx.createOscillator();
+        const env = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.linearRampToValueAtTime(0.22, now + 0.9);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + 4.4);
+        osc.connect(env);
+        env.connect(bus);
+        osc.start(now);
+        osc.stop(now + 4.5);
+      }
+    };
+
+    triggerPadChord();
+    this.musicTimerId = window.setInterval(triggerPadChord, 4200);
+  }
+
+  private stopMusicLoop(): void {
+    if (this.musicTimerId !== null) {
+      window.clearInterval(this.musicTimerId);
+      this.musicTimerId = null;
+    }
+    this.updateMusicGainLive();
+  }
+
   private notify(): void {
-    const snapshot = { muted: this.muted, volume: this.volume };
+    const snapshot = this.getState();
     for (const listener of this.listeners) {
       listener(snapshot);
     }
@@ -269,7 +464,7 @@ class SoundService {
     delaySec: number,
   ): void {
     if (!this.ctx) return;
-    const gainLevel = Math.max(0.0001, baseVolume * this.volume);
+    const gainLevel = Math.max(0.0001, baseVolume * this.sfxVolume);
     const now = this.ctx.currentTime + delaySec;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();

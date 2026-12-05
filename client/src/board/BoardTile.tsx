@@ -2,10 +2,9 @@ import {
   HOTEL_LEVEL,
   isPurchasableTile,
   type BoardTile as BoardTileData,
-  type PlayerGameState,
-  type PropertyState,
 } from '@capitalloop/shared';
 import { memo, type CSSProperties } from 'react';
+import { BrandLogo } from '../assets/BrandLogo';
 import { CountryFlag } from '../assets/countryFlags';
 import {
   ChestIcon,
@@ -23,24 +22,30 @@ interface BoardTileProps {
   edge: BoardEdge;
   gridColumn: number;
   gridRow: number;
-  propertyState?: PropertyState;
-  owner?: PlayerGameState;
+  houses: number;
+  mortgaged: boolean;
+  ownerColor: string | null;
+  ownerName: string | null;
   onInspect: (tileId: number) => void;
 }
 
+/**
+ * Strictly primitive-prop memoized board tile.
+ * Skips re-rendering on timer ticks, dice shakes, chat, and unrelated player moves.
+ */
 export const BoardTile = memo(function BoardTile({
   tile,
   edge,
   gridColumn,
   gridRow,
-  propertyState,
-  owner,
+  houses,
+  mortgaged,
+  ownerColor,
+  ownerName,
   onInspect,
 }: BoardTileProps) {
   const purchasable = isPurchasableTile(tile);
-  const houses = propertyState?.houses ?? 0;
-  const mortgaged = propertyState?.mortgaged ?? false;
-  const isOwned = Boolean(owner);
+  const isOwned = Boolean(ownerColor);
 
   const tileStyle: CSSProperties = {
     gridColumn,
@@ -56,9 +61,9 @@ export const BoardTile = memo(function BoardTile({
 
   const tooltipText =
     tile.type === 'STREET'
-      ? `${tile.name} (${tile.country}) — $${tile.price}${owner ? ` • Owned by ${owner.nickname}` : ' • Unowned'}${buildingLabel}${mortgaged ? ' [MORTGAGED]' : ''}`
+      ? `${tile.name} (${tile.country}) — Price $${tile.price} • Base Rent $${tile.baseRent}${ownerName ? ` • Owned by ${ownerName}` : ' • Unowned'}${buildingLabel}${mortgaged ? ' [MORTGAGED]' : ''}`
       : purchasable
-        ? `${tile.name} — $${tile.price}${owner ? ` • Owned by ${owner.nickname}` : ' • Unowned'}${mortgaged ? ' [MORTGAGED]' : ''}`
+        ? `${tile.name} — $${tile.price}${ownerName ? ` • Owned by ${ownerName}` : ' • Unowned'}${mortgaged ? ' [MORTGAGED]' : ''}`
         : tile.name;
 
   return (
@@ -104,21 +109,29 @@ export const BoardTile = memo(function BoardTile({
         {tile.type === 'TRANSIT' && (
           <>
             <div className="tile-flag-title-row">
-              {tile.countryCode ? (
-                <CountryFlag
-                  code={tile.countryCode}
-                  countryName={tile.country}
-                  size={14}
-                  className="country-flag-svg tile-flag"
+              {tile.brandKey ? (
+                <BrandLogo
+                  brandKey={tile.brandKey}
+                  brandColor={tile.brandColor}
+                  badgeCode={tile.badgeCode}
+                  size={16}
+                  className="brand-logo-svg tile-brand-logo"
                 />
+              ) : tile.countryCode ? (
+                <>
+                  <CountryFlag
+                    code={tile.countryCode}
+                    countryName={tile.country}
+                    size={14}
+                    className="country-flag-svg tile-flag"
+                  />
+                  <span className="tile-glass-icon-badge" aria-hidden="true">
+                    <PlaneIcon size={9} />
+                  </span>
+                </>
               ) : (
                 <span className="tile-glass-icon-badge" aria-hidden="true">
                   <TileCategoryIcon kind={tile.iconKind ?? 'AIRPORT'} size={11} />
-                </span>
-              )}
-              {tile.countryCode && (
-                <span className="tile-glass-icon-badge" aria-hidden="true">
-                  <PlaneIcon size={9} />
                 </span>
               )}
             </div>
@@ -128,13 +141,23 @@ export const BoardTile = memo(function BoardTile({
 
         {tile.type === 'UTILITY' && (
           <>
-            <span className="tile-glass-icon-badge tile-utility-badge" aria-hidden="true">
-              {tile.utilityKind === 'ELECTRIC' ? (
-                <SolarSunIcon size={12} />
-              ) : (
-                <WaterDropIcon size={12} />
-              )}
-            </span>
+            {tile.brandKey ? (
+              <BrandLogo
+                brandKey={tile.brandKey}
+                brandColor={tile.brandColor}
+                badgeCode={tile.badgeCode}
+                size={16}
+                className="brand-logo-svg tile-brand-logo"
+              />
+            ) : (
+              <span className="tile-glass-icon-badge tile-utility-badge" aria-hidden="true">
+                {tile.utilityKind === 'ELECTRIC' ? (
+                  <SolarSunIcon size={12} />
+                ) : (
+                  <WaterDropIcon size={12} />
+                )}
+              </span>
+            )}
             <span className="tile-name">{tile.shortLabel}</span>
           </>
         )}
@@ -150,7 +173,15 @@ export const BoardTile = memo(function BoardTile({
 
         {tile.type === 'STREET' && (
           <div className="tile-street-content">
-            {tile.countryCode ? (
+            {tile.brandKey ? (
+              <BrandLogo
+                brandKey={tile.brandKey}
+                brandColor={tile.brandColor}
+                badgeCode={tile.badgeCode}
+                size={17}
+                className="brand-logo-svg tile-brand-logo"
+              />
+            ) : tile.countryCode ? (
               <CountryFlag
                 code={tile.countryCode}
                 countryName={tile.country}
@@ -178,16 +209,13 @@ export const BoardTile = memo(function BoardTile({
         </div>
       )}
 
-      {/* Thicker Bottom-Edge Player Ownership Indicator ONLY — Glass Background Untouched */}
-      {owner && (
+      {/* Bold Bottom-Edge Player Ownership Color Strip ONLY */}
+      {ownerColor && (
         <span
           className="tile-owner-indicator"
-          style={{
-            backgroundColor: owner.color,
-            boxShadow: `0 0 10px ${owner.color}aa`,
-          }}
-          aria-label={`Owned by ${owner.nickname}`}
-          title={`Owned by ${owner.nickname}`}
+          style={{ backgroundColor: ownerColor }}
+          aria-label={`Owned by ${ownerName ?? 'Player'}`}
+          title={`Owned by ${ownerName ?? 'Player'}`}
         />
       )}
     </button>
