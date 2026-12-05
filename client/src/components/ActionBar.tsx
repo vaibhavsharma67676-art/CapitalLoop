@@ -10,7 +10,6 @@ import { memo, useMemo, useState, type ReactNode } from 'react';
 import { BrandLogo } from '../assets/BrandLogo';
 import { CountryFlag } from '../assets/countryFlags';
 import { BrandDiceIcon, CheckIcon, TileCategoryIcon, TradeArrowsIcon } from '../assets/icons';
-import { CheckIcon, TileCategoryIcon, TradeArrowsIcon } from '../assets/icons';
 
 interface ActionBarProps {
   gameState: ClientGameState;
