@@ -8,6 +8,7 @@ export type GameAction =
   | { type: 'PLACE_BID'; amount: number }
   | { type: 'PASS_AUCTION' }
   | { type: 'BUILD_HOUSE'; tileId: number }
+  | { type: 'BUILD_HOTEL'; tileId: number }
   | { type: 'SELL_HOUSE'; tileId: number }
   | { type: 'MORTGAGE_PROPERTY'; tileId: number }
   | { type: 'UNMORTGAGE_PROPERTY'; tileId: number }

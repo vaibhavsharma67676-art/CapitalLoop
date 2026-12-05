@@ -14,6 +14,7 @@ import {
 import {
   getPlayerBuildingCounts,
   reconcileBankSupply,
+  validateBuildHotel,
   validateBuildHouse,
   validateSellHouse,
 } from '../rules/buildingRules';
@@ -1029,6 +1030,46 @@ export function applyGameAction(
         tileId: tile.id,
         houses: prop.houses,
         delta: 1,
+      });
+
+      state.version += 1;
+      return { ok: true, state, events };
+    }
+    case 'BUILD_HOTEL': {
+      if (!isCurrentTurn) {
+        return fail('NOT_YOUR_TURN', 'You can only build hotels on your own turn.');
+      }
+      if (state.phase !== 'WAITING_FOR_ROLL' && state.phase !== 'POST_ROLL_ACTIONS') {
+        return fail('INVALID_PHASE', 'Resolve the current action before building a hotel.');
+      }
+
+      const check = validateBuildHotel(state, actorId, action.tileId);
+      if (!check.valid) {
+        return fail(check.code, check.error);
+      }
+
+      const player = state.players[actorId]!;
+      const prop = state.properties[action.tileId]!;
+      const tile = getTileById(state.settings.mapId, action.tileId);
+      const delta = Math.max(1, HOTEL_LEVEL - prop.houses);
+
+      player.cash -= check.cost;
+      prop.houses = HOTEL_LEVEL;
+      reconcileBankSupply(state);
+
+      appendLog(
+        state,
+        rng,
+        'BUILD',
+        `${player.nickname} constructed a Hotel on ${tile.name} for $${check.cost}.`,
+        { actorId: player.id, tileId: tile.id, amount: check.cost },
+      );
+      events.push({
+        type: 'BUILDING_CHANGED',
+        playerId: player.id,
+        tileId: tile.id,
+        houses: HOTEL_LEVEL,
+        delta,
       });
 
       state.version += 1;

@@ -12,7 +12,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   auctionDeclinedProperties: true,
   doubleRentOnColorSet: true,
   vacationPotEnabled: true,
-  evenBuilding: true,
+  evenBuilding: false,
   limitedSupply: true,
   tradingEnabled: true,
   mortgageEnabled: true,

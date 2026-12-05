@@ -61,6 +61,10 @@ export interface BaseTile {
   type: TileType;
   badgeCode: string;
   iconKind?: TileIconKind;
+  /** Optional brand emblem key rendered via lightweight inline SVG BrandLogo */
+  brandKey?: string;
+  /** Signature brand accent color used strictly on the compact logo badge */
+  brandColor?: string;
 }
 
 export interface StreetTile extends BaseTile {

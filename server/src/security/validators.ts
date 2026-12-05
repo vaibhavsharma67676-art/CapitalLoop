@@ -195,6 +195,7 @@ export const gameActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('PLACE_BID'), amount: z.number().int().min(1).max(1_000_000) }),
   z.object({ type: z.literal('PASS_AUCTION') }),
   z.object({ type: z.literal('BUILD_HOUSE'), tileId: tileIdSchema }),
+  z.object({ type: z.literal('BUILD_HOTEL'), tileId: tileIdSchema }),
   z.object({ type: z.literal('SELL_HOUSE'), tileId: tileIdSchema }),
   z.object({ type: z.literal('MORTGAGE_PROPERTY'), tileId: tileIdSchema }),
   z.object({ type: z.literal('UNMORTGAGE_PROPERTY'), tileId: tileIdSchema }),

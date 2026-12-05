@@ -1,5 +1,6 @@
 import {
   getColorGroupTiles,
+  getDirectHotelUpgradeCost,
   getEligibleMortgageOptions,
   getTileById,
   getTransitTiles,
@@ -218,53 +219,80 @@ function pickBestBuildCandidate(
   state: ClientGameState,
   bot: PlayerGameState,
   profile: DifficultyProfile,
-): number | null {
-  let bestTileId: number | null = null;
+): { type: 'BUILD_HOUSE' | 'BUILD_HOTEL'; tileId: number } | null {
+  let bestAction: { type: 'BUILD_HOUSE' | 'BUILD_HOTEL'; tileId: number } | null = null;
   let bestScore = -1;
 
   for (const prop of Object.values(state.properties)) {
     if (prop.ownerId !== bot.id || prop.mortgaged || prop.houses >= HOTEL_LEVEL) continue;
     const tile = getTileById(state.settings.mapId, prop.tileId);
     if (tile.type !== 'STREET') continue;
-    if (!ownsFullSet(state, bot.id, tile.colorGroup)) continue;
-    if (groupHasMortgaged(state, tile.colorGroup)) continue;
 
+    const fullSet = ownsFullSet(state, bot.id, tile.colorGroup);
+
+    // Respect strict classic rules only when Even Building mode is enabled
     if (state.settings.evenBuilding) {
+      if (!fullSet) continue;
+      if (groupHasMortgaged(state, tile.colorGroup)) continue;
       const groupTiles = getColorGroupTiles(state.settings.mapId, tile.colorGroup);
       const minH = Math.min(...groupTiles.map((t) => state.properties[t.id]?.houses ?? 0));
       if (prop.houses > minH) continue;
     }
 
-    const isHotel = prop.houses === MAX_HOUSES_BEFORE_HOTEL;
-    const cost = isHotel ? tile.hotelCost : tile.houseCost;
+    const isStepHotel = prop.houses === MAX_HOUSES_BEFORE_HOTEL;
+    const stepCost = isStepHotel ? tile.hotelCost : tile.houseCost;
 
-    if (state.settings.limitedSupply) {
-      if (isHotel && state.bankHotelsRemaining < 1) continue;
-      if (!isHotel && state.bankHousesRemaining < 1) continue;
+    const canStepSupply =
+      !state.settings.limitedSupply ||
+      (isStepHotel ? state.bankHotelsRemaining >= 1 : state.bankHousesRemaining >= 1);
+
+    if (canStepSupply && bot.cash - stepCost >= profile.buildReserve) {
+      const rentJump =
+        prop.houses === 0
+          ? tile.rent1House - tile.baseRent
+          : prop.houses === 1
+            ? tile.rent2Houses - tile.rent1House
+            : prop.houses === 2
+              ? tile.rent3Houses - tile.rent2Houses
+              : prop.houses === 3
+                ? tile.rent4Houses - tile.rent3Houses
+                : tile.rentHotel - tile.rent4Houses;
+
+      const setBonus = fullSet ? 1.25 : 1.0;
+      const score = (rentJump / Math.max(1, stepCost)) * setBonus;
+      if (score > bestScore) {
+        bestScore = score;
+        bestAction = { type: 'BUILD_HOUSE', tileId: tile.id };
+      }
     }
 
-    if (bot.cash - cost < profile.buildReserve) continue;
-
-    // Prioritize high-ROI orange/red/yellow/green groups and pushing toward 3-house sweet spot
-    const rentJump =
-      prop.houses === 0
-        ? tile.rent1House - tile.baseRent
-        : prop.houses === 1
-          ? tile.rent2Houses - tile.rent1House
-          : prop.houses === 2
-            ? tile.rent3Houses - tile.rent2Houses
-            : prop.houses === 3
-              ? tile.rent4Houses - tile.rent3Houses
-              : tile.rentHotel - tile.rent4Houses;
-
-    const score = rentJump / Math.max(1, cost);
-    if (score > bestScore) {
-      bestScore = score;
-      bestTileId = tile.id;
+    // In simplified mode, wealthy HARD/EXPERT bots can also construct a Hotel directly
+    if (
+      !state.settings.evenBuilding &&
+      prop.houses < MAX_HOUSES_BEFORE_HOTEL &&
+      (bot.botDifficulty === 'HARD' || bot.botDifficulty === 'EXPERT')
+    ) {
+      const directHotelCost = getDirectHotelUpgradeCost(tile, prop.houses);
+      const canHotelSupply = !state.settings.limitedSupply || state.bankHotelsRemaining >= 1;
+      if (canHotelSupply && bot.cash - directHotelCost >= profile.buildReserve + 220) {
+        const currentRent =
+          prop.houses === 0
+            ? tile.baseRent
+            : prop.houses === 1
+              ? tile.rent1House
+              : prop.houses === 2
+                ? tile.rent2Houses
+                : tile.rent3Houses;
+        const hotelScore = ((tile.rentHotel - currentRent) / Math.max(1, directHotelCost)) * 1.15;
+        if (hotelScore > bestScore) {
+          bestScore = hotelScore;
+          bestAction = { type: 'BUILD_HOTEL', tileId: tile.id };
+        }
+      }
     }
   }
 
-  return bestTileId;
+  return bestAction;
 }
 
 function pickBestUnmortgageCandidate(
@@ -549,9 +577,9 @@ export function decideBotAction(
     }
 
     case 'POST_ROLL_ACTIONS': {
-      const buildTile = pickBestBuildCandidate(state, bot, profile);
-      if (buildTile !== null) {
-        return { type: 'BUILD_HOUSE', tileId: buildTile };
+      const buildAction = pickBestBuildCandidate(state, bot, profile);
+      if (buildAction !== null) {
+        return buildAction;
       }
 
       const unmortgageTile = pickBestUnmortgageCandidate(state, bot, profile);
