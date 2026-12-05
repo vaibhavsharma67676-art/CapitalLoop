@@ -9,6 +9,7 @@ import {
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { BrandLogo } from '../assets/BrandLogo';
 import { CountryFlag } from '../assets/countryFlags';
+import { BrandDiceIcon, CheckIcon, TileCategoryIcon, TradeArrowsIcon } from '../assets/icons';
 import { CheckIcon, TileCategoryIcon, TradeArrowsIcon } from '../assets/icons';
 
 interface ActionBarProps {
@@ -235,12 +236,14 @@ export const ActionBar = memo(function ActionBar({
       <>
         <button
           type="button"
-          className="btn btn-primary"
+          className="btn btn-primary btn-roll-dice"
           disabled={submitting}
           onClick={() => void dispatch({ type: 'ROLL_DICE' })}
         >
-          {me.inJail ? 'Roll Doubles' : 'Roll Dice'}
+          <BrandDiceIcon size={20} />
+          <span>{me.inJail ? 'Roll Doubles' : 'Roll Dice'}</span>
         </button>
+
 
         {me.inJail && (
           <>

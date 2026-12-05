@@ -84,7 +84,7 @@ describe('CapitalLoop v4.0 — Branded Boards, Simplified Building, Direct Hotel
     }
   });
 
-  it('allows simplified building and 1-click direct BUILD_HOTEL without requiring 4 houses across the entire group', () => {
+  it('requires full property set before building and allows +1 House & Direct Hotel once set is complete', () => {
     const state = createInitialGameState({
       roomCode: 'HTL01',
       settings: { ...DEFAULT_GAME_SETTINGS, mapId: 'corporate-empire', startingCash: 4000 },
@@ -96,17 +96,24 @@ describe('CapitalLoop v4.0 — Branded Boards, Simplified Building, Direct Hotel
     });
 
     const owner = state.turnOrder[0]!;
-    // Owner holds ONLY tile 1 (Zomato), NOT tile 3 (Swiggy)
+    // Owner holds ONLY tile 1 (Zomato), NOT tile 3 (Swiggy) -> BOTH house & direct hotel must be blocked
     state.properties[1]!.ownerId = owner;
 
-    // 1. Can build a house directly on Zomato in default simplified mode
+    const blockedHouse = applyGameAction(state, owner, { type: 'BUILD_HOUSE', tileId: 1 }, scriptedRng([]));
+    expect(blockedHouse.ok).toBe(false);
+
+    const blockedHotel = applyGameAction(state, owner, { type: 'BUILD_HOTEL', tileId: 1 }, scriptedRng([]));
+    expect(blockedHotel.ok).toBe(false);
+
+    // Complete the brown set (Zomato + Swiggy) -> BOTH +1 House and Direct Hotel unlock immediately
+    state.properties[3]!.ownerId = owner;
+
     const h1 = applyGameAction(state, owner, { type: 'BUILD_HOUSE', tileId: 1 }, scriptedRng([]));
     expect(h1.ok).toBe(true);
     if (!h1.ok) return;
     expect(h1.state.properties[1]!.houses).toBe(1);
     expect(h1.state.bankHousesRemaining).toBe(BANK_HOUSE_SUPPLY - 1);
 
-    // 2. Can upgrade directly from 1 house to a Hotel in 1 click at balanced cost
     const zomatoTile = getBoardMap('corporate-empire').tiles[1] as StreetTile;
     const expectedHotelCost = getDirectHotelUpgradeCost(zomatoTile, 1);
     const cashBefore = h1.state.players[owner]!.cash;

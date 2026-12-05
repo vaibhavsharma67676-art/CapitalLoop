@@ -221,7 +221,7 @@ export function SettingsPanel({
 
         <ToggleSetting
           label="Classic Even-Building Rule"
-          hint="Off = build houses & hotels directly on any owned tile; On = strict full-set even building"
+          hint="Off = once you own a full set, build +1 House or Direct Hotel freely; On = build houses evenly across the set"
           checked={settings.evenBuilding}
           disabled={!editable}
           onToggle={(val) => update({ evenBuilding: val })}

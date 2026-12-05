@@ -4,14 +4,13 @@ let serverClockOffsetMs = 0;
 
 /**
  * Calibrates local client clock against authoritative server timestamps.
- * Prevents timer speed/offset differences across phones, laptops, and browsers.
+ * Call ONLY when a fresh network packet arrives (never inside a React render).
  */
 export function syncServerClock(serverNow?: number | null): void {
   if (typeof serverNow !== 'number' || !Number.isFinite(serverNow)) {
     return;
   }
   const sampleOffset = serverNow - Date.now();
-  // Smooth small jitter while snapping immediately on large clock skew (> 1.5s)
   if (Math.abs(sampleOffset - serverClockOffsetMs) > 1500 || serverClockOffsetMs === 0) {
     serverClockOffsetMs = sampleOffset;
   } else {
@@ -32,12 +31,8 @@ function computeRemainingSeconds(deadlineAt: number | null): number | null {
 
 export function useCountdownSeconds(
   deadlineAt: number | null,
-  serverNow?: number | null,
+  _serverNow?: number | null,
 ): number | null {
-  if (typeof serverNow === 'number') {
-    syncServerClock(serverNow);
-  }
-
   const [remaining, setRemaining] = useState<number | null>(() =>
     computeRemainingSeconds(deadlineAt),
   );
@@ -51,25 +46,20 @@ export function useCountdownSeconds(
     const tick = () => {
       const next = computeRemainingSeconds(deadlineAt);
       setRemaining((prev) => (prev === next ? prev : next));
-      return next;
     };
 
-    const initial = tick();
-    if (initial === 0) {
-      return;
-    }
-
-    const intervalId = window.setInterval(() => {
-      const next = tick();
-      if (next === null || next <= 0) {
-        window.clearInterval(intervalId);
-      }
-    }, 250);
+    tick();
+    const intervalId = window.setInterval(tick, 250);
+    const onVisibility = () => {
+      if (!document.hidden) tick();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [deadlineAt, serverNow]);
+  }, [deadlineAt]);
 
   return remaining;
 }

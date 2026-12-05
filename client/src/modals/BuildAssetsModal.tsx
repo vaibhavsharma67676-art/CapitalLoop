@@ -96,26 +96,33 @@ export function BuildAssetsModal({
             const stepCost = isNextStepHotel ? tile.hotelCost : tile.houseCost;
             const directHotelCost = getDirectHotelUpgradeCost(tile, prop.houses);
 
-            let blockedByClassic = false;
+            const groupTiles = getColorGroupTiles(gameState.settings.mapId, tile.colorGroup);
+            const ownedInSet = groupTiles.filter(
+              (t) => gameState.properties[t.id]?.ownerId === myPlayerId,
+            ).length;
+            const ownsAll = ownedInSet === groupTiles.length;
+            const anyMort = groupTiles.some((t) => gameState.properties[t.id]?.mortgaged === true);
+            const minH = Math.min(...groupTiles.map((t) => gameState.properties[t.id]?.houses ?? 0));
+
+            let blockedHouse = false;
+            let blockedHotel = false;
             let blockedReason = '';
 
             if (prop.mortgaged) {
+              blockedHouse = true;
+              blockedHotel = true;
               blockedReason = 'Mortgaged — unmortgage to build';
-            } else if (gameState.settings.evenBuilding) {
-              const groupTiles = getColorGroupTiles(gameState.settings.mapId, tile.colorGroup);
-              const ownsAll = groupTiles.every((t) => gameState.properties[t.id]?.ownerId === myPlayerId);
-              const anyMort = groupTiles.some((t) => gameState.properties[t.id]?.mortgaged === true);
-              const minH = Math.min(...groupTiles.map((t) => gameState.properties[t.id]?.houses ?? 0));
-              if (!ownsAll) {
-                blockedByClassic = true;
-                blockedReason = 'Own full set (Classic mode)';
-              } else if (anyMort) {
-                blockedByClassic = true;
-                blockedReason = 'Unmortgage full set first';
-              } else if (prop.houses > minH) {
-                blockedByClassic = true;
-                blockedReason = 'Upgrade lower-level tile in set first';
-              }
+            } else if (!ownsAll) {
+              blockedHouse = true;
+              blockedHotel = true;
+              blockedReason = `Own full set (${ownedInSet}/${groupTiles.length}) to build houses & hotels`;
+            } else if (anyMort) {
+              blockedHouse = true;
+              blockedHotel = true;
+              blockedReason = 'Unmortgage all properties in this set first';
+            } else if (gameState.settings.evenBuilding && prop.houses > minH) {
+              blockedHouse = true;
+              blockedReason = 'Upgrade lower-level tile in set first (or build Direct Hotel)';
             }
 
             const hasStepSupply =
@@ -126,17 +133,16 @@ export function BuildAssetsModal({
 
             const canBuildHouse =
               canBuildPhase &&
-              !prop.mortgaged &&
               !isMaxHotel &&
-              !blockedByClassic &&
+              !blockedHouse &&
               hasStepSupply &&
               (me?.cash ?? 0) >= stepCost;
 
             const canBuildDirectHotel =
               canBuildPhase &&
-              !prop.mortgaged &&
               !isMaxHotel &&
               !isNextStepHotel &&
+              !blockedHotel &&
               hasHotelSupply &&
               (me?.cash ?? 0) >= directHotelCost;
 

@@ -98,16 +98,17 @@ export function PropertyDeedModal({
   const hasHotelSupply =
     !gameState.settings.limitedSupply || gameState.bankHotelsRemaining > 0;
 
-  const passesRuleChecks = gameState.settings.evenBuilding
-    ? ownsFullSet && !groupHasMortgaged && canBuildEvenly
-    : !prop?.mortgaged;
+  const canBuildSet = ownsFullSet && !groupHasMortgaged && !prop?.mortgaged;
+  const passesHouseRules = gameState.settings.evenBuilding
+    ? canBuildSet && canBuildEvenly
+    : canBuildSet;
 
   const canBuildHouse =
     tile.type === 'STREET' &&
     Boolean(prop && me) &&
     isMyProp &&
     canBuildPhase &&
-    passesRuleChecks &&
+    passesHouseRules &&
     (prop?.houses ?? 0) < HOTEL_LEVEL &&
     hasStepSupply &&
     (me?.cash ?? 0) >= nextBuildCost;
@@ -117,7 +118,7 @@ export function PropertyDeedModal({
     Boolean(prop && me) &&
     isMyProp &&
     canBuildPhase &&
-    !prop?.mortgaged &&
+    canBuildSet &&
     (prop?.houses ?? 0) < MAX_HOUSES_BEFORE_HOTEL &&
     hasHotelSupply &&
     (me?.cash ?? 0) >= directHotelCost;

@@ -559,6 +559,15 @@ body,
     min-height: 46px;
   }
 
+  .mobile-action-dock .btn-roll-dice {
+    min-width: 190px;
+    min-height: 46px;
+    padding: 10px 22px;
+    font-size: 0.98rem;
+    flex: 1 1 auto;
+    max-width: 260px;
+  }
+
   .mobile-action-dock .action-hub {
     gap: 5px;
   }
