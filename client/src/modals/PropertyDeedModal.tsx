@@ -176,7 +176,7 @@ export function PropertyDeedModal({
           : `Tile #${tile.id}`;
 
   return (
-    <ModalShell title="Property Deed" subtitle={subtitle} onClose={onClose}>
+    <ModalShell onClose="{onClose}" subtitle="{subtitle}" title="Property Deed">
       <div
         className="deed-banner deed-banner-glass"
         style={
@@ -188,24 +188,19 @@ export function PropertyDeedModal({
         }
       >
         {tile.brandKey ? (
-          <BrandLogo
-            brandKey={tile.brandKey}
-            brandColor={tile.brandColor}
-            badgeCode={tile.badgeCode}
-            size={28}
-          />
+          <BrandLogo badgeCode="{tile.badgeCode}" brandColor="{tile.brandColor}" brandKey="{tile.brandKey}" size="{28}"/>
         ) : (tile.type === 'STREET' || tile.type === 'TRANSIT') && tile.countryCode ? (
-          <CountryFlag code={tile.countryCode} countryName={tile.country} size={26} />
+          <CountryFlag code="{tile.countryCode}" countryName="{tile.country}" size="{26}"/>
         ) : tile.type === 'UTILITY' ? (
           tile.utilityKind === 'ELECTRIC' ? (
-            <SolarSunIcon size={20} style={{ color: '#fbbf24' }} />
+            <SolarSunIcon '#fbbf24' color: size="{20}" style="{{" }}/>
           ) : (
-            <WaterDropIcon size={20} style={{ color: '#38bdf8' }} />
+            <WaterDropIcon '#38bdf8' color: size="{20}" style="{{" }}/>
           )
         ) : (
-          <TileCategoryIcon kind={tile.iconKind} size={22} />
+          <TileCategoryIcon kind="{tile.iconKind}" size="{22}"/>
         )}
-        {tile.type === 'TRANSIT' && !tile.brandKey && tile.countryCode && <PlaneIcon size={18} />}
+        {tile.type === 'TRANSIT' && !tile.brandKey && tile.countryCode && <PlaneIcon size="{18}"/>}
         <span>{tile.name}</span>
       </div>
 
@@ -272,7 +267,7 @@ export function PropertyDeedModal({
               }}
             >
               <span>Current Development</span>
-              <HouseIndicators houses={prop.houses} />
+              <HouseIndicators houses="{prop.houses}"/>
             </div>
           )}
 
@@ -424,11 +419,11 @@ export function PropertyDeedModal({
                         disabled={!canBuildDirectHotel || busy}
                         onClick={() => void runAction({ type: 'BUILD_HOTEL', tileId: tile.id })}
                       >
-                     {'Direct Hotel ($' + directHotelCost + ')'}
+                        {'Direct Hotel ($' + directHotelCost + ')'}
                       </button>
                     )}
 
-                   <button
+                    <button
                       type="button"
                       className="btn btn-secondary btn-sm"
                       disabled={!canSell || busy}
@@ -438,6 +433,8 @@ export function PropertyDeedModal({
                         ? 'Sell Hotel → 3H (+$' + sellStep.refund + ')'
                         : 'Sell House (+$' + (sellStep?.refund ?? Math.floor(tile.houseCost / 2)) + ')'}
                     </button>
+                  </>
+                )}
 
                 {gameState.settings.mortgageEnabled && !prop?.mortgaged && (
                   <button
@@ -449,6 +446,7 @@ export function PropertyDeedModal({
                     Mortgage (+${tile.mortgageValue})
                   </button>
                 )}
+
                 {gameState.settings.mortgageEnabled && prop?.mortgaged && (
                   <button
                     type="button"
@@ -460,6 +458,7 @@ export function PropertyDeedModal({
                   </button>
                 )}
               </div>
+
               <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
                 Close
               </button>
