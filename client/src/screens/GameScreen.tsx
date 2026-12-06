@@ -45,7 +45,6 @@ import { TradeModal } from '../modals/TradeModal';
 import type { ThemeMode } from '../types/theme';
 import type {
   ActiveModalState,
-  CashFloatItem,
   MobileDrawerTab,
   TradeAlertBannerState,
   VacationRewardNotice,
@@ -59,7 +58,6 @@ interface GameScreenProps {
   themeMode: ThemeMode;
   tradeBanner: TradeAlertBannerState | null;
   vacationNotice: VacationRewardNotice | null;
-  cashFloats?: CashFloatItem[];
   onDismissTradeBanner: () => void;
   onDismissVacationNotice: () => void;
   onToggleTheme: () => void;
@@ -80,7 +78,6 @@ export function GameScreen({
   themeMode,
   tradeBanner,
   vacationNotice,
-  cashFloats = [],
   onDismissTradeBanner,
   onDismissVacationNotice,
   onToggleTheme,
@@ -220,7 +217,7 @@ export function GameScreen({
         <div className="inline-event-copy">
           <div className="inline-event-eyebrow">Vacation Cash Reward</div>
           <div className="inline-event-title">
-            {vacationNotice.playerName} received +{'$'}{vacationNotice.amount.toLocaleString()}!
+            {vacationNotice.playerName} received +${vacationNotice.amount.toLocaleString()}!
           </div>
           <p className="inline-event-desc">
             Credited automatically upon landing on Vacation.
@@ -263,7 +260,7 @@ export function GameScreen({
               {isMyTurn ? 'Your Turn' : `${currentPlayer?.nickname ?? 'Player'}'s Turn`}
             </div>
             <div className="mobile-hud-meta">
-              <span className="mobile-hud-cash">{'$'}{(me?.cash ?? 0).toLocaleString()}</span>
+              <span className="mobile-hud-cash">${(me?.cash ?? 0).toLocaleString()}</span>
               <span>• T{gameState.turnNumber}</span>
               <TurnTimerPill
                 deadlineAt={activeDeadline}
@@ -327,7 +324,7 @@ export function GameScreen({
             <button
               type="button"
               className="icon-btn"
-              title="About, Description & How to Play"
+              title="About & Rules"
               onClick={() => onOpenInfo('rules')}
             >
               <InfoIcon size={14} />
@@ -387,7 +384,7 @@ export function GameScreen({
         )}
       </aside>
 
-      {/* CENTER STAGE: 3D Midnight-Purple Board Arena */}
+      {/* CENTER STAGE: Zero-Lag 3-Board Glassmorphism Arena */}
       <main className={`game-board-stage ${mobileTab === 'board' ? '' : 'mobile-hidden'}`}>
         <GameBoard
           gameState={gameState}
@@ -396,7 +393,6 @@ export function GameScreen({
           mobileZoomed={mobileZoomed}
           inlineEventBanner={activeEventBanner}
           bannerHandlesPhaseAction={bannerHandlesPhaseAction}
-          cashFloats={cashFloats}
           onAction={onAction}
           onInspectTile={handleInspectTile}
           onOpenBuild={handleOpenBuild}
@@ -426,7 +422,7 @@ export function GameScreen({
         </div>
       )}
 
-      {/* RIGHT RAIL: Players, Pending Trades Inbox, My Portfolio */}
+      {/* RIGHT RAIL: Players, Pending Trades Inbox, My Portfolio (Clean, Non-Duplicated) */}
       <aside
         className={`game-rail rail-right ${mobileTab === 'players' ? 'mobile-active' : 'mobile-hidden'}`}
       >
@@ -482,7 +478,7 @@ export function GameScreen({
                         {proposer?.nickname} → {recipient?.nickname}
                       </span>
                       <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                        {'$'}{trade.offered.cash} / {trade.offered.propertyIds.length} prop ⇄ {'$'}
+                        ${trade.offered.cash} / {trade.offered.propertyIds.length} prop ⇄ $
                         {trade.requested.cash} / {trade.requested.propertyIds.length} prop
                       </span>
                     </div>
@@ -590,9 +586,6 @@ export function GameScreen({
           debt={gameState.pendingDebt}
           onAction={onAction}
           onOpenLiquidation={() => setModal({ kind: 'MORTGAGE' })}
-          onOpenSellBuildings={() => setModal({ kind: 'BUILD_ASSETS' })}
-          onOpenTradeCreate={() => setModal({ kind: 'TRADE_CREATE' })}
-          onInspectTrade={(tradeId) => setModal({ kind: 'TRADE_VIEW', tradeId })}
         />
       )}
 

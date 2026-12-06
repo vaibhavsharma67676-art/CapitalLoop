@@ -28,7 +28,6 @@ import {
 import { getSocket } from '../services/socketClient';
 import { soundService } from '../services/soundService';
 import type {
-  CashFloatItem,
   ToastItem,
   ToastKind,
   TradeAlertBannerState,
@@ -48,7 +47,6 @@ export interface GameSessionController {
   toasts: ToastItem[];
   tradeBanner: TradeAlertBannerState | null;
   vacationNotice: VacationRewardNotice | null;
-  cashFloats: CashFloatItem[];
   dismissToast: (id: string) => void;
   dismissTradeBanner: () => void;
   dismissVacationNotice: () => void;
@@ -99,8 +97,7 @@ export function useGameSession(): GameSessionController {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [tradeBanner, setTradeBanner] = useState<TradeAlertBannerState | null>(null);
   const [vacationNotice, setVacationNotice] = useState<VacationRewardNotice | null>(null);
-  const [cashFloats, setCashFloats] = useState<CashFloatItem[]>([]);
-  
+
   const credsRef = useRef<RoomSessionCredentials | null>(null);
   credsRef.current = credentials;
   const prevPlayerCountRef = useRef<number | null>(null);
@@ -154,35 +151,6 @@ export function useGameSession(): GameSessionController {
     }
     setVacationNotice(null);
   }, []);
-  
-  const pushCashFloat = useCallback(
-    (
-      nextState: ClientGameState | null,
-      playerId: string,
-      amount: number,
-      kind: 'gain' | 'loss',
-      label: string,
-    ) => {
-      if (!nextState || amount <= 0) return;
-      const player = nextState.players[playerId];
-      if (!player) return;
-      const id = `cf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const entry: CashFloatItem = {
-        id,
-        playerId,
-        playerName: player.nickname,
-        playerColor: player.color,
-        amount,
-        kind,
-        label,
-      };
-      setCashFloats((prev) => [...prev.slice(-3), entry]);
-      window.setTimeout(() => {
-        setCashFloats((prev) => prev.filter((item) => item.id !== id));
-      }, 2400);
-    },
-    [],
-  );
 
   // Load safe public config once on mount
   useEffect(() => {
@@ -204,7 +172,7 @@ export function useGameSession(): GameSessionController {
     };
   }, []);
 
-   const handleDomainEvents = useCallback(
+  const handleDomainEvents = useCallback(
     (events: GameDomainEvent[], nextState: ClientGameState | null) => {
       const myId = credsRef.current?.playerId;
 
@@ -220,17 +188,15 @@ export function useGameSession(): GameSessionController {
               setIsRollingDice(false);
               soundService.play('diceLand');
               diceTimerRef.current = null;
-            }, 520);
+            }, 460);
             break;
           case 'PLAYER_MOVED':
             if (ev.passedStart && ev.startBonus > 0) {
               soundService.play('moneyReceive');
-              pushCashFloat(nextState, ev.playerId, ev.startBonus, 'gain', 'Start Bonus');
             }
             break;
           case 'PROPERTY_BOUGHT':
             soundService.play('buy');
-            pushCashFloat(nextState, ev.playerId, ev.price, 'loss', 'Bought');
             break;
           case 'RENT_PAID':
             if (myId && ev.toPlayerId === myId) {
@@ -238,8 +204,6 @@ export function useGameSession(): GameSessionController {
             } else {
               soundService.play('rent');
             }
-            pushCashFloat(nextState, ev.fromPlayerId, ev.amount, 'loss', 'Rent');
-            pushCashFloat(nextState, ev.toPlayerId, ev.amount, 'gain', 'Rent');
             break;
           case 'BUILDING_CHANGED':
             if (ev.delta > 0) {
@@ -250,13 +214,6 @@ export function useGameSession(): GameSessionController {
             break;
           case 'MORTGAGE_CHANGED':
             soundService.play(ev.mortgaged ? 'mortgage' : 'unmortgage');
-            pushCashFloat(
-              nextState,
-              ev.playerId,
-              ev.amount,
-              ev.mortgaged ? 'gain' : 'loss',
-              ev.mortgaged ? 'Mortgage' : 'Redeemed',
-            );
             break;
           case 'AUCTION_STARTED':
           case 'AUCTION_BID':
@@ -265,7 +222,6 @@ export function useGameSession(): GameSessionController {
           case 'AUCTION_ENDED':
             if (ev.winnerId) {
               soundService.play('auctionWin');
-              pushCashFloat(nextState, ev.winnerId, ev.amount, 'loss', 'Auction');
             }
             break;
           case 'CARD_DRAWN':
@@ -279,11 +235,9 @@ export function useGameSession(): GameSessionController {
             break;
           case 'TAX_PAID':
             soundService.play('moneyDeduct');
-            pushCashFloat(nextState, ev.playerId, ev.amount, 'loss', 'Tax');
             break;
           case 'VACATION_POT_WON': {
             soundService.play('moneyReceive');
-            pushCashFloat(nextState, ev.playerId, ev.amount, 'gain', 'Vacation');
             const winnerName = nextState?.players[ev.playerId]?.nickname ?? 'Player';
             const noticeId = `vac_${Date.now()}_${ev.playerId}`;
             setVacationNotice({
@@ -299,13 +253,6 @@ export function useGameSession(): GameSessionController {
               setVacationNotice((cur) => (cur?.id === noticeId ? null : cur));
               vacationTimerRef.current = null;
             }, 4600);
-            break;
-          }
-          case 'TIME_GRANTED': {
-            soundService.play('playerJoin');
-            const granterName = nextState?.players[ev.grantedByPlayerId]?.nickname ?? 'A player';
-            const targetName = nextState?.players[ev.targetPlayerId]?.nickname ?? 'active player';
-            pushToast('info', `${granterName} granted +${ev.addedSeconds}s to ${targetName}!`);
             break;
           }
           case 'TRADE_UPDATED': {
@@ -331,6 +278,7 @@ export function useGameSession(): GameSessionController {
                 if (tradeTimerRef.current !== null) {
                   window.clearTimeout(tradeTimerRef.current);
                 }
+                // Keep pending incoming trades visible longer; auto-dismiss resolved trades
                 const autoHideMs = ev.status === 'PROPOSED' ? 12000 : 5200;
                 tradeTimerRef.current = window.setTimeout(() => {
                   setTradeBanner((cur) => (cur?.id === bannerId ? null : cur));
@@ -351,8 +299,8 @@ export function useGameSession(): GameSessionController {
         }
       }
     },
-    [pushCashFloat, pushToast],
-  ); 
+    [],
+  );
 
   const reconnectRoom = useCallback(
     async (creds: RoomSessionCredentials): Promise<boolean> => {
@@ -892,9 +840,8 @@ export function useGameSession(): GameSessionController {
     matchmakingStatus,
     publicConfig,
     toasts,
-    tradeBanner, 
+    tradeBanner,
     vacationNotice,
-    cashFloats,
     dismissToast,
     dismissTradeBanner,
     dismissVacationNotice,

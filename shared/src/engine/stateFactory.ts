@@ -177,7 +177,6 @@ export function createInitialGameState(input: CreateGameStateInput): GameState {
     rankings: [],
     turnStartedAt: now,
     turnDeadlineAt: computeTurnDeadline(normalizedSettings, now),
-    extraTimeGrantsUsed: 0,
     startedAt: now,
     finishedAt: null,
     version: 1,

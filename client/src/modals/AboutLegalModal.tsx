@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import { ModalShell } from './ModalShell';
 
-export type InfoModalTab = 'about' | 'description' | 'rules' | 'privacy' | 'terms';
+export type InfoModalTab = 'about' | 'rules' | 'privacy' | 'terms';
 
 interface AboutLegalModalProps {
   initialTab?: InfoModalTab;
@@ -15,22 +15,21 @@ export function AboutLegalModal({ initialTab = 'about', onClose }: AboutLegalMod
   return (
     <ModalShell
       title="CAPITALLOOP"
-      subtitle="Version 5.0 • 3D Multiplayer Property Trading • © 2026 Vaibhav Kumar Sharma"
+      subtitle="Version 3.0 • © 2026 Vaibhav Kumar Sharma. All rights reserved."
       wide
       onClose={onClose}
     >
       <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 4 }}>
-        <CapitalLoopLogo variant="full" size={38} subtitle="3D Multiplayer Strategy Arena" />
+        <CapitalLoopLogo variant="full" size={38} subtitle="Global Strategy Board Game" />
       </div>
 
       <div className="info-tab-bar" role="tablist" aria-label="Information sections">
         {(
           [
-            ['about', 'About Game'],
-            ['description', 'Game Description'],
+            ['about', 'About & Credits'],
             ['rules', 'How to Play'],
-            ['privacy', 'Privacy'],
-            ['terms', 'Terms'],
+            ['privacy', 'Privacy Policy'],
+            ['terms', 'Terms of Service'],
           ] as Array<[InfoModalTab, string]>
         ).map(([key, label]) => (
           <button
@@ -52,37 +51,31 @@ export function AboutLegalModal({ initialTab = 'about', onClose }: AboutLegalMod
             <section className="info-section">
               <h3>About CAPITALLOOP</h3>
               <p>
-                CAPITALLOOP is a next-generation, server-authoritative 3D multiplayer property
-                trading board game engineered for razor-sharp visuals and lag-free 60fps gameplay on
-                both mobile phones and desktop monitors.
-              </p>
-              <p>
-                Built around high-stakes negotiation, smart portfolio management, and pure
-                cryptographic fairness, every match lets 2 to 6 players (friends, Quick Match
-                opponents, or fair AI bots) battle for total economic dominance.
+                CAPITALLOOP is a fast, server-authoritative multiplayer strategy board game
+                optimized for mobile portrait phones, tablets, and desktop browsers.
               </p>
             </section>
 
             <section className="info-section">
-              <h3>What Makes It Stand Out</h3>
+              <h3>Core Features</h3>
               <ul>
                 <li>
-                  <strong>100% Fair Cryptographic Dice &amp; Turn Order:</strong> Every dice roll
-                  and starting player order is generated server-side via Node.js{' '}
-                  <code>crypto.randomInt</code> — zero bias, zero favoritism.
+                  <strong>Three Playable Boards:</strong> Global World Edition, Corporate Empire
+                  Edition, and Wealth &amp; Luxury Empire — all powered by the same authoritative
+                  game engine.
                 </li>
                 <li>
-                  <strong>3-Minute Strategic Turns + Extra Time Grants:</strong> Every turn gives a
-                  comfortable 3-minute (180s) clock, and other players can grant{' '}
-                  <strong>+60s extra time</strong> in real time during deep trade negotiations.
+                  <strong>Three Game Modes:</strong> Play Private Rooms with Friends, Quick Match
+                  with pre-game settings confirmation, or challenge fair AI Bots.
                 </li>
                 <li>
-                  <strong>Zero-Friction Economy:</strong> Trade even while in debt to escape
-                  bankruptcy, mortgage mid-purchase, and sell buildings continuously step-by-step.
+                  <strong>Fair Cryptographic Dice:</strong> Every roll is generated server-side
+                  using Node.js <code>crypto.randomInt</code> with zero bias.
                 </li>
                 <li>
-                  <strong>Independent Music &amp; SFX Controls:</strong> Real-time Web Audio ambient
-                  music and sound effects saved automatically across sessions.
+                  <strong>Full Strategy Economy:</strong> Live auctions, detailed player-to-player
+                  trades, mid-purchase mortgages, Vacation cash rewards, progressive 1–4 houses
+                  &amp; hotels, and seamless reconnection.
                 </li>
               </ul>
             </section>
@@ -90,7 +83,7 @@ export function AboutLegalModal({ initialTab = 'about', onClose }: AboutLegalMod
             <section className="info-section">
               <h3>Creator &amp; Credits</h3>
               <p>
-                Designed and engineered by <strong>Vaibhav Kumar Sharma</strong>.
+                Created and maintained by <strong>Vaibhav Kumar Sharma</strong>.
               </p>
               <p className="info-muted">
                 © 2026 Vaibhav Kumar Sharma. All rights reserved. Open-source libraries (React,
@@ -101,113 +94,32 @@ export function AboutLegalModal({ initialTab = 'about', onClose }: AboutLegalMod
           </>
         )}
 
-        {tab === 'description' && (
-          <>
-            <section className="info-section">
-              <h3>Three Unique Playable Boards</h3>
-              <ul>
-                <li>
-                  <strong>Global World Edition:</strong> 22 world-famous cities across 8 countries
-                  (Brazil, Italy, Germany, India, Japan, France, UK, USA), 4 international airports,
-                  and 2 green utilities with real SVG country flags.
-                </li>
-                <li>
-                  <strong>Corporate Brands Empire:</strong> 22 powerhouse Indian &amp; global brands
-                  including Zomato, Swiggy, Jio, Airtel, Paytm, Flipkart, Amazon, Tata Motors,
-                  Tesla, Netflix, HDFC Bank, Google, and Apple with boosted competitive rents.
-                </li>
-                <li>
-                  <strong>Luxury &amp; Prestige Brands:</strong> 22 elite luxury icons including Taj
-                  Hotels, Tanishq, Sabyasachi, Rolex, Patek Philippe, Gucci, Louis Vuitton, Ferrari,
-                  Burj Al Arab, Rolls-Royce, and Bugatti for high-stakes matches.
-                </li>
-              </ul>
-            </section>
-
-            <section className="info-section">
-              <h3>Board Spaces Breakdown (40 Clockwise Tiles)</h3>
-              <ul>
-                <li>
-                  <strong>Property Sets (22 Tiles):</strong> Owned tiles display the owner&apos;s
-                  unique color bar along the outer track. Collect a full set to unlock 2x base rent
-                  and build houses or hotels.
-                </li>
-                <li>
-                  <strong>Airports / Airlines (4 Tiles):</strong> Rent scales sharply as you own
-                  more hubs ($25 → $50 → $100 → $200).
-                </li>
-                <li>
-                  <strong>Utilities (2 Cyan/Teal Tiles):</strong> Rent equals 4x dice roll (1 owned)
-                  or 10x dice roll (both owned).
-                </li>
-                <li>
-                  <strong>Treasure Chest &amp; Surprise Spaces:</strong> Golden Treasure and Pink
-                  Surprise cards trigger instant bonuses, dividends, repairs, or board teleports.
-                </li>
-                <li>
-                  <strong>Tax Spaces:</strong> Pay flat tax or 10% net worth (which feeds the
-                  Vacation cash pot when enabled).
-                </li>
-                <li>
-                  <strong>Corner Spaces:</strong> <em>START</em> (+$200 pass bonus),{' '}
-                  <em>In Prison</em> (Visiting or jailed), <em>Vacation</em> (automatic cash reward
-                  payout), and <em>Go to Prison</em>.
-                </li>
-              </ul>
-            </section>
-          </>
-        )}
-
         {tab === 'rules' && (
-          <>
-            <section className="info-section">
-              <h3>Step-by-Step Guide: Beginner to Pro</h3>
-              <ol>
-                <li>
-                  <strong>Start a Match:</strong> Create a Private Room (5-character invite code),
-                  join Quick Match with pre-game settings confirmation, or practice against AI Bots.
-                  The first player is chosen randomly every match.
-                </li>
-                <li>
-                  <strong>Roll Dice &amp; Move:</strong> Click the large <strong>Roll Dice</strong>{' '}
-                  button on your turn. Rolling doubles grants an extra roll (three doubles in a row
-                  sends you to Prison).
-                </li>
-                <li>
-                  <strong>Buy, Mortgage Mid-Purchase, or Auction:</strong> Landing on an unowned
-                  tile lets you buy it immediately. Short on cash? Mortgage eligible properties
-                  without losing your buy chance, or send it to a live multi-player auction.
-                </li>
-                <li>
-                  <strong>3-Minute Turn Timer &amp; Extra Time Grant:</strong> Each player gets 3
-                  minutes (180s) by default. During intense trades, other players can tap{' '}
-                  <strong>+ Grant Time (+60s)</strong> to extend the active player&apos;s clock live.
-                </li>
-                <li>
-                  <strong>Building Houses &amp; Direct Hotels:</strong> Once you own a complete
-                  property set (all unmortgaged), open <strong>Build / Sell</strong> to add{' '}
-                  <strong>+1 House</strong> at a time or construct a <strong>Direct Hotel</strong>{' '}
-                  in one click.
-                </li>
-                <li>
-                  <strong>Continuous Sequential Selling:</strong> Need cash fast? Sell buildings
-                  repeatedly without closing the window in clean steps:{' '}
-                  <strong>Hotel → 3 Houses → 2 Houses → 1 House → Unimproved</strong>, then mortgage
-                  if needed.
-                </li>
-                <li>
-                  <strong>Trading (Including While in Debt):</strong> Propose cash, property, or
-                  Prison-Free card trades anytime outside auctions. Even if you fall into debt, you
-                  can review and accept incoming trade offers to raise cash and survive!
-                </li>
-                <li>
-                  <strong>Bankruptcy &amp; Winning:</strong> If you cannot cover an owed debt after
-                  selling, mortgaging, and trading, you must declare bankruptcy. The last solvent
-                  tycoon standing wins the empire!
-                </li>
-              </ol>
-            </section>
-          </>
+          <section className="info-section">
+            <h3>How to Play</h3>
+            <ol>
+              <li>
+                <strong>Choose Your Board &amp; Mode:</strong> Pick Global World, Corporate Empire,
+                or Wealth &amp; Luxury Empire in a Private Room, Quick Match, or Bot Match.
+              </li>
+              <li>
+                <strong>Roll &amp; Acquire:</strong> Roll two fair dice clockwise around 40 tiles
+                (22 properties across 8 sets, 4 transit hubs, and 2 utilities).
+              </li>
+              <li>
+                <strong>Vacation Cash Reward:</strong> Landing on Vacation automatically awards the
+                configured Vacation Cash Reward (plus accumulated taxes/fines when pot mode is on).
+              </li>
+              <li>
+                <strong>Build &amp; Trade:</strong> Complete a property set for 2x base rent, build
+                houses (1 → 2 → 3 → 4 → Hotel), or negotiate deals with live trade notifications.
+              </li>
+              <li>
+                <strong>Win:</strong> Outlast every rival through smart investments and rent until
+                you are the last solvent player standing.
+              </li>
+            </ol>
+          </section>
         )}
 
         {tab === 'privacy' && (
@@ -225,8 +137,7 @@ export function AboutLegalModal({ initialTab = 'about', onClose }: AboutLegalMod
               </li>
               <li>
                 <strong>Abuse Prevention:</strong> Temporary IP addresses are used strictly in
-                server memory for rate limiting and host kick enforcement — never written to disk
-                snapshots.
+                server memory for rate limiting and host kick enforcement.
               </li>
             </ul>
             <p className="info-muted">

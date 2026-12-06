@@ -1,10 +1,8 @@
 import {
-  EXTRA_TIME_GRANT_SECONDS,
   getTileById,
   getTotalAvailableMortgagePayout,
   isPurchasableTile,
   JAIL_BAIL_AMOUNT,
-  MAX_EXTRA_TIME_GRANTS_PER_TURN,
   type ClientGameState,
   type GameAction,
 } from '@capitalloop/shared';
@@ -39,18 +37,16 @@ export const ActionBar = memo(function ActionBar({
   const me = gameState.players[myPlayerId];
   const currentPlayer = gameState.players[currentPlayerId];
 
-  const { myPropertyCount, myStreetCount, hasBuildings } = useMemo(() => {
+  const { myPropertyCount, myStreetCount } = useMemo(() => {
     let total = 0;
     let streets = 0;
-    let built = false;
     for (const p of Object.values(gameState.properties)) {
       if (p.ownerId !== myPlayerId) continue;
       total += 1;
-      if (p.houses > 0) built = true;
       const tile = getTileById(gameState.settings.mapId, p.tileId);
       if (tile.type === 'STREET') streets += 1;
     }
-    return { myPropertyCount: total, myStreetCount: streets, hasBuildings: built };
+    return { myPropertyCount: total, myStreetCount: streets };
   }, [gameState.properties, gameState.settings.mapId, myPlayerId]);
 
   const dispatch = async (action: GameAction) => {
@@ -84,17 +80,10 @@ export const ActionBar = memo(function ActionBar({
     );
   }
 
-  const isDebtorNow =
-    gameState.phase === 'DEBT_RESOLUTION' && gameState.pendingDebt?.debtorId === myPlayerId;
-
-  const canBuildOrSellNow =
-    (isMyTurn &&
-      myStreetCount > 0 &&
-      (gameState.phase === 'WAITING_FOR_ROLL' ||
-        gameState.phase === 'AWAITING_BUY_DECISION' ||
-        gameState.phase === 'TAX_DECISION' ||
-        gameState.phase === 'POST_ROLL_ACTIONS')) ||
-    (isDebtorNow && hasBuildings);
+  const canBuildNow =
+    isMyTurn &&
+    myStreetCount > 0 &&
+    (gameState.phase === 'WAITING_FOR_ROLL' || gameState.phase === 'POST_ROLL_ACTIONS');
 
   const canTradeNow =
     gameState.settings.tradingEnabled &&
@@ -106,31 +95,22 @@ export const ActionBar = memo(function ActionBar({
     ((isMyTurn &&
       (gameState.phase === 'WAITING_FOR_ROLL' ||
         gameState.phase === 'AWAITING_BUY_DECISION' ||
-        gameState.phase === 'TAX_DECISION' ||
         gameState.phase === 'POST_ROLL_ACTIONS')) ||
-      isDebtorNow);
+      (gameState.phase === 'DEBT_RESOLUTION' && gameState.pendingDebt?.debtorId === myPlayerId));
 
-  const grantsUsed = gameState.extraTimeGrantsUsed ?? 0;
-  const grantsRemaining = Math.max(0, MAX_EXTRA_TIME_GRANTS_PER_TURN - grantsUsed);
-  const canGrantExtraTime =
-    !isMyTurn &&
-    gameState.phase !== 'AUCTION_ACTIVE' &&
-    gameState.turnDeadlineAt !== null &&
-    gameState.settings.turnTimerSeconds > 0 &&
-    grantsRemaining > 0;
-
+  // Separate Asset-Management Controls Row (Build, Trade, Mortgage) — One Clear Home
   const renderUtilityRow = () => {
-    if (!canBuildOrSellNow && !canTradeNow && !canMortgageNow && !canGrantExtraTime) return null;
+    if (!canBuildNow && !canTradeNow && !canMortgageNow) return null;
     return (
-      <div className="action-hub-utilities" role="toolbar" aria-label="Asset and turn actions">
-        {canBuildOrSellNow && (
+      <div className="action-hub-utilities" role="toolbar" aria-label="Asset actions">
+        {canBuildNow && (
           <button
             type="button"
             className="btn btn-secondary btn-xs"
             onClick={onOpenBuild}
-            title="Build houses/hotels or sequentially sell buildings"
+            title="Build houses or construct a hotel directly"
           >
-            {isDebtorNow ? 'Sell Buildings' : 'Build / Sell'}
+            Build
           </button>
         )}
         {canTradeNow && (
@@ -138,7 +118,7 @@ export const ActionBar = memo(function ActionBar({
             type="button"
             className="btn btn-secondary btn-xs"
             onClick={onOpenTrade}
-            title="Propose or negotiate a trade (allowed even while in debt)"
+            title="Propose a player-to-player trade"
           >
             <TradeArrowsIcon size={12} />
             Trade
@@ -152,17 +132,6 @@ export const ActionBar = memo(function ActionBar({
             title="Mortgage or redeem owned properties"
           >
             Mortgage
-          </button>
-        )}
-        {canGrantExtraTime && (
-          <button
-            type="button"
-            className="btn btn-grant-time btn-xs"
-            disabled={submitting}
-            onClick={() => void dispatch({ type: 'GRANT_EXTRA_TIME' })}
-            title={`Grant +${EXTRA_TIME_GRANT_SECONDS}s extra turn time to ${currentPlayer?.nickname ?? 'active player'} (${grantsRemaining} left this turn)`}
-          >
-            + Grant Time (+{EXTRA_TIME_GRANT_SECONDS}s)
           </button>
         )}
       </div>
@@ -273,6 +242,7 @@ export const ActionBar = memo(function ActionBar({
           <BrandDiceIcon size={20} />
           <span>{me.inJail ? 'Roll Doubles' : 'Roll Dice'}</span>
         </button>
+
 
         {me.inJail && (
           <>

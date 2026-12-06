@@ -27,11 +27,6 @@ export const BANK_HOUSE_SUPPLY = 32;
 export const BANK_HOTEL_SUPPLY = 12;
 export const MAX_HOUSES_BEFORE_HOTEL = 4;
 export const HOTEL_LEVEL = 5;
-/** Selling a Hotel steps directly down to 3 Houses (Hotel -> 3 -> 2 -> 1 -> 0) */
-export const HOTEL_DOWNGRADE_HOUSES = 3;
-
-export const EXTRA_TIME_GRANT_SECONDS = 60;
-export const MAX_EXTRA_TIME_GRANTS_PER_TURN = 3;
 
 export const JAIL_BAIL_AMOUNT = 50;
 export const MAX_JAIL_TURNS = 3;

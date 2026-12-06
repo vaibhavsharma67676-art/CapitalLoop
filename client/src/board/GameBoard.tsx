@@ -5,12 +5,11 @@ import {
   type GameAction,
 } from '@capitalloop/shared';
 import { memo, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
+import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import { ActionBar } from '../components/ActionBar';
 import { ActivityLog } from '../components/ActivityLog';
 import { DiceRoller } from '../components/DiceRoller';
-import { FloatingCashFeed } from '../components/FloatingCashFeed';
 import { TurnTimerPill } from '../components/TurnTimerPill';
-import type { CashFloatItem } from '../types/ui';
 import { BoardTile, type BoardEdge } from './BoardTile';
 import { CornerTile } from './CornerTile';
 import { getTileGridCoords, PlayerTokenLayer } from './PlayerTokenLayer';
@@ -22,7 +21,6 @@ interface GameBoardProps {
   mobileZoomed?: boolean;
   inlineEventBanner?: ReactNode;
   bannerHandlesPhaseAction?: boolean;
-  cashFloats?: CashFloatItem[];
   onAction: (action: GameAction) => Promise<boolean>;
   onInspectTile: (tileId: number) => void;
   onOpenBuild: () => void;
@@ -44,7 +42,6 @@ export const GameBoard = memo(function GameBoard({
   mobileZoomed = false,
   inlineEventBanner,
   bannerHandlesPhaseAction = false,
-  cashFloats = [],
   onAction,
   onInspectTile,
   onOpenBuild,
@@ -128,10 +125,10 @@ export const GameBoard = memo(function GameBoard({
             );
           })}
 
-          {/* Spacious Deep Blackish-Purple Central Arena */}
+          {/* Center Board Area: Header, Compact Bottom-Faded Side Emblems, Dice, Centralized Actions & Live Log */}
           <div className="board-center">
             <div className="center-turn-header">
-              <div className="turn-pill active-turn-glow">
+              <div className="turn-pill">
                 <span
                   className="color-dot"
                   style={{ background: currentPlayer?.color ?? 'var(--accent)' }}
@@ -156,39 +153,25 @@ export const GameBoard = memo(function GameBoard({
               </div>
             )}
 
-            <FloatingCashFeed items={cashFloats} />
-
-            {/* Realistic 3D White Dice + Ambient Shadow */}
             <div className="center-dice-stage">
-              <DiceRoller
-                die1={gameState.lastDiceRoll?.die1 ?? 5}
-                die2={gameState.lastDiceRoll?.die2 ?? 6}
-                isRolling={isRollingDice}
-                isDoubles={gameState.lastDiceRoll?.isDoubles ?? false}
-              />
+              <div className="center-dice-arena">
+                {/* Compact, Closer-to-Center Subtle Side Logos with Bottom Fade */}
+                <div className="center-side-emblem center-side-left" aria-hidden="true">
+                  <CapitalLoopLogo variant="mark" size={24} />
+                  <span>{map.visualStyle === 'LUXURY_EMPIRE' ? 'PRESTIGE' : map.visualStyle === 'CORPORATE_EMPIRE' ? 'BRANDS' : 'GLOBAL'}</span>
+                </div>
 
-              {/* Compact Cartoon Avatars Strip (matches reference center lower-middle aesthetic) */}
-              <div className="center-cartoon-roster" aria-label="Active match players">
-                {allPlayers.slice(0, 6).map((p) => {
-                  const isTurn = p.id === currentPlayerId && gameState.phase !== 'GAME_OVER';
-                  return (
-                    <span
-                      key={p.id}
-                      className={`center-mini-avatar-pill ${isTurn ? 'is-active' : ''} ${p.isBankrupt ? 'is-out' : ''}`}
-                      title={`${p.nickname} — $${p.cash.toLocaleString()}`}
-                    >
-                      <span
-                        className="center-mini-cartoon-dot"
-                        style={{ background: p.color }}
-                        aria-hidden="true"
-                      >
-                        <span className="mini-eye" />
-                        <span className="mini-eye" />
-                      </span>
-                      <span className="center-mini-name">{p.nickname}</span>
-                    </span>
-                  );
-                })}
+                <DiceRoller
+                  die1={gameState.lastDiceRoll?.die1 ?? 5}
+                  die2={gameState.lastDiceRoll?.die2 ?? 6}
+                  isRolling={isRollingDice}
+                  isDoubles={gameState.lastDiceRoll?.isDoubles ?? false}
+                />
+
+                <div className="center-side-emblem center-side-right" aria-hidden="true">
+                  <CapitalLoopLogo variant="mark" size={24} />
+                  <span>LOOP</span>
+                </div>
               </div>
 
               <div className="desktop-center-actions">
@@ -207,7 +190,7 @@ export const GameBoard = memo(function GameBoard({
             <div className="center-log-box">
               <div className="center-log-header">
                 <span>Live Activity</span>
-                <span className="center-log-count">Room {gameState.roomCode}</span>
+                <span className="center-log-count">{gameState.log.length} events</span>
               </div>
               <ActivityLog entries={gameState.log} players={gameState.players} />
             </div>

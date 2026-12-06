@@ -16,21 +16,17 @@ const PIP_MAP: Record<number, readonly number[]> = {
   6: [0, 2, 3, 5, 6, 8],
 };
 
-function DieFace({ value, rolling, slot }: { value: number; rolling: boolean; slot: 1 | 2 }) {
+function DieFace({ value, rolling }: { value: number; rolling: boolean }) {
   const pips = PIP_MAP[value] ?? PIP_MAP[1]!;
   return (
-    <div className={`die-3d-wrap die-slot-${slot} ${rolling ? 'rolling' : 'landed'}`}>
-      <div className="die-cube" aria-label={`Die ${slot} showing ${value}`}>
-        <span className="die-gloss" aria-hidden="true" />
-        {Array.from({ length: 9 }).map((_, idx) => (
-          <span
-            key={idx}
-            className={pips.includes(idx) ? 'die-pip' : 'die-pip-empty'}
-            aria-hidden="true"
-          />
-        ))}
-      </div>
-      <span className="die-ground-shadow" aria-hidden="true" />
+    <div className={`die-cube ${rolling ? 'rolling' : ''}`} aria-label={`Die showing ${value}`}>
+      {Array.from({ length: 9 }).map((_, idx) => (
+        <span
+          key={idx}
+          className={pips.includes(idx) ? 'die-pip' : undefined}
+          style={pips.includes(idx) ? undefined : { visibility: 'hidden' }}
+        />
+      ))}
     </div>
   );
 }
@@ -43,14 +39,13 @@ export const DiceRoller = memo(function DiceRoller({
 }: DiceRollerProps) {
   return (
     <div className="dice-roller-wrap">
-      <div className="dice-ambient-halo" aria-hidden="true" />
       <div className="dice-pair">
-        <DieFace value={die1} rolling={isRolling} slot={1} />
-        <DieFace value={die2} rolling={isRolling} slot={2} />
+        <DieFace value={die1} rolling={isRolling} />
+        <DieFace value={die2} rolling={isRolling} />
       </div>
       {isDoubles && !isRolling && (
         <span className="badge-pill dice-doubles-badge">
-          Doubles! ({die1 + die2}) — Bonus Roll
+          Doubles! ({die1 + die2})
         </span>
       )}
     </div>

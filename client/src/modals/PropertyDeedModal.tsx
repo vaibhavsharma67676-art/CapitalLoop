@@ -3,10 +3,8 @@ import {
   getBoardMap,
   getColorGroupTiles,
   getDirectHotelUpgradeCost,
-  getNextSellStep,
   getTileById,
   getUnmortgageCost,
-  HOTEL_DOWNGRADE_HOUSES,
   HOTEL_LEVEL,
   isPurchasableTile,
   MAX_HOUSES_BEFORE_HOTEL,
@@ -125,21 +123,13 @@ export function PropertyDeedModal({
     hasHotelSupply &&
     (me?.cash ?? 0) >= directHotelCost;
 
-  const sellStep =
-    tile.type === 'STREET' && prop ? getNextSellStep(tile, prop.houses) : null;
-
   const canSell =
     tile.type === 'STREET' &&
-    Boolean(prop && sellStep) &&
+    Boolean(prop) &&
     isMyProp &&
     canLiquidatePhase &&
     (prop?.houses ?? 0) > 0 &&
-    canSellEvenly &&
-    !(
-      sellStep?.isHotelDowngrade &&
-      gameState.settings.limitedSupply &&
-      gameState.bankHousesRemaining < HOTEL_DOWNGRADE_HOUSES
-    );
+    canSellEvenly;
 
   const canMortgage =
     isPurchasableTile(tile) &&
@@ -175,29 +165,6 @@ export function PropertyDeedModal({
           ? `Utility Infrastructure • Tile #${tile.id}`
           : `Tile #${tile.id}`;
 
-  const renderBannerIcon = () => {
-    if (tile.brandKey) {
-      return (
-        <BrandLogo
-          brandKey={tile.brandKey}
-          brandColor={tile.brandColor}
-          badgeCode={tile.badgeCode}
-          size={28}
-        />
-      );
-    }
-    if ((tile.type === 'STREET' || tile.type === 'TRANSIT') && tile.countryCode) {
-      return <CountryFlag code={tile.countryCode} countryName={tile.country} size={26} />;
-    }
-    if (tile.type === 'UTILITY') {
-      if (tile.utilityKind === 'ELECTRIC') {
-        return <SolarSunIcon size={20} style={{ color: '#fbbf24' }} />;
-      }
-      return <WaterDropIcon size={20} style={{ color: '#38bdf8' }} />;
-    }
-    return <TileCategoryIcon kind={tile.iconKind} size={22} />;
-  };
-
   return (
     <ModalShell title="Property Deed" subtitle={subtitle} onClose={onClose}>
       <div
@@ -210,7 +177,24 @@ export function PropertyDeedModal({
               : undefined
         }
       >
-        {renderBannerIcon()}
+        {tile.brandKey ? (
+          <BrandLogo
+            brandKey={tile.brandKey}
+            brandColor={tile.brandColor}
+            badgeCode={tile.badgeCode}
+            size={28}
+          />
+        ) : (tile.type === 'STREET' || tile.type === 'TRANSIT') && tile.countryCode ? (
+          <CountryFlag code={tile.countryCode} countryName={tile.country} size={26} />
+        ) : tile.type === 'UTILITY' ? (
+          tile.utilityKind === 'ELECTRIC' ? (
+            <SolarSunIcon size={20} style={{ color: '#fbbf24' }} />
+          ) : (
+            <WaterDropIcon size={20} style={{ color: '#38bdf8' }} />
+          )
+        ) : (
+          <TileCategoryIcon kind={tile.iconKind} size={22} />
+        )}
         {tile.type === 'TRANSIT' && !tile.brandKey && tile.countryCode && <PlaneIcon size={18} />}
         <span>{tile.name}</span>
       </div>
@@ -256,10 +240,7 @@ export function PropertyDeedModal({
                     color: owner.color,
                   }}
                 >
-                  <span
-                    className="color-dot"
-                    style={{ background: owner.color, width: 9, height: 9 }}
-                  />
+                  <span className="color-dot" style={{ background: owner.color, width: 9, height: 9 }} />
                   {owner.nickname}
                 </span>
               ) : (
@@ -433,7 +414,7 @@ export function PropertyDeedModal({
                         disabled={!canBuildDirectHotel || busy}
                         onClick={() => void runAction({ type: 'BUILD_HOTEL', tileId: tile.id })}
                       >
-                        {'Direct Hotel ($' + directHotelCost + ')'}
+                     {'Direct Hotel ($' + directHotelCost + ')'}
                       </button>
                     )}
 
@@ -443,42 +424,31 @@ export function PropertyDeedModal({
                       disabled={!canSell || busy}
                       onClick={() => void runAction({ type: 'SELL_HOUSE', tileId: tile.id })}
                     >
-                      {sellStep?.isHotelDowngrade
-                        ? 'Sell Hotel → 3H (+$' + sellStep.refund + ')'
-                        : 'Sell House (+$' +
-                          (sellStep?.refund ?? Math.floor(tile.houseCost / 2)) +
-                          ')'}
+                      Sell (+${Math.floor(tile.houseCost / 2)})
                     </button>
                   </>
                 )}
-
                 {gameState.settings.mortgageEnabled && !prop?.mortgaged && (
                   <button
                     type="button"
                     className="btn btn-warning btn-sm"
                     disabled={!canMortgage || busy}
-                    onClick={() =>
-                      void runAction({ type: 'MORTGAGE_PROPERTY', tileId: tile.id })
-                    }
+                    onClick={() => void runAction({ type: 'MORTGAGE_PROPERTY', tileId: tile.id })}
                   >
                     Mortgage (+${tile.mortgageValue})
                   </button>
                 )}
-
                 {gameState.settings.mortgageEnabled && prop?.mortgaged && (
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
                     disabled={!canUnmortgage || busy}
-                    onClick={() =>
-                      void runAction({ type: 'UNMORTGAGE_PROPERTY', tileId: tile.id })
-                    }
+                    onClick={() => void runAction({ type: 'UNMORTGAGE_PROPERTY', tileId: tile.id })}
                   >
                     Unmortgage (-${unmortgageCost})
                   </button>
                 )}
               </div>
-
               <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
                 Close
               </button>

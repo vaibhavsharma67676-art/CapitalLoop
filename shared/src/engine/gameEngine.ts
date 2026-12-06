@@ -1,10 +1,8 @@
 import { CHANCE_CARD_BY_ID } from '../cards/chanceCards';
 import { COMMUNITY_CARD_BY_ID } from '../cards/communityCards';
 import {
-  EXTRA_TIME_GRANT_SECONDS,
   HOTEL_LEVEL,
   JAIL_BAIL_AMOUNT,
-  MAX_EXTRA_TIME_GRANTS_PER_TURN,
   MAX_JAIL_TURNS,
 } from '../constants/limits';
 import { getTileById } from '../maps/mapRegistry';
@@ -161,8 +159,7 @@ function advanceToNextPlayerTurn(
   const now = rng.now();
   state.turnStartedAt = now;
   state.turnDeadlineAt = computeTurnDeadline(state.settings, now);
-  state.extraTimeGrantsUsed = 0;
-  
+
   const nextPlayerId = getCurrentPlayerId(state);
   events.push({ type: 'TURN_CHANGED', nextPlayerId, turnNumber: state.turnNumber });
 }
@@ -1108,27 +1105,24 @@ export function applyGameAction(
       const player = state.players[actorId]!;
       const prop = state.properties[action.tileId]!;
       const tile = getTileById(state.settings.mapId, action.tileId);
-      const prevHouses = prop.houses;
 
       player.cash += check.refund;
-      prop.houses = check.nextHouses;
+      prop.houses -= 1;
       reconcileBankSupply(state);
 
-      const logMsg = check.isHotelDowngrade
-        ? `${player.nickname} downgraded Hotel to ${check.nextHouses} Houses on ${tile.name} (+$${check.refund}).`
-        : `${player.nickname} sold a house on ${tile.name} (${check.nextHouses} left, +$${check.refund}).`;
-
-      appendLog(state, rng, 'BUILD', logMsg, {
-        actorId: player.id,
-        tileId: tile.id,
-        amount: check.refund,
-      });
+      appendLog(
+        state,
+        rng,
+        'BUILD',
+        `${player.nickname} sold a ${check.isHotelDowngrade ? 'hotel' : 'house'} on ${tile.name} for $${check.refund}.`,
+        { actorId: player.id, tileId: tile.id, amount: check.refund },
+      );
       events.push({
         type: 'BUILDING_CHANGED',
         playerId: player.id,
         tileId: tile.id,
         houses: prop.houses,
-        delta: prop.houses - prevHouses,
+        delta: -1,
       });
 
       state.version += 1;
@@ -1510,57 +1504,6 @@ export function applyGameAction(
       );
       events.push({ type: 'TRADE_UPDATED', tradeId: original.id, status: 'COUNTERED' });
       events.push({ type: 'TRADE_UPDATED', tradeId: counter.id, status: 'PROPOSED' });
-
-      state.version += 1;
-      return { ok: true, state, events };
-    }
-
-    case 'GRANT_EXTRA_TIME': {
-      if (state.phase === 'GAME_OVER') {
-        return fail('INVALID_PHASE', 'Game has already ended.');
-      }
-      if (state.phase === 'AUCTION_ACTIVE') {
-        return fail('INVALID_PHASE', 'Cannot grant turn time during an active auction.');
-      }
-      if (state.turnDeadlineAt === null || state.settings.turnTimerSeconds <= 0) {
-        return fail('FEATURE_DISABLED', 'Turn timer is disabled in this room.');
-      }
-
-      const activePlayerId = getCurrentPlayerId(state);
-      if (!activePlayerId || activePlayerId === actorId) {
-        return fail('RULE_VIOLATION', 'Only other players can grant extra time to the active player.');
-      }
-
-      const grantsUsed = state.extraTimeGrantsUsed ?? 0;
-      if (grantsUsed >= MAX_EXTRA_TIME_GRANTS_PER_TURN) {
-        return fail(
-          'RULE_VIOLATION',
-          `Maximum of ${MAX_EXTRA_TIME_GRANTS_PER_TURN} extra-time grants reached for this turn.`,
-        );
-      }
-
-      const now = rng.now();
-      const baseDeadline = Math.max(now, state.turnDeadlineAt);
-      const newDeadlineAt = baseDeadline + EXTRA_TIME_GRANT_SECONDS * 1000;
-      state.turnDeadlineAt = newDeadlineAt;
-      state.extraTimeGrantsUsed = grantsUsed + 1;
-
-      const granter = state.players[actorId]!;
-      const target = state.players[activePlayerId];
-      appendLog(
-        state,
-        rng,
-        'SYSTEM',
-        `${granter.nickname} granted +${EXTRA_TIME_GRANT_SECONDS}s extra time to ${target?.nickname ?? 'active player'}.`,
-        { actorId: granter.id },
-      );
-      events.push({
-        type: 'TIME_GRANTED',
-        grantedByPlayerId: granter.id,
-        targetPlayerId: activePlayerId,
-        addedSeconds: EXTRA_TIME_GRANT_SECONDS,
-        newDeadlineAt,
-      });
 
       state.version += 1;
       return { ok: true, state, events };
