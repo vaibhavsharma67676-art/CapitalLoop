@@ -5,33 +5,10 @@ export type LegacyMapId = MapId | 'global-capitals';
 
 export type BoardVisualStyle = 'GLOBAL_WORLD' | 'CORPORATE_EMPIRE' | 'LUXURY_EMPIRE';
 
-export type CountryCode =
-  | 'BR'
-  | 'IT'
-  | 'DE'
-  | 'IN'
-  | 'JP'
-  | 'FR'
-  | 'GB'
-  | 'US'
-  | 'AE'
-  | 'SG';
-
-export type LocationEmblemKind =
-  | 'DIAMOND'
-  | 'STAR_HEX'
-  | 'CRESCENT'
-  | 'LOTUS'
-  | 'PRISM'
-  | 'WAVE'
-  | 'CROWN_ARC'
-  | 'ORBIT'
-  | 'COMPASS'
-  | 'SPARK';
+export type CountryCode = 'BR' | 'IT' | 'DE' | 'IN' | 'JP' | 'FR' | 'GB' | 'US' | 'AE' | 'SG';
 
 export type TileIconKind =
   | 'FLAG'
-  | 'EMBLEM'
   | 'TECH'
   | 'BANK'
   | 'AUTO'
@@ -84,17 +61,16 @@ export interface BaseTile {
   type: TileType;
   badgeCode: string;
   iconKind?: TileIconKind;
+  /** Optional brand emblem key rendered via lightweight inline SVG BrandLogo */
   brandKey?: string;
+  /** Signature brand accent color used strictly on the compact logo badge */
   brandColor?: string;
-  emblemKind?: LocationEmblemKind;
-  emblemColor?: string;
 }
 
 export interface StreetTile extends BaseTile {
   type: 'STREET';
   colorGroup: ColorGroup;
   country: string;
-  district?: string;
   countryCode?: CountryCode;
   countryFlag: string;
   categoryLabel?: string;
@@ -114,7 +90,6 @@ export interface StreetTile extends BaseTile {
 export interface TransitTile extends BaseTile {
   type: 'TRANSIT';
   country: string;
-  district?: string;
   countryCode?: CountryCode;
   countryFlag: string;
   price: number;

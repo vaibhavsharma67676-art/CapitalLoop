@@ -37,7 +37,6 @@ export function canLiquidateInPhase(
   return (
     phase === 'WAITING_FOR_ROLL' ||
     phase === 'AWAITING_BUY_DECISION' ||
-    phase === 'TAX_DECISION' ||
     phase === 'POST_ROLL_ACTIONS'
   );
 }

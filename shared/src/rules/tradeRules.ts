@@ -26,11 +26,7 @@ export function validateTradeItems(
   if (!Number.isInteger(item.cash) || item.cash < 0) {
     return { valid: false, code: 'TRADE_INVALID', error: 'Cash amount must be a non-negative integer.' };
   }
-
-  // Indebted / negative-balance players can trade properties or cards with $0 cash offered.
-  // Only block when a player tries to send positive cash exceeding their available balance.
-  const spendableCash = Math.max(0, player.cash);
-  if (item.cash > 0 && item.cash > spendableCash) {
+  if (item.cash > player.cash) {
     return {
       valid: false,
       code: 'INSUFFICIENT_FUNDS',

@@ -184,7 +184,6 @@ export interface GameState {
   rankings: PlayerRanking[];
   turnStartedAt: number;
   turnDeadlineAt: number | null;
-  extraTimeGrantsUsed?: number;
   startedAt: number;
   finishedAt: number | null;
   version: number;

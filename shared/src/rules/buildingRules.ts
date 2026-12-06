@@ -1,7 +1,6 @@
 import {
   BANK_HOTEL_SUPPLY,
   BANK_HOUSE_SUPPLY,
-  HOTEL_DOWNGRADE_HOUSES,
   HOTEL_LEVEL,
   MAX_HOUSES_BEFORE_HOTEL,
 } from '../constants/limits';
@@ -16,35 +15,13 @@ export type BuildValidationResult =
   | { valid: false; code: ActionErrorCode; error: string };
 
 export type SellValidationResult =
-  | { valid: true; refund: number; isHotelDowngrade: boolean; nextHouses: number }
+  | { valid: true; refund: number; isHotelDowngrade: boolean }
   | { valid: false; code: ActionErrorCode; error: string };
 
 export function getDirectHotelUpgradeCost(tile: StreetTile, currentHouses: number): number {
   const clamped = Math.max(0, Math.min(MAX_HOUSES_BEFORE_HOTEL, Math.floor(currentHouses)));
   const remainingHouseSteps = MAX_HOUSES_BEFORE_HOTEL - clamped;
   return remainingHouseSteps * tile.houseCost + tile.hotelCost;
-}
-
-/**
- * Returns the exact next building level and refund amount when selling/downgrading step-by-step:
- * Hotel (5) -> 3 Houses -> 2 Houses -> 1 House -> 0 (Unimproved).
- */
-export function getNextSellStep(
-  tile: StreetTile,
-  currentHouses: number,
-): { nextHouses: number; refund: number; isHotelDowngrade: boolean } {
-  if (currentHouses >= HOTEL_LEVEL) {
-    return {
-      nextHouses: HOTEL_DOWNGRADE_HOUSES,
-      refund: Math.floor((tile.hotelCost + tile.houseCost) / 2),
-      isHotelDowngrade: true,
-    };
-  }
-  return {
-    nextHouses: Math.max(0, currentHouses - 1),
-    refund: Math.floor(tile.houseCost / 2),
-    isHotelDowngrade: false,
-  };
 }
 
 export function reconcileBankSupply(state: GameState): void {
@@ -104,6 +81,7 @@ export function validateBuildHouse(
     return { valid: false, code: 'INVALID_TARGET', error: 'You do not own this property.' };
   }
 
+  // Full property set required on ALL 3 boards before building houses or hotels
   if (!ownsFullColorSet(state, playerId, tile.colorGroup)) {
     return {
       valid: false,
@@ -172,6 +150,9 @@ export function validateBuildHouse(
   return { valid: true, cost, isHotelUpgrade };
 }
 
+/**
+ * Validates 1-click direct Hotel construction once the player owns the complete property set.
+ */
 export function validateBuildHotel(
   state: GameState,
   playerId: string,
@@ -192,6 +173,7 @@ export function validateBuildHotel(
     return { valid: false, code: 'INVALID_TARGET', error: 'You do not own this property.' };
   }
 
+  // Full property set required on ALL 3 boards before building a direct hotel
   if (!ownsFullColorSet(state, playerId, tile.colorGroup)) {
     return {
       valid: false,
@@ -276,24 +258,21 @@ export function validateSellHouse(
     }
   }
 
-  const step = getNextSellStep(tile, prop.houses);
-  if (step.isHotelDowngrade && state.settings.limitedSupply) {
+  const isHotelDowngrade = prop.houses === HOTEL_LEVEL;
+  if (isHotelDowngrade && state.settings.limitedSupply) {
     const { housesRemaining } = getLiveSupply(state);
-    if (housesRemaining < HOTEL_DOWNGRADE_HOUSES) {
+    if (housesRemaining < MAX_HOUSES_BEFORE_HOTEL) {
       return {
         valid: false,
         code: 'SUPPLY_EXHAUSTED',
-        error: `Bank needs ${HOTEL_DOWNGRADE_HOUSES} houses available to downgrade a hotel (currently ${housesRemaining}/32).`,
+        error: `Bank needs 4 houses available to downgrade a hotel (currently ${housesRemaining}/32).`,
       };
     }
   }
 
-  return {
-    valid: true,
-    refund: step.refund,
-    isHotelDowngrade: step.isHotelDowngrade,
-    nextHouses: step.nextHouses,
-  };
+  const baseCost = isHotelDowngrade ? tile.hotelCost : tile.houseCost;
+  const refund = Math.floor(baseCost / 2);
+  return { valid: true, refund, isHotelDowngrade };
 }
 
 export function getPlayerBuildingCounts(
