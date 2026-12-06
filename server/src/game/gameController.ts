@@ -306,7 +306,11 @@ export class GameController {
 
   private handleTurnTimeout(roomCode: string): void {
     const code = roomCode.toUpperCase();
-    if (this.activeRoomLocks.has(code)) return;
+    if (this.activeRoomLocks.has(code)) {
+      const retry = setTimeout(() => this.handleTurnTimeout(code), 150);
+      retry.unref();
+      return;
+    }
 
     this.activeRoomLocks.add(code);
     try {
@@ -343,7 +347,11 @@ export class GameController {
 
   private handleAuctionTimeout(roomCode: string): void {
     const code = roomCode.toUpperCase();
-    if (this.activeRoomLocks.has(code)) return;
+    if (this.activeRoomLocks.has(code)) {
+      const retry = setTimeout(() => this.handleAuctionTimeout(code), 150);
+      retry.unref();
+      return;
+    }
 
     this.activeRoomLocks.add(code);
     try {

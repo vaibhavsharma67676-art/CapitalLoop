@@ -79,10 +79,15 @@ export function createInitialGameState(input: CreateGameStateInput): GameState {
   };
   const map = getBoardMap(normalizedSettings.mapId);
 
-  const turnOrder = shuffleArray(
+  const shuffledOrder = shuffleArray(
     input.players.map((p) => p.id),
     rng,
   );
+  const startOffset = shuffledOrder.length > 1 ? rng.nextInt(0, shuffledOrder.length) : 0;
+  const turnOrder =
+    startOffset > 0
+      ? [...shuffledOrder.slice(startOffset), ...shuffledOrder.slice(0, startOffset)]
+      : shuffledOrder;
 
   const players: Record<string, PlayerGameState> = {};
   for (const seed of input.players) {
@@ -172,6 +177,7 @@ export function createInitialGameState(input: CreateGameStateInput): GameState {
     rankings: [],
     turnStartedAt: now,
     turnDeadlineAt: computeTurnDeadline(normalizedSettings, now),
+    extraTimeGrantsUsed: 0,
     startedAt: now,
     finishedAt: null,
     version: 1,

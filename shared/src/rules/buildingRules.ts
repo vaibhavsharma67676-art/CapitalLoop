@@ -1,6 +1,7 @@
 import {
   BANK_HOTEL_SUPPLY,
   BANK_HOUSE_SUPPLY,
+  HOTEL_DOWNGRADE_HOUSES,
   HOTEL_LEVEL,
   MAX_HOUSES_BEFORE_HOTEL,
 } from '../constants/limits';
@@ -15,15 +16,9 @@ export type BuildValidationResult =
   | { valid: false; code: ActionErrorCode; error: string };
 
 export type SellValidationResult =
-  | { valid: true; refund: number; isHotelDowngrade: boolean }
+  | { valid: true; refund: number; isHotelDowngrade: boolean; nextHouses: number }
   | { valid: false; code: ActionErrorCode; error: string };
 
-/**
- * Calculates the fair, economy-balanced cost to upgrade a property directly to a Hotel
- * from its current house level (0..4).
- * - At 4 houses: pays standard hotelCost.
- * - Below 4 houses: pays remaining house upgrades + hotelCost (1-click convenience with zero exploit).
- */
 export function getDirectHotelUpgradeCost(tile: StreetTile, currentHouses: number): number {
   const clamped = Math.max(0, Math.min(MAX_HOUSES_BEFORE_HOTEL, Math.floor(currentHouses)));
   const remainingHouseSteps = MAX_HOUSES_BEFORE_HOTEL - clamped;
@@ -31,9 +26,27 @@ export function getDirectHotelUpgradeCost(tile: StreetTile, currentHouses: numbe
 }
 
 /**
- * Deterministically recalculates bank house & hotel remaining supply from the actual board state.
- * Guarantees bank supply can never drift negative, exceed caps, or get stuck.
+ * Returns the exact next building level and refund amount when selling/downgrading step-by-step:
+ * Hotel (5) -> 3 Houses -> 2 Houses -> 1 House -> 0 (Unimproved).
  */
+export function getNextSellStep(
+  tile: StreetTile,
+  currentHouses: number,
+): { nextHouses: number; refund: number; isHotelDowngrade: boolean } {
+  if (currentHouses >= HOTEL_LEVEL) {
+    return {
+      nextHouses: HOTEL_DOWNGRADE_HOUSES,
+      refund: Math.floor((tile.hotelCost + tile.houseCost) / 2),
+      isHotelDowngrade: true,
+    };
+  }
+  return {
+    nextHouses: Math.max(0, currentHouses - 1),
+    refund: Math.floor(tile.houseCost / 2),
+    isHotelDowngrade: false,
+  };
+}
+
 export function reconcileBankSupply(state: GameState): void {
   let housesOnBoard = 0;
   let hotelsOnBoard = 0;
@@ -91,11 +104,19 @@ export function validateBuildHouse(
     return { valid: false, code: 'INVALID_TARGET', error: 'You do not own this property.' };
   }
 
-  if (prop.mortgaged) {
+  if (!ownsFullColorSet(state, playerId, tile.colorGroup)) {
     return {
       valid: false,
       code: 'RULE_VIOLATION',
-      error: 'Unmortgage this property before building.',
+      error: 'Own all properties in this set before building houses or hotels.',
+    };
+  }
+
+  if (prop.mortgaged || groupHasMortgagedProperty(state, tile.colorGroup)) {
+    return {
+      valid: false,
+      code: 'RULE_VIOLATION',
+      error: 'Unmortgage all properties in this set before building.',
     };
   }
 
@@ -107,24 +128,7 @@ export function validateBuildHouse(
     };
   }
 
-  // Strict classic rules apply ONLY when host enables Even Building mode.
-  // In simplified default mode, players can build directly on any unmortgaged owned property
-  // without needing 4 houses on every tile in the group first.
   if (state.settings.evenBuilding) {
-    if (!ownsFullColorSet(state, playerId, tile.colorGroup)) {
-      return {
-        valid: false,
-        code: 'RULE_VIOLATION',
-        error: 'Classic Even-Building mode requires owning the entire set before building.',
-      };
-    }
-    if (groupHasMortgagedProperty(state, tile.colorGroup)) {
-      return {
-        valid: false,
-        code: 'RULE_VIOLATION',
-        error: 'Unmortgage all properties in this set before building.',
-      };
-    }
     const groupTiles = getColorGroupTiles(state.settings.mapId, tile.colorGroup);
     const minLevel = Math.min(...groupTiles.map((t) => state.properties[t.id]?.houses ?? 0));
     if (prop.houses > minLevel) {
@@ -168,11 +172,6 @@ export function validateBuildHouse(
   return { valid: true, cost, isHotelUpgrade };
 }
 
-/**
- * Validates 1-click direct Hotel construction on any owned unmortgaged street property.
- * Eliminates the tedious requirement of owning 4 houses on every property in a group first
- * while charging a balanced full upgrade cost to keep the economy fair.
- */
 export function validateBuildHotel(
   state: GameState,
   playerId: string,
@@ -193,11 +192,19 @@ export function validateBuildHotel(
     return { valid: false, code: 'INVALID_TARGET', error: 'You do not own this property.' };
   }
 
-  if (prop.mortgaged) {
+  if (!ownsFullColorSet(state, playerId, tile.colorGroup)) {
     return {
       valid: false,
       code: 'RULE_VIOLATION',
-      error: 'Unmortgage this property before building a hotel.',
+      error: 'Own all properties in this set before building a hotel.',
+    };
+  }
+
+  if (prop.mortgaged || groupHasMortgagedProperty(state, tile.colorGroup)) {
+    return {
+      valid: false,
+      code: 'RULE_VIOLATION',
+      error: 'Unmortgage all properties in this set before building a hotel.',
     };
   }
 
@@ -269,21 +276,24 @@ export function validateSellHouse(
     }
   }
 
-  const isHotelDowngrade = prop.houses === HOTEL_LEVEL;
-  if (isHotelDowngrade && state.settings.limitedSupply) {
+  const step = getNextSellStep(tile, prop.houses);
+  if (step.isHotelDowngrade && state.settings.limitedSupply) {
     const { housesRemaining } = getLiveSupply(state);
-    if (housesRemaining < MAX_HOUSES_BEFORE_HOTEL) {
+    if (housesRemaining < HOTEL_DOWNGRADE_HOUSES) {
       return {
         valid: false,
         code: 'SUPPLY_EXHAUSTED',
-        error: `Bank needs 4 houses available to downgrade a hotel (currently ${housesRemaining}/32).`,
+        error: `Bank needs ${HOTEL_DOWNGRADE_HOUSES} houses available to downgrade a hotel (currently ${housesRemaining}/32).`,
       };
     }
   }
 
-  const baseCost = isHotelDowngrade ? tile.hotelCost : tile.houseCost;
-  const refund = Math.floor(baseCost / 2);
-  return { valid: true, refund, isHotelDowngrade };
+  return {
+    valid: true,
+    refund: step.refund,
+    isHotelDowngrade: step.isHotelDowngrade,
+    nextHouses: step.nextHouses,
+  };
 }
 
 export function getPlayerBuildingCounts(

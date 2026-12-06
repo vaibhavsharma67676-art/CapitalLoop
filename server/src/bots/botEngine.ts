@@ -5,6 +5,7 @@ import {
   getTileById,
   getTransitTiles,
   getUnmortgageCost,
+  HOTEL_DOWNGRADE_HOUSES,
   HOTEL_LEVEL,
   isPurchasableTile,
   JAIL_BAIL_AMOUNT,
@@ -173,10 +174,10 @@ function pickBestBuildingToSell(state: ClientGameState, botId: string): number |
       const maxH = Math.max(...groupTiles.map((t) => state.properties[t.id]?.houses ?? 0));
       if (prop.houses < maxH) continue;
     }
-    if (
+     if (
       prop.houses === HOTEL_LEVEL &&
       state.settings.limitedSupply &&
-      state.bankHousesRemaining < MAX_HOUSES_BEFORE_HOTEL
+      state.bankHousesRemaining < HOTEL_DOWNGRADE_HOUSES
     ) {
       continue;
     }
@@ -229,11 +230,9 @@ function pickBestBuildCandidate(
     if (tile.type !== 'STREET') continue;
 
     const fullSet = ownsFullSet(state, bot.id, tile.colorGroup);
+    if (!fullSet || groupHasMortgaged(state, tile.colorGroup)) continue;
 
-    // Respect strict classic rules only when Even Building mode is enabled
     if (state.settings.evenBuilding) {
-      if (!fullSet) continue;
-      if (groupHasMortgaged(state, tile.colorGroup)) continue;
       const groupTiles = getColorGroupTiles(state.settings.mapId, tile.colorGroup);
       const minH = Math.min(...groupTiles.map((t) => state.properties[t.id]?.houses ?? 0));
       if (prop.houses > minH) continue;

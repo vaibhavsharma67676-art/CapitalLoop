@@ -7,7 +7,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   startingCash: 1500,
   passStartBonus: 200,
   vacationBaseReward: 200,
-  turnTimerSeconds: 60,
+  turnTimerSeconds: 180,
   incomeTaxMode: 'CHOICE_FLAT_OR_PERCENT',
   auctionDeclinedProperties: true,
   doubleRentOnColorSet: true,
@@ -30,6 +30,6 @@ export const SETTINGS_BOUNDS = {
   startingCash: { min: 500, max: 10000, step: 50 },
   passStartBonus: { min: 0, max: 1000, step: 25 },
   vacationBaseReward: { min: 0, max: 1000, step: 25 },
-  turnTimerOptions: [0, 30, 45, 60, 90, 120] as const,
+  turnTimerOptions: [0, 30, 60, 90, 120, 180, 240] as const,
   mortgageInterestOptions: [0, 10, 20] as const,
 } as const;

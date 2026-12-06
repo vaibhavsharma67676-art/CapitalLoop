@@ -1,8 +1,10 @@
 import { CHANCE_CARD_BY_ID } from '../cards/chanceCards';
 import { COMMUNITY_CARD_BY_ID } from '../cards/communityCards';
 import {
+  EXTRA_TIME_GRANT_SECONDS,
   HOTEL_LEVEL,
   JAIL_BAIL_AMOUNT,
+  MAX_EXTRA_TIME_GRANTS_PER_TURN,
   MAX_JAIL_TURNS,
 } from '../constants/limits';
 import { getTileById } from '../maps/mapRegistry';
@@ -83,7 +85,11 @@ function getCurrentPlayerId(state: GameState): string {
   return state.turnOrder[state.currentPlayerIndex] ?? '';
 }
 
-function finishTurnTransition(state: GameState, grantExtraTurn: boolean): void {
+function finishTurnTransition(
+  state: GameState,
+  grantExtraTurn: boolean,
+  refreshDeadlineNow?: number,
+): void {
   const currentId = getCurrentPlayerId(state);
   const currentPlayer = state.players[currentId];
 
@@ -97,13 +103,20 @@ function finishTurnTransition(state: GameState, grantExtraTurn: boolean): void {
     state.phase = 'WAITING_FOR_ROLL';
     state.hasRolledThisTurn = false;
     state.extraTurnPending = false;
+    const now = refreshDeadlineNow ?? Date.now();
+    state.turnStartedAt = now;
+    state.turnDeadlineAt = computeTurnDeadline(state.settings, now);
     return;
   }
 
   state.phase = 'POST_ROLL_ACTIONS';
   state.hasRolledThisTurn = true;
   state.extraTurnPending = false;
+  if (typeof refreshDeadlineNow === 'number') {
+    state.turnDeadlineAt = computeTurnDeadline(state.settings, refreshDeadlineNow);
+  }
 }
+
 
 function advanceToNextPlayerTurn(
   state: GameState,
@@ -148,7 +161,8 @@ function advanceToNextPlayerTurn(
   const now = rng.now();
   state.turnStartedAt = now;
   state.turnDeadlineAt = computeTurnDeadline(state.settings, now);
-
+  state.extraTimeGrantsUsed = 0;
+  
   const nextPlayerId = getCurrentPlayerId(state);
   events.push({ type: 'TURN_CHANGED', nextPlayerId, turnNumber: state.turnNumber });
 }
@@ -969,14 +983,14 @@ export function applyGameAction(
         endsAt: bidResult.endsAt,
       });
 
-      // If only 1 player remains active in the auction, finalize immediately
+    // If only 1 player remains active in the auction, finalize immediately
       const remaining = auction.eligiblePlayerIds.filter(
         (id) => !auction.passedPlayerIds.includes(id),
       );
       if (remaining.length === 1 && remaining[0] === actorId) {
         const done = finalizeAuction(state, rng);
         events.push(...done.events);
-        finishTurnTransition(state, done.grantExtraTurnOnResolve);
+        finishTurnTransition(state, done.grantExtraTurnOnResolve, rng.now());
       }
 
       state.version += 1;
@@ -991,7 +1005,7 @@ export function applyGameAction(
       if (passResult.shouldFinalize) {
         const done = finalizeAuction(state, rng);
         events.push(...done.events);
-        finishTurnTransition(state, done.grantExtraTurnOnResolve);
+        finishTurnTransition(state, done.grantExtraTurnOnResolve, rng.now());
       }
       state.version += 1;
       return { ok: true, state, events };
@@ -1094,24 +1108,27 @@ export function applyGameAction(
       const player = state.players[actorId]!;
       const prop = state.properties[action.tileId]!;
       const tile = getTileById(state.settings.mapId, action.tileId);
+      const prevHouses = prop.houses;
 
       player.cash += check.refund;
-      prop.houses -= 1;
+      prop.houses = check.nextHouses;
       reconcileBankSupply(state);
 
-      appendLog(
-        state,
-        rng,
-        'BUILD',
-        `${player.nickname} sold a ${check.isHotelDowngrade ? 'hotel' : 'house'} on ${tile.name} for $${check.refund}.`,
-        { actorId: player.id, tileId: tile.id, amount: check.refund },
-      );
+      const logMsg = check.isHotelDowngrade
+        ? `${player.nickname} downgraded Hotel to ${check.nextHouses} Houses on ${tile.name} (+$${check.refund}).`
+        : `${player.nickname} sold a house on ${tile.name} (${check.nextHouses} left, +$${check.refund}).`;
+
+      appendLog(state, rng, 'BUILD', logMsg, {
+        actorId: player.id,
+        tileId: tile.id,
+        amount: check.refund,
+      });
       events.push({
         type: 'BUILDING_CHANGED',
         playerId: player.id,
         tileId: tile.id,
         houses: prop.houses,
-        delta: -1,
+        delta: prop.houses - prevHouses,
       });
 
       state.version += 1;
@@ -1498,6 +1515,57 @@ export function applyGameAction(
       return { ok: true, state, events };
     }
 
+    case 'GRANT_EXTRA_TIME': {
+      if (state.phase === 'GAME_OVER') {
+        return fail('INVALID_PHASE', 'Game has already ended.');
+      }
+      if (state.phase === 'AUCTION_ACTIVE') {
+        return fail('INVALID_PHASE', 'Cannot grant turn time during an active auction.');
+      }
+      if (state.turnDeadlineAt === null || state.settings.turnTimerSeconds <= 0) {
+        return fail('FEATURE_DISABLED', 'Turn timer is disabled in this room.');
+      }
+
+      const activePlayerId = getCurrentPlayerId(state);
+      if (!activePlayerId || activePlayerId === actorId) {
+        return fail('RULE_VIOLATION', 'Only other players can grant extra time to the active player.');
+      }
+
+      const grantsUsed = state.extraTimeGrantsUsed ?? 0;
+      if (grantsUsed >= MAX_EXTRA_TIME_GRANTS_PER_TURN) {
+        return fail(
+          'RULE_VIOLATION',
+          `Maximum of ${MAX_EXTRA_TIME_GRANTS_PER_TURN} extra-time grants reached for this turn.`,
+        );
+      }
+
+      const now = rng.now();
+      const baseDeadline = Math.max(now, state.turnDeadlineAt);
+      const newDeadlineAt = baseDeadline + EXTRA_TIME_GRANT_SECONDS * 1000;
+      state.turnDeadlineAt = newDeadlineAt;
+      state.extraTimeGrantsUsed = grantsUsed + 1;
+
+      const granter = state.players[actorId]!;
+      const target = state.players[activePlayerId];
+      appendLog(
+        state,
+        rng,
+        'SYSTEM',
+        `${granter.nickname} granted +${EXTRA_TIME_GRANT_SECONDS}s extra time to ${target?.nickname ?? 'active player'}.`,
+        { actorId: granter.id },
+      );
+      events.push({
+        type: 'TIME_GRANTED',
+        grantedByPlayerId: granter.id,
+        targetPlayerId: activePlayerId,
+        addedSeconds: EXTRA_TIME_GRANT_SECONDS,
+        newDeadlineAt,
+      });
+
+      state.version += 1;
+      return { ok: true, state, events };
+    }
+
     case 'PAY_DEBT': {
       if (state.phase !== 'DEBT_RESOLUTION' || !state.pendingDebt) {
         return fail('INVALID_PHASE', 'No debt requires payment.');
@@ -1613,7 +1681,7 @@ export function resolveAuctionTimeout(
 
   const state = structuredClone(currentState);
   const done = finalizeAuction(state, rng);
-  finishTurnTransition(state, done.grantExtraTurnOnResolve);
+  finishTurnTransition(state, done.grantExtraTurnOnResolve, rng.now());
   state.version += 1;
 
   return { ok: true, state, events: done.events };
@@ -1631,29 +1699,53 @@ export function resolveTurnTimeout(
   }
 
   const currentPlayerId = getCurrentPlayerId(currentState);
+  let result: ActionResult;
+
   switch (currentState.phase) {
     case 'WAITING_FOR_ROLL':
-      return applyGameAction(currentState, currentPlayerId, { type: 'ROLL_DICE' }, rng);
+      result = applyGameAction(currentState, currentPlayerId, { type: 'ROLL_DICE' }, rng);
+      break;
     case 'AWAITING_BUY_DECISION':
-      return applyGameAction(currentState, currentPlayerId, { type: 'DECLINE_PROPERTY' }, rng);
+      result = applyGameAction(currentState, currentPlayerId, { type: 'DECLINE_PROPERTY' }, rng);
+      break;
     case 'TAX_DECISION':
-      return applyGameAction(
+      result = applyGameAction(
         currentState,
         currentPlayerId,
         { type: 'CHOOSE_TAX_OPTION', choice: 'FLAT' },
         rng,
       );
+      break;
     case 'CARD_REVEAL':
-      return applyGameAction(currentState, currentPlayerId, { type: 'ACKNOWLEDGE_CARD' }, rng);
+      result = applyGameAction(currentState, currentPlayerId, { type: 'ACKNOWLEDGE_CARD' }, rng);
+      break;
     case 'DEBT_RESOLUTION': {
       const debtorId = currentState.pendingDebt?.debtorId ?? currentPlayerId;
       const debtor = currentState.players[debtorId];
       if (debtor && currentState.pendingDebt && debtor.cash >= currentState.pendingDebt.amount) {
-        return applyGameAction(currentState, debtorId, { type: 'PAY_DEBT' }, rng);
+        result = applyGameAction(currentState, debtorId, { type: 'PAY_DEBT' }, rng);
+      } else {
+        result = applyGameAction(currentState, debtorId, { type: 'DECLARE_BANKRUPTCY' }, rng);
       }
-      return applyGameAction(currentState, debtorId, { type: 'DECLARE_BANKRUPTCY' }, rng);
+      break;
     }
     case 'POST_ROLL_ACTIONS':
-      return applyGameAction(currentState, currentPlayerId, { type: 'END_TURN' }, rng);
+      result = applyGameAction(currentState, currentPlayerId, { type: 'END_TURN' }, rng);
+      break;
   }
+
+  // If the auto-action stayed on the same turn (e.g., auto-roll landed on a buyable tile),
+  // arm a fresh countdown deadline so the timer never stalls at 0s.
+  if (
+    result.ok &&
+    result.state.phase !== 'GAME_OVER' &&
+    result.state.phase !== 'AUCTION_ACTIVE' &&
+    result.state.turnNumber === currentState.turnNumber
+  ) {
+    const now = rng.now();
+    result.state.turnStartedAt = now;
+    result.state.turnDeadlineAt = computeTurnDeadline(result.state.settings, now);
+  }
+
+  return result;
 }

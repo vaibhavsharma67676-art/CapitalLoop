@@ -24,6 +24,13 @@ export type GameDomainEvent =
   | { type: 'TAX_PAID'; playerId: string; tileId: number; amount: number; addedToPot: boolean }
   | { type: 'VACATION_POT_WON'; playerId: string; amount: number }
   | { type: 'TRADE_UPDATED'; tradeId: string; status: 'PROPOSED' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | 'COUNTERED' }
+  | {
+      type: 'TIME_GRANTED';
+      grantedByPlayerId: string;
+      targetPlayerId: string;
+      addedSeconds: number;
+      newDeadlineAt: number;
+    }
   | { type: 'DEBT_REQUIRED'; debtorId: string; creditorId: string | null; amount: number; reason: string }
   | { type: 'PLAYER_BANKRUPT'; playerId: string; creditorId: string | null }
   | { type: 'TURN_CHANGED'; nextPlayerId: string; turnNumber: number }
