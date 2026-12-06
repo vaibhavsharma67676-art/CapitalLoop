@@ -5,7 +5,6 @@ import {
   getTileById,
   getTransitTiles,
   getUnmortgageCost,
-  HOTEL_DOWNGRADE_HOUSES,
   HOTEL_LEVEL,
   isPurchasableTile,
   JAIL_BAIL_AMOUNT,
@@ -174,10 +173,10 @@ function pickBestBuildingToSell(state: ClientGameState, botId: string): number |
       const maxH = Math.max(...groupTiles.map((t) => state.properties[t.id]?.houses ?? 0));
       if (prop.houses < maxH) continue;
     }
-     if (
+    if (
       prop.houses === HOTEL_LEVEL &&
       state.settings.limitedSupply &&
-      state.bankHousesRemaining < HOTEL_DOWNGRADE_HOUSES
+      state.bankHousesRemaining < MAX_HOUSES_BEFORE_HOTEL
     ) {
       continue;
     }
