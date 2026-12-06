@@ -175,8 +175,31 @@ export function PropertyDeedModal({
           ? `Utility Infrastructure • Tile #${tile.id}`
           : `Tile #${tile.id}`;
 
+  const renderBannerIcon = () => {
+    if (tile.brandKey) {
+      return (
+        <BrandLogo
+          brandKey={tile.brandKey}
+          brandColor={tile.brandColor}
+          badgeCode={tile.badgeCode}
+          size={28}
+        />
+      );
+    }
+    if ((tile.type === 'STREET' || tile.type === 'TRANSIT') && tile.countryCode) {
+      return <CountryFlag code={tile.countryCode} countryName={tile.country} size={26} />;
+    }
+    if (tile.type === 'UTILITY') {
+      if (tile.utilityKind === 'ELECTRIC') {
+        return <SolarSunIcon size={20} style={{ color: '#fbbf24' }} />;
+      }
+      return <WaterDropIcon size={20} style={{ color: '#38bdf8' }} />;
+    }
+    return <TileCategoryIcon kind={tile.iconKind} size={22} />;
+  };
+
   return (
-    <ModalShell onClose="{onClose}" subtitle="{subtitle}" title="Property Deed">
+    <ModalShell title="Property Deed" subtitle={subtitle} onClose={onClose}>
       <div
         className="deed-banner deed-banner-glass"
         style={
@@ -187,20 +210,8 @@ export function PropertyDeedModal({
               : undefined
         }
       >
-        {tile.brandKey ? (
-          <BrandLogo badgeCode="{tile.badgeCode}" brandColor="{tile.brandColor}" brandKey="{tile.brandKey}" size="{28}"/>
-        ) : (tile.type === 'STREET' || tile.type === 'TRANSIT') && tile.countryCode ? (
-          <CountryFlag code="{tile.countryCode}" countryName="{tile.country}" size="{26}"/>
-        ) : tile.type === 'UTILITY' ? (
-          tile.utilityKind === 'ELECTRIC' ? (
-            <SolarSunIcon '#fbbf24' color: size="{20}" style="{{" }}/>
-          ) : (
-            <WaterDropIcon '#38bdf8' color: size="{20}" style="{{" }}/>
-          )
-        ) : (
-          <TileCategoryIcon kind="{tile.iconKind}" size="{22}"/>
-        )}
-        {tile.type === 'TRANSIT' && !tile.brandKey && tile.countryCode && <PlaneIcon size="{18}"/>}
+        {renderBannerIcon()}
+        {tile.type === 'TRANSIT' && !tile.brandKey && tile.countryCode && <PlaneIcon size={18} />}
         <span>{tile.name}</span>
       </div>
 
@@ -245,7 +256,10 @@ export function PropertyDeedModal({
                     color: owner.color,
                   }}
                 >
-                  <span className="color-dot" style={{ background: owner.color, width: 9, height: 9 }} />
+                  <span
+                    className="color-dot"
+                    style={{ background: owner.color, width: 9, height: 9 }}
+                  />
                   {owner.nickname}
                 </span>
               ) : (
@@ -267,7 +281,7 @@ export function PropertyDeedModal({
               }}
             >
               <span>Current Development</span>
-              <HouseIndicators houses="{prop.houses}"/>
+              <HouseIndicators houses={prop.houses} />
             </div>
           )}
 
@@ -431,7 +445,9 @@ export function PropertyDeedModal({
                     >
                       {sellStep?.isHotelDowngrade
                         ? 'Sell Hotel → 3H (+$' + sellStep.refund + ')'
-                        : 'Sell House (+$' + (sellStep?.refund ?? Math.floor(tile.houseCost / 2)) + ')'}
+                        : 'Sell House (+$' +
+                          (sellStep?.refund ?? Math.floor(tile.houseCost / 2)) +
+                          ')'}
                     </button>
                   </>
                 )}
@@ -441,7 +457,9 @@ export function PropertyDeedModal({
                     type="button"
                     className="btn btn-warning btn-sm"
                     disabled={!canMortgage || busy}
-                    onClick={() => void runAction({ type: 'MORTGAGE_PROPERTY', tileId: tile.id })}
+                    onClick={() =>
+                      void runAction({ type: 'MORTGAGE_PROPERTY', tileId: tile.id })
+                    }
                   >
                     Mortgage (+${tile.mortgageValue})
                   </button>
@@ -452,7 +470,9 @@ export function PropertyDeedModal({
                     type="button"
                     className="btn btn-primary btn-sm"
                     disabled={!canUnmortgage || busy}
-                    onClick={() => void runAction({ type: 'UNMORTGAGE_PROPERTY', tileId: tile.id })}
+                    onClick={() =>
+                      void runAction({ type: 'UNMORTGAGE_PROPERTY', tileId: tile.id })
+                    }
                   >
                     Unmortgage (-${unmortgageCost})
                   </button>
