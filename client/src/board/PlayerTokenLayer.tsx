@@ -10,10 +10,12 @@ import {
   type RefObject,
 } from 'react';
 
+type NullableDiv = HTMLDivElement | null;
+
 interface PlayerTokenLayerProps {
   players: PlayerGameState[];
   currentPlayerId: string;
-  boardGridRef: RefObject<HTMLDivElement | null>;
+  boardGridRef: RefObject<NullableDiv>;
 }
 
 interface TileCenterMetric {
@@ -22,6 +24,11 @@ interface TileCenterMetric {
   width: number;
   height: number;
 }
+
+type TileCenterMap = Record<number, TileCenterMetric>;
+type PlayerPosMap = Record<string, number>;
+type PlayerHopMap = Record<string, boolean>;
+type TileOccupantsMap = Record<number, PlayerGameState[]>;
 
 const CORNER_UNITS = 1.45;
 const TOTAL_GRID_UNITS = CORNER_UNITS + 9 + CORNER_UNITS; // 11.9 (matches board.css)
@@ -97,19 +104,19 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
   currentPlayerId,
   boardGridRef,
 }: PlayerTokenLayerProps) {
-  const [tileCenters, setTileCenters] = useState<Record<number, TileCenterMetric>>({});
-  const [visualPositions, setVisualPositions] = useState<Record<string, number>>(() => {
-    const initial: Record<string, number> = {};
+  const [tileCenters, setTileCenters] = useState<TileCenterMap>({});
+  const [visualPositions, setVisualPositions] = useState<PlayerPosMap>(() => {
+    const initial: PlayerPosMap = {};
     for (const p of players) {
       initial[p.id] = p.position;
     }
     return initial;
   });
-  const [hoppingIds, setHoppingIds] = useState<Record<string, boolean>>({});
+  const [hoppingIds, setHoppingIds] = useState<PlayerHopMap>({});
 
-  const visualPosRef = useRef<Record<string, number>>(visualPositions);
+  const visualPosRef = useRef<PlayerPosMap>(visualPositions);
   visualPosRef.current = visualPositions;
-  const hopTimersRef = useRef>(new Map());
+  const hopTimersRef = useRef<PlayerPosMap>({});
 
   // Smooth clockwise tile-by-tile hopping when a player advances 1..14 spaces
   useEffect(() => {
@@ -126,10 +133,10 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
       if (currentVisual === targetPos) continue;
 
       // Cancel any existing hop loop for this player
-      const existingTimer = hopTimersRef.current.get(player.id);
+      const existingTimer = hopTimersRef.current[player.id];
       if (existingTimer !== undefined) {
         window.clearTimeout(existingTimer);
-        hopTimersRef.current.delete(player.id);
+        delete hopTimersRef.current[player.id];
       }
 
       const clockwiseSteps = (targetPos - currentVisual + BOARD_TILE_COUNT) % BOARD_TILE_COUNT;
@@ -151,30 +158,32 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         setVisualPositions((prev) => ({ ...prev, [player.id]: nextPos }));
 
         if (nextPos === targetPos) {
-          hopTimersRef.current.delete(player.id);
+          delete hopTimersRef.current[player.id];
           const doneTimer = window.setTimeout(() => {
             setHoppingIds((prev) => ({ ...prev, [player.id]: false }));
           }, HOP_STEP_MS);
-          hopTimersRef.current.set(player.id, doneTimer);
+          hopTimersRef.current[player.id] = doneTimer;
           return;
         }
 
         const nextTimer = window.setTimeout(stepOnce, HOP_STEP_MS);
-        hopTimersRef.current.set(player.id, nextTimer);
+        hopTimersRef.current[player.id] = nextTimer;
       };
 
       const startTimer = window.setTimeout(stepOnce, 40);
-      hopTimersRef.current.set(player.id, startTimer);
+      hopTimersRef.current[player.id] = startTimer;
     }
   }, [players]);
 
   useEffect(() => {
     const timers = hopTimersRef.current;
     return () => {
-      for (const id of timers.values()) {
+      for (const id of Object.values(timers)) {
         window.clearTimeout(id);
       }
-      timers.clear();
+      for (const key of Object.keys(timers)) {
+        delete timers[key];
+      }
     };
   }, []);
 
@@ -185,7 +194,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     const gridRect = gridEl.getBoundingClientRect();
     if (gridRect.width === 0 || gridRect.height === 0) return;
 
-    const nextMetrics: Record<number, TileCenterMetric> = {};
+    const nextMetrics: TileCenterMap = {};
     const tileNodes = gridEl.querySelectorAll<HTMLElement>('[data-tile-id]');
 
     tileNodes.forEach((tileEl) => {
@@ -237,12 +246,12 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
 
   const { activePlayers, occupantsByTile } = useMemo(() => {
     const active = players.filter((p) => !p.isBankrupt);
-    const grouped = new Map<number, PlayerGameState[]>();
+    const grouped: TileOccupantsMap = {};
     for (const player of active) {
       const pos = visualPositions[player.id] ?? player.position;
-      const list = grouped.get(pos) ?? [];
+      const list = grouped[pos] ?? [];
       list.push(player);
-      grouped.set(pos, list);
+      grouped[pos] = list;
     }
     return { activePlayers: active, occupantsByTile: grouped };
   }, [players, visualPositions]);
@@ -251,7 +260,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     <div className="token-overlay-layer" aria-label="Player positions">
       {activePlayers.map((player) => {
         const displayPos = visualPositions[player.id] ?? player.position;
-        const peers = occupantsByTile.get(displayPos) ?? [player];
+        const peers = occupantsByTile[displayPos] ?? [player];
         const peerIndex = peers.findIndex((p) => p.id === player.id);
         const isCurrent = player.id === currentPlayerId;
         const isHopping = Boolean(hoppingIds[player.id]);
