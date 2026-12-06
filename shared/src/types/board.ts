@@ -5,7 +5,19 @@ export type LegacyMapId = MapId | 'global-capitals';
 
 export type BoardVisualStyle = 'GLOBAL_WORLD' | 'CORPORATE_EMPIRE' | 'LUXURY_EMPIRE';
 
-/** Abstract geometric emblem symbols rendered in circular badges (zero national flags) */
+export type CountryCode =
+  | 'BR'
+  | 'IT'
+  | 'DE'
+  | 'IN'
+  | 'JP'
+  | 'FR'
+  | 'GB'
+  | 'US'
+  | 'AE'
+  | 'SG';
+
+/** Abstract geometric emblem symbols rendered in circular badges */
 export type LocationEmblemKind =
   | 'DIAMOND'
   | 'STAR_HEX'
@@ -19,6 +31,7 @@ export type LocationEmblemKind =
   | 'SPARK';
 
 export type TileIconKind =
+  | 'FLAG'
   | 'EMBLEM'
   | 'TECH'
   | 'BANK'
@@ -72,17 +85,19 @@ export interface BaseTile {
   type: TileType;
   badgeCode: string;
   iconKind?: TileIconKind;
-  /** Abstract circular location emblem symbol */
+  brandKey?: string;
+  brandColor?: string;
   emblemKind?: LocationEmblemKind;
-  /** Accent hex color for the circular location emblem */
   emblemColor?: string;
 }
 
 export interface StreetTile extends BaseTile {
   type: 'STREET';
   colorGroup: ColorGroup;
-  /** Fictional district/realm group name (no real-world countries) */
-  district: string;
+  country?: string;
+  district?: string;
+  countryCode?: CountryCode;
+  countryFlag?: string;
   categoryLabel?: string;
   price: number;
   baseRent: number;
@@ -99,7 +114,10 @@ export interface StreetTile extends BaseTile {
 
 export interface TransitTile extends BaseTile {
   type: 'TRANSIT';
-  district: string;
+  country?: string;
+  district?: string;
+  countryCode?: CountryCode;
+  countryFlag?: string;
   price: number;
   mortgageValue: number;
   specialRules?: string;
