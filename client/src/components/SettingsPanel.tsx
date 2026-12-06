@@ -115,7 +115,11 @@ export function SettingsPanel({
           >
             {SETTINGS_BOUNDS.turnTimerOptions.map((sec) => (
               <option key={sec} value={sec}>
-                {sec === 0 ? 'Unlimited (Off)' : `${sec} seconds`}
+                {sec === 0
+                  ? 'Unlimited (Off)'
+                  : sec >= 60 && sec % 60 === 0
+                    ? `${sec / 60} min (${sec}s)`
+                    : `${sec} seconds`}
               </option>
             ))}
           </select>

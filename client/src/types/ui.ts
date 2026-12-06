@@ -21,6 +21,16 @@ export interface VacationRewardNotice {
   amount: number;
 }
 
+export interface CashFloatItem {
+  id: string;
+  playerId: string;
+  playerName: string;
+  playerColor: string;
+  amount: number;
+  kind: 'gain' | 'loss';
+  label: string;
+}
+
 export type MobileDrawerTab = 'board' | 'players' | 'chat' | 'log';
 
 export type ActiveModalState =

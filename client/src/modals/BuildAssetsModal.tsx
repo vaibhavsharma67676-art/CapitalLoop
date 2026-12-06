@@ -1,9 +1,12 @@
 import {
+  canLiquidateInPhase,
   getBoardMap,
   getColorGroupTiles,
   getDirectHotelUpgradeCost,
+  getNextSellStep,
   getStreetRentForLevel,
   getTileById,
+  HOTEL_DOWNGRADE_HOUSES,
   HOTEL_LEVEL,
   MAX_HOUSES_BEFORE_HOTEL,
   type ClientGameState,
@@ -35,8 +38,11 @@ export function BuildAssetsModal({
   const me = gameState.players[myPlayerId];
   const currentPlayerId = gameState.turnOrder[gameState.currentPlayerIndex] ?? '';
   const isMyTurn = currentPlayerId === myPlayerId;
+  const isDebtorRaisingFunds =
+    gameState.phase === 'DEBT_RESOLUTION' && gameState.pendingDebt?.debtorId === myPlayerId;
   const canBuildPhase =
     isMyTurn && (gameState.phase === 'WAITING_FOR_ROLL' || gameState.phase === 'POST_ROLL_ACTIONS');
+  const canSellPhase = canLiquidateInPhase(gameState.phase, isMyTurn, isDebtorRaisingFunds);
 
   const ownedStreets = Object.values(gameState.properties)
     .filter((p) => p.ownerId === myPlayerId)
@@ -59,13 +65,12 @@ export function BuildAssetsModal({
     }
   };
 
-  const subtitle = gameState.settings.evenBuilding
-    ? `Cash: $${(me?.cash ?? 0).toLocaleString()} • Classic Even-Building Mode`
-    : `Cash: $${(me?.cash ?? 0).toLocaleString()} • Direct House & Hotel Building Enabled`;
+  const subtitle = isDebtorRaisingFunds
+    ? `Cash: $${(me?.cash ?? 0).toLocaleString()} • Sell buildings sequentially (Hotel → 3H → 2H → 1H)`
+    : `Cash: $${(me?.cash ?? 0).toLocaleString()} • Own full set to build Houses & Direct Hotels`;
 
   return (
-    <ModalShell title="Build Houses & Hotels" subtitle={subtitle} wide onClose={onClose}>
-      {/* Live Bank Supply Summary */}
+    <ModalShell title="Build & Sell Houses / Hotels" subtitle={subtitle} wide onClose={onClose}>
       <div className="build-supply-bar">
         <span>
           Bank Houses: <strong>{gameState.bankHousesRemaining}/32</strong>
@@ -73,9 +78,9 @@ export function BuildAssetsModal({
         <span>
           Bank Hotels: <strong>{gameState.bankHotelsRemaining}/12</strong>
         </span>
-        {!canBuildPhase && (
+        {!canBuildPhase && !canSellPhase && (
           <span style={{ color: '#f59e0b', fontWeight: 700 }}>
-            Build available on your turn
+            Actions available on your turn
           </span>
         )}
       </div>
@@ -95,6 +100,7 @@ export function BuildAssetsModal({
             const isNextStepHotel = prop.houses === MAX_HOUSES_BEFORE_HOTEL;
             const stepCost = isNextStepHotel ? tile.hotelCost : tile.houseCost;
             const directHotelCost = getDirectHotelUpgradeCost(tile, prop.houses);
+            const sellStep = getNextSellStep(tile, prop.houses);
 
             const groupTiles = getColorGroupTiles(gameState.settings.mapId, tile.colorGroup);
             const ownedInSet = groupTiles.filter(
@@ -146,20 +152,25 @@ export function BuildAssetsModal({
               hasHotelSupply &&
               (me?.cash ?? 0) >= directHotelCost;
 
-            let canSell = canBuildPhase && prop.houses > 0;
+            let canSell = canSellPhase && prop.houses > 0;
             if (canSell && gameState.settings.evenBuilding) {
-              const groupTiles = getColorGroupTiles(gameState.settings.mapId, tile.colorGroup);
               const maxH = Math.max(...groupTiles.map((t) => gameState.properties[t.id]?.houses ?? 0));
               if (prop.houses < maxH) canSell = false;
             }
             if (
               canSell &&
-              prop.houses === HOTEL_LEVEL &&
+              sellStep.isHotelDowngrade &&
               gameState.settings.limitedSupply &&
-              gameState.bankHousesRemaining < MAX_HOUSES_BEFORE_HOTEL
+              gameState.bankHousesRemaining < HOTEL_DOWNGRADE_HOUSES
             ) {
               canSell = false;
             }
+
+            const sellLabel = sellStep.isHotelDowngrade
+              ? 'Sell Hotel → 3H (+$' + sellStep.refund + ')'
+              : sellStep.nextHouses > 0
+                ? 'Sell → ' + sellStep.nextHouses + 'H (+$' + sellStep.refund + ')'
+                : 'Sell Last (+$' + sellStep.refund + ')';
 
             const groupName = map.groupLabels[tile.colorGroup] ?? tile.country;
 
@@ -233,13 +244,14 @@ export function BuildAssetsModal({
                   {prop.houses > 0 && (
                     <button
                       type="button"
-                      className="btn btn-secondary btn-xs"
+                      className="btn btn-warning btn-xs"
                       disabled={!canSell || busyKey !== null}
+                      title="Continuously sell step-by-step without closing this window"
                       onClick={() =>
                         void runAction(`s_${tile.id}`, { type: 'SELL_HOUSE', tileId: tile.id })
                       }
                     >
-                      {'Sell (+$' + Math.floor((prop.houses === HOTEL_LEVEL ? tile.hotelCost : tile.houseCost) / 2) + ')'}
+                      {sellLabel}
                     </button>
                   )}
                 </div>

@@ -3,8 +3,10 @@ import {
   getBoardMap,
   getColorGroupTiles,
   getDirectHotelUpgradeCost,
+  getNextSellStep,
   getTileById,
   getUnmortgageCost,
+  HOTEL_DOWNGRADE_HOUSES,
   HOTEL_LEVEL,
   isPurchasableTile,
   MAX_HOUSES_BEFORE_HOTEL,
@@ -123,13 +125,21 @@ export function PropertyDeedModal({
     hasHotelSupply &&
     (me?.cash ?? 0) >= directHotelCost;
 
+  const sellStep =
+    tile.type === 'STREET' && prop ? getNextSellStep(tile, prop.houses) : null;
+
   const canSell =
     tile.type === 'STREET' &&
-    Boolean(prop) &&
+    Boolean(prop && sellStep) &&
     isMyProp &&
     canLiquidatePhase &&
     (prop?.houses ?? 0) > 0 &&
-    canSellEvenly;
+    canSellEvenly &&
+    !(
+      sellStep?.isHotelDowngrade &&
+      gameState.settings.limitedSupply &&
+      gameState.bankHousesRemaining < HOTEL_DOWNGRADE_HOUSES
+    );
 
   const canMortgage =
     isPurchasableTile(tile) &&
@@ -418,16 +428,17 @@ export function PropertyDeedModal({
                       </button>
                     )}
 
-                    <button
+                   <button
                       type="button"
                       className="btn btn-secondary btn-sm"
                       disabled={!canSell || busy}
                       onClick={() => void runAction({ type: 'SELL_HOUSE', tileId: tile.id })}
                     >
-                      Sell (+${Math.floor(tile.houseCost / 2)})
+                      {sellStep?.isHotelDowngrade
+                        ? 'Sell Hotel → 3H (+$' + sellStep.refund + ')'
+                        : 'Sell House (+$' + (sellStep?.refund ?? Math.floor(tile.houseCost / 2)) + ')'}
                     </button>
-                  </>
-                )}
+
                 {gameState.settings.mortgageEnabled && !prop?.mortgaged && (
                   <button
                     type="button"

@@ -7,9 +7,9 @@ import { memo, type CSSProperties } from 'react';
 import { BrandLogo } from '../assets/BrandLogo';
 import { CountryFlag } from '../assets/countryFlags';
 import {
+  BoltIcon,
   ChestIcon,
   PlaneIcon,
-  SolarSunIcon,
   TileCategoryIcon,
   WaterDropIcon,
 } from '../assets/icons';
@@ -30,8 +30,12 @@ interface BoardTileProps {
 }
 
 /**
- * Strictly primitive-prop memoized board tile.
- * Skips re-rendering on timer ticks, dice shakes, chat, and unrelated player moves.
+ * 3D Glossy Board Tile matching the primary visual spec:
+ * - Outer-track bar (~26% thickness, 100% length, ~9px outer rounded corners) displays
+ *   the owner's unique color when owned, or a sleek dark price pill when unowned.
+ * - Real SVG country flags (Board 1) & real brand logos (Boards 2 & 3) sit inside
+ *   a crisp circular inner-edge medallion.
+ * - Strictly primitive-prop memoized for locked 60fps performance.
  */
 export const BoardTile = memo(function BoardTile({
   tile,
@@ -52,6 +56,10 @@ export const BoardTile = memo(function BoardTile({
     gridRow,
   };
 
+  const outerBarStyle: CSSProperties | undefined = ownerColor
+    ? { background: ownerColor }
+    : undefined;
+
   const buildingLabel =
     houses >= HOTEL_LEVEL
       ? ' • Hotel'
@@ -66,113 +74,126 @@ export const BoardTile = memo(function BoardTile({
         ? `${tile.name} — $${tile.price}${ownerName ? ` • Owned by ${ownerName}` : ' • Unowned'}${mortgaged ? ' [MORTGAGED]' : ''}`
         : tile.name;
 
+  const tileKindClass =
+    tile.type === 'UTILITY'
+      ? 'tile-kind-utility'
+      : tile.type === 'COMMUNITY'
+        ? 'tile-kind-treasure'
+        : tile.type === 'CHANCE'
+          ? 'tile-kind-surprise'
+          : tile.type === 'TRANSIT'
+            ? 'tile-kind-transit'
+            : tile.type === 'TAX'
+              ? 'tile-kind-tax'
+              : 'tile-kind-street';
+
+  // Inner circular emblem for street properties (real flag on Board 1, real brand logo on Boards 2 & 3)
+  const renderCircularEmblem = () => {
+    if (tile.type !== 'STREET') return null;
+    if (tile.brandKey) {
+      return (
+        <span className="tile-inner-emblem tile-emblem-brand" aria-hidden="true">
+          <BrandLogo
+            brandKey={tile.brandKey}
+            brandColor={tile.brandColor}
+            badgeCode={tile.badgeCode}
+            size={20}
+            className="brand-logo-svg tile-emblem-svg"
+          />
+        </span>
+      );
+    }
+    if (tile.countryCode) {
+      return (
+        <span className="tile-inner-emblem tile-emblem-flag" aria-hidden="true">
+          <CountryFlag
+            code={tile.countryCode}
+            countryName={tile.country}
+            size={22}
+            className="country-flag-svg tile-emblem-flag-svg"
+          />
+        </span>
+      );
+    }
+    return (
+      <span
+        className="tile-inner-emblem"
+        style={{ borderColor: `var(--group-${tile.colorGroup})` }}
+        aria-hidden="true"
+      >
+        <TileCategoryIcon kind={tile.iconKind} size={13} />
+      </span>
+    );
+  };
+
   return (
     <button
       type="button"
       data-tile-id={tile.id}
       data-owned={isOwned ? 'true' : 'false'}
-      className={`board-tile tile-edge-${edge} ${isOwned ? 'tile-owned' : ''} ${mortgaged ? 'mortgaged' : ''}`}
+      className={`board-tile tile-edge-${edge} ${tileKindClass} ${isOwned ? 'tile-owned' : ''} ${mortgaged ? 'mortgaged' : ''}`}
       style={tileStyle}
       onClick={() => onInspect(tile.id)}
       title={tooltipText}
       aria-label={tooltipText}
     >
-      {/* Top Frosted Meta Bar: Progressive SVG Houses/Hotel when built, otherwise Price/Tax */}
-      {(purchasable || tile.type === 'TAX') && (
-        <div className="tile-meta-bar">
+      {/* OUTER-TRACK BAR (25–28% thickness, 100% length, ~9px outer rounded corners)
+          Shows owner's unique color when owned + price pill or progressive houses/hotel */}
+      {purchasable && (
+        <div
+          className={`tile-outer-track ${isOwned ? 'has-owner' : ''}`}
+          style={outerBarStyle}
+          title={ownerName ? `Owned by ${ownerName}` : `Price $${tile.price}`}
+        >
           {houses > 0 ? (
             <HouseIndicators houses={houses} />
-          ) : purchasable ? (
-            <span className="tile-price">${tile.price}</span>
           ) : (
-            <span className="tile-price">${tile.flatAmount}</span>
+            <span className="tile-price-tag">${tile.price}</span>
           )}
         </div>
       )}
 
-      {/* Inner Unified Glass Tile Body */}
+      {/* INNER 3D GLOSSY TILE BODY */}
       <div className="tile-body" data-tile-body={tile.id}>
         {tile.type === 'CHANCE' && (
-          <>
-            <span className="tile-special-glyph tile-chance-glyph">?</span>
-            <span className="tile-name">{tile.shortLabel}</span>
-          </>
+          <div className="tile-content-flow">
+            <span className="tile-name tile-label-surprise">Surprise</span>
+            <span className="tile-special-glyph tile-chance-glyph" aria-hidden="true">
+              ?
+            </span>
+          </div>
         )}
 
         {tile.type === 'COMMUNITY' && (
-          <>
-            <ChestIcon size={15} className="tile-chest-svg" />
-            <span className="tile-name">{tile.shortLabel}</span>
-          </>
+          <div className="tile-content-flow">
+            <span className="tile-name tile-label-treasure">Treasure</span>
+            <span className="tile-treasure-icon-wrap" aria-hidden="true">
+              <ChestIcon size={18} className="tile-chest-svg" />
+            </span>
+          </div>
         )}
 
         {tile.type === 'TRANSIT' && (
-          <>
-            <div className="tile-flag-title-row">
-              {tile.brandKey ? (
-                <BrandLogo
-                  brandKey={tile.brandKey}
-                  brandColor={tile.brandColor}
-                  badgeCode={tile.badgeCode}
-                  size={16}
-                  className="brand-logo-svg tile-brand-logo"
-                />
-              ) : tile.countryCode ? (
-                <>
-                  <CountryFlag
-                    code={tile.countryCode}
-                    countryName={tile.country}
-                    size={14}
-                    className="country-flag-svg tile-flag"
-                  />
-                  <span className="tile-glass-icon-badge" aria-hidden="true">
-                    <PlaneIcon size={9} />
-                  </span>
-                </>
-              ) : (
-                <span className="tile-glass-icon-badge" aria-hidden="true">
-                  <TileCategoryIcon kind={tile.iconKind ?? 'AIRPORT'} size={11} />
-                </span>
-              )}
-            </div>
+          <div className="tile-content-flow">
             <span className="tile-name">{tile.shortLabel}</span>
-          </>
-        )}
-
-        {tile.type === 'UTILITY' && (
-          <>
             {tile.brandKey ? (
               <BrandLogo
                 brandKey={tile.brandKey}
                 brandColor={tile.brandColor}
                 badgeCode={tile.badgeCode}
-                size={16}
+                size={18}
                 className="brand-logo-svg tile-brand-logo"
               />
             ) : (
-              <span className="tile-glass-icon-badge tile-utility-badge" aria-hidden="true">
-                {tile.utilityKind === 'ELECTRIC' ? (
-                  <SolarSunIcon size={12} />
-                ) : (
-                  <WaterDropIcon size={12} />
-                )}
+              <span className="tile-airport-badge" aria-hidden="true">
+                <PlaneIcon size={14} />
               </span>
             )}
-            <span className="tile-name">{tile.shortLabel}</span>
-          </>
+          </div>
         )}
 
-        {tile.type === 'TAX' && (
-          <>
-            <span className="tile-glass-icon-badge tile-tax-badge" aria-hidden="true">
-              %
-            </span>
-            <span className="tile-name">{tile.shortLabel}</span>
-          </>
-        )}
-
-        {tile.type === 'STREET' && (
-          <div className="tile-street-content">
+        {tile.type === 'UTILITY' && (
+          <div className="tile-content-flow">
             {tile.brandKey ? (
               <BrandLogo
                 brandKey={tile.brandKey}
@@ -181,42 +202,43 @@ export const BoardTile = memo(function BoardTile({
                 size={17}
                 className="brand-logo-svg tile-brand-logo"
               />
-            ) : tile.countryCode ? (
-              <CountryFlag
-                code={tile.countryCode}
-                countryName={tile.country}
-                size={14}
-                className="country-flag-svg tile-flag"
-              />
             ) : (
-              <span
-                className="tile-category-pill"
-                style={{ borderColor: `var(--group-${tile.colorGroup})` }}
-                aria-hidden="true"
-              >
-                <TileCategoryIcon kind={tile.iconKind} size={11} />
+              <span className="tile-utility-icon-glow" aria-hidden="true">
+                {tile.utilityKind === 'ELECTRIC' ? (
+                  <BoltIcon size={15} style={{ color: '#facc15' }} />
+                ) : (
+                  <WaterDropIcon size={15} style={{ color: '#e0f2fe' }} />
+                )}
               </span>
             )}
             <span className="tile-name">{tile.shortLabel}</span>
           </div>
         )}
+
+        {tile.type === 'TAX' && (
+          <div className="tile-content-flow">
+            <span className="tile-name tile-label-tax">{tile.shortLabel}</span>
+            <span className="tile-tax-pill" aria-hidden="true">
+              {tile.taxKind === 'INCOME' ? '$ • 10%' : `$${tile.flatAmount}`}
+            </span>
+          </div>
+        )}
+
+        {tile.type === 'STREET' && (
+          <div className="tile-content-flow">
+            <span className="tile-name">{tile.shortLabel}</span>
+          </div>
+        )}
       </div>
+
+      {/* Circular Inner-Edge Flag / Brand Emblem matching Reference Board */}
+      {renderCircularEmblem()}
 
       {/* Mortgage Status Tag */}
       {mortgaged && (
         <div className="tile-mortgaged-tag" aria-label="Mortgaged">
           <span>MORT</span>
         </div>
-      )}
-
-      {/* Bold Bottom-Edge Player Ownership Color Strip ONLY */}
-      {ownerColor && (
-        <span
-          className="tile-owner-indicator"
-          style={{ backgroundColor: ownerColor }}
-          aria-label={`Owned by ${ownerName ?? 'Player'}`}
-          title={`Owned by ${ownerName ?? 'Player'}`}
-        />
       )}
     </button>
   );

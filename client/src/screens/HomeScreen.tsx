@@ -73,12 +73,10 @@ export function HomeScreen({
   const [nickname, setNickname] = useState<string>(() => loadNickname());
   const [roomCode, setRoomCode] = useState<string>(initialJoinCode.toUpperCase());
 
-  // Quick Match preferences (all 3 boards supported)
   const [matchMapId, setMatchMapId] = useState<MapId>('classic-metro');
   const [matchSpeed, setMatchSpeed] = useState<GameSpeed>('NORMAL');
   const [matchTargetPlayers, setMatchTargetPlayers] = useState<number>(2);
 
-  // Play With Bots setup
   const [botCount, setBotCount] = useState<number>(1);
   const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('MEDIUM');
 
@@ -115,16 +113,19 @@ export function HomeScreen({
   };
 
   return (
-    <div className="home-screen">
+    <div className="home-screen home-luxury-bg">
       <div className="home-topbar">
         <span
           className="badge-pill"
           style={{
             background: isConnected ? 'rgba(16, 185, 129, 0.16)' : 'rgba(245, 158, 11, 0.16)',
-            color: isConnected ? '#10b981' : '#f59e0b',
+            color: isConnected ? '#34d399' : '#fbbf24',
+            border: isConnected
+              ? '1px solid rgba(52, 211, 153, 0.35)'
+              : '1px solid rgba(251, 191, 36, 0.35)',
           }}
         >
-          {isConnected ? 'Online' : 'Connecting...'}
+          {isConnected ? '● Live Servers Online' : 'Connecting...'}
         </span>
         <button
           type="button"
@@ -138,9 +139,9 @@ export function HomeScreen({
         <button
           type="button"
           className="icon-btn"
-          title="About, Rules & Legal"
+          title="About Game, Description & How to Play"
           onClick={() => onOpenInfo('about')}
-          aria-label="About and Rules"
+          aria-label="About and How to Play"
         >
           <InfoIcon size={16} />
         </button>
@@ -157,21 +158,31 @@ export function HomeScreen({
       </div>
 
       <div className="home-hero">
-        <CapitalLoopLogo
-          variant="full"
-          size={56}
-          subtitle="Global • Corporate • Luxury Strategy"
-          className="home-brand-logo"
-        />
-        <p className="home-subtitle">
-          Play private rooms with friends, match online with custom settings, or battle smart AI
+        <div className="home-hero-badge">3D MULTIPLAYER PROPERTY TRADING</div>
+
+        <div className="home-title-lockup">
+          <CapitalLoopLogo variant="mark" size={50} />
+          <h1 className="home-hero-h1">
+            CAPITAL<span>LOOP</span>
+          </h1>
+        </div>
+
+        <p className="home-hook-line">
+          Roll Fair. Trade Ruthless. Own the World&apos;s Most Iconic Cities &amp; Empires.
         </p>
 
-        <div className="panel-card home-card">
+        <div className="home-feature-pills" aria-label="Highlights">
+          <span>3 Iconic Boards</span>
+          <span>3-Min Turns + Time Grant</span>
+          <span>Debt Recovery Trades</span>
+          <span>60fps 3D Board</span>
+        </div>
+
+        <div className="panel-card home-card home-card-luxury">
           {savedReconnectCreds && (
             <button
               type="button"
-              className="btn btn-success"
+              className="btn btn-success btn-cta-glow"
               disabled={isBusy || !isConnected}
               onClick={() => void onReconnect(savedReconnectCreds)}
             >
@@ -182,7 +193,7 @@ export function HomeScreen({
           {/* Shared Nickname Field */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <label className="setting-label" htmlFor="home-nickname">
-              Your Nickname
+              Your Tycoon Nickname
             </label>
             <input
               id="home-nickname"
@@ -195,7 +206,7 @@ export function HomeScreen({
             />
           </div>
 
-          {/* 3-Mode Portrait Selector */}
+          {/* 3-Mode Selector */}
           <div className="home-mode-tabs" role="tablist" aria-label="Play modes">
             <button
               type="button"
@@ -234,7 +245,7 @@ export function HomeScreen({
             <div className="home-mode-panel">
               <button
                 type="button"
-                className="btn btn-primary btn-lg"
+                className="btn btn-primary btn-lg btn-cta-glow"
                 style={{ width: '100%' }}
                 disabled={!validNickname || isBusy || !isConnected}
                 onClick={() => void handleCreatePrivate()}
@@ -243,7 +254,7 @@ export function HomeScreen({
                 Create Private Room
               </button>
 
-              <div className="home-divider">or join with invite code</div>
+              <div className="home-divider">or join with 5-char invite code</div>
 
               <form className="join-row" onSubmit={(e) => void handleJoinSubmit(e)}>
                 <input
@@ -263,13 +274,13 @@ export function HomeScreen({
                   style={{ whiteSpace: 'nowrap' }}
                   disabled={!validNickname || !validCode || isBusy || !isConnected}
                 >
-                  Join
+                  Join Room
                 </button>
               </form>
             </div>
           )}
 
-          {/* MODE B: QUICK MATCH (Supports all 3 Boards + Pre-Game Settings Stage) */}
+          {/* MODE B: QUICK MATCH */}
           {mode === 'match' && (
             <div className="home-mode-panel">
               {!publicConfig.matchmakingEnabled ? (
@@ -339,20 +350,15 @@ export function HomeScreen({
                     </div>
                   </div>
 
-                  <p className="home-mode-note">
-                    Once matched, a settings confirmation popup lets you review and customize rules
-                    before the game begins.
-                  </p>
-
                   <button
                     type="button"
-                    className="btn btn-primary btn-lg"
+                    className="btn btn-primary btn-lg btn-cta-glow"
                     style={{ width: '100%' }}
                     disabled={!validNickname || isBusy || !isConnected}
                     onClick={() => void handleStartMatch()}
                   >
                     <GlobeIcon size={17} />
-                    Find Quick Match
+                    Play Quick Match
                   </button>
                 </>
               )}
@@ -401,29 +407,58 @@ export function HomeScreen({
               </div>
 
               <p className="home-mode-note">
-                Fair AI bots follow identical rules and random dice. Pick any of the 3 boards and
-                customize settings in the lobby before starting.
+                Fair AI bots follow identical rules and unbiased cryptographic dice across all 3
+                boards.
               </p>
 
               <button
                 type="button"
-                className="btn btn-primary btn-lg"
+                className="btn btn-primary btn-lg btn-cta-glow"
                 style={{ width: '100%' }}
                 disabled={!validNickname || isBusy || !isConnected}
                 onClick={() => void handleCreateWithBots()}
               >
                 <RobotIcon size={17} />
-                Create Bot Match
+                Play vs Bots
               </button>
             </div>
           )}
         </div>
 
-        {/* Official CAPITALLOOP Footer & Legal Links */}
+        {/* Dedicated Quick-Access Guide Strip (About Game, Game Description, How to Play) */}
+        <div className="home-guide-strip" aria-label="Game information">
+          <button
+            type="button"
+            className="btn btn-secondary btn-xs"
+            onClick={() => onOpenInfo('about')}
+          >
+            About Game
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-xs"
+            onClick={() => onOpenInfo('description')}
+          >
+            Game Description
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-xs"
+            onClick={() => onOpenInfo('rules')}
+          >
+            How to Play
+          </button>
+        </div>
+
+        {/* Official Footer */}
         <footer className="home-footer">
           <div className="home-footer-links">
             <button type="button" className="footer-link-btn" onClick={() => onOpenInfo('about')}>
               About
+            </button>
+            <span>•</span>
+            <button type="button" className="footer-link-btn" onClick={() => onOpenInfo('description')}>
+              Description
             </button>
             <span>•</span>
             <button type="button" className="footer-link-btn" onClick={() => onOpenInfo('rules')}>

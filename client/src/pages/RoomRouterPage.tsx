@@ -72,6 +72,7 @@ export function RoomRouterPage({
         themeMode={themeMode}
         tradeBanner={session.tradeBanner}
         vacationNotice={session.vacationNotice}
+        cashFloats={session.cashFloats}
         onDismissTradeBanner={session.dismissTradeBanner}
         onDismissVacationNotice={session.dismissVacationNotice}
         onToggleTheme={onToggleTheme}
