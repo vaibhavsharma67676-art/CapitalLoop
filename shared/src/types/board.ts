@@ -17,7 +17,6 @@ export type CountryCode =
   | 'AE'
   | 'SG';
 
-/** Abstract geometric emblem symbols rendered in circular badges */
 export type LocationEmblemKind =
   | 'DIAMOND'
   | 'STAR_HEX'
@@ -94,10 +93,10 @@ export interface BaseTile {
 export interface StreetTile extends BaseTile {
   type: 'STREET';
   colorGroup: ColorGroup;
-  country?: string;
+  country: string;
   district?: string;
   countryCode?: CountryCode;
-  countryFlag?: string;
+  countryFlag: string;
   categoryLabel?: string;
   price: number;
   baseRent: number;
@@ -114,10 +113,10 @@ export interface StreetTile extends BaseTile {
 
 export interface TransitTile extends BaseTile {
   type: 'TRANSIT';
-  country?: string;
+  country: string;
   district?: string;
   countryCode?: CountryCode;
-  countryFlag?: string;
+  countryFlag: string;
   price: number;
   mortgageValue: number;
   specialRules?: string;
