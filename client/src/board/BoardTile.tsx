@@ -212,7 +212,8 @@ export const BoardTile = memo(function BoardTile({
       {/* Bold Bottom-Edge Player Ownership Color Strip ONLY */}
       {ownerColor && (
         <span
-          className="tile-owner-indicator"
+          key={`${ownerColor}-${houses}`}
+          className="tile-owner-indicator owner-pulse"
           style={{ backgroundColor: ownerColor }}
           aria-label={`Owned by ${ownerName ?? 'Player'}`}
           title={`Owned by ${ownerName ?? 'Player'}`}

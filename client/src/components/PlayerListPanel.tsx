@@ -1,5 +1,5 @@
 import type { ClientGameState } from '@capitalloop/shared';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import { CrownIcon, RobotIcon, TradeArrowsIcon } from '../assets/icons';
 import { TokenGlyph } from '../assets/tokenShapes';
 
@@ -16,6 +16,27 @@ export const PlayerListPanel = memo(function PlayerListPanel({
   myPlayerId,
   onQuickTrade,
 }: PlayerListPanelProps) {
+  // Track cash deltas so balances flash green/red when money moves
+  const prevCashRef = useRef<Record<string, number>>({});
+  const cashDelta = useMemo(() => {
+    const deltas: Record<string, 'up' | 'down'> = {};
+    for (const playerId of gameState.turnOrder) {
+      const player = gameState.players[playerId];
+      if (!player) continue;
+      const prev = prevCashRef.current[playerId];
+      if (prev !== undefined && prev !== player.cash) {
+        deltas[playerId] = player.cash > prev ? 'up' : 'down';
+      }
+      prevCashRef.current[playerId] = player.cash;
+    }
+    return deltas;
+    // Recompute only when player cash values actually change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    gameState.turnOrder
+      .map((id) => `${id}:${gameState.players[id]?.cash ?? -1}`)
+      .join('|'),
+  ]);
   const currentPlayerId = gameState.turnOrder[gameState.currentPlayerIndex];
 
   const { tradeInitiators, tradeRecipients } = useMemo(() => {
@@ -126,7 +147,12 @@ export const PlayerListPanel = memo(function PlayerListPanel({
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-              <span className="player-cash-badge">${player.cash.toLocaleString()}</span>
+              <span
+                key={`${player.id}:${player.cash}`}
+                className={`player-cash-badge ${cashDelta[player.id] ? `cash-flash-${cashDelta[player.id]}` : ''}`}
+              >
+                ${player.cash.toLocaleString()}
+              </span>
               {canTradeWith && (
                 <button
                   type="button"

@@ -164,8 +164,24 @@ export function HomeScreen({
           className="home-brand-logo"
         />
         <p className="home-subtitle">
-          Play private rooms with friends, match online with custom settings, or battle smart AI
+          Own the board. Outsmart the world. Play private rooms with friends, match online with
+          custom settings, or battle smart AI — all with server-verified fair dice.
         </p>
+
+        <div className="home-hero-chips" aria-label="Highlights">
+          <span className="home-hero-chip">
+            <GlobeIcon size={13} /> 3 Unique Boards
+          </span>
+          <span className="home-hero-chip">
+            <RobotIcon size={13} /> 4 Bot Difficulties
+          </span>
+          <span className="home-hero-chip">
+            <BrandDiceIcon size={13} /> Cryptographic Dice
+          </span>
+          <span className="home-hero-chip">
+            <LockIcon size={13} /> Private Rooms
+          </span>
+        </div>
 
         <div className="panel-card home-card">
           {savedReconnectCreds && (
@@ -418,6 +434,31 @@ export function HomeScreen({
             </div>
           )}
         </div>
+
+        {/* Why players stay: feature highlights */}
+        <section className="home-features" aria-label="Features">
+          <div className="home-feature-card">
+            <h4>Server-Authoritative Fair Play</h4>
+            <p>
+              Every roll and trade is validated by the server with cryptographic randomness —
+              nobody can cheat the dice.
+            </p>
+          </div>
+          <div className="home-feature-card">
+            <h4>Made for Mobile First</h4>
+            <p>
+              Portrait-friendly rooms, tap-sized controls and a board that stays readable on any
+              phone, tablet or 4K desktop.
+            </p>
+          </div>
+          <div className="home-feature-card">
+            <h4>Deep Strategy Economy</h4>
+            <p>
+              Live auctions, player trades, mortgages, houses &amp; hotels, and 20+ tunable house
+              rules across three distinct boards.
+            </p>
+          </div>
+        </section>
 
         {/* Official CAPITALLOOP Footer & Legal Links */}
         <footer className="home-footer">

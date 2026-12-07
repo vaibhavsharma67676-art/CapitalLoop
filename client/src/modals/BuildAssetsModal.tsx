@@ -37,6 +37,10 @@ export function BuildAssetsModal({
   const isMyTurn = currentPlayerId === myPlayerId;
   const canBuildPhase =
     isMyTurn && (gameState.phase === 'WAITING_FOR_ROLL' || gameState.phase === 'POST_ROLL_ACTIONS');
+  // Debtors may sell buildings while resolving a debt (matches server rules)
+  const isDebtorSelf =
+    gameState.phase === 'DEBT_RESOLUTION' && gameState.pendingDebt?.debtorId === myPlayerId;
+  const canSellPhase = canBuildPhase || isDebtorSelf;
 
   const ownedStreets = Object.values(gameState.properties)
     .filter((p) => p.ownerId === myPlayerId)
@@ -73,9 +77,14 @@ export function BuildAssetsModal({
         <span>
           Bank Hotels: <strong>{gameState.bankHotelsRemaining}/12</strong>
         </span>
-        {!canBuildPhase && (
+        {!canBuildPhase && !isDebtorSelf && (
           <span style={{ color: '#f59e0b', fontWeight: 700 }}>
             Build available on your turn
+          </span>
+        )}
+        {isDebtorSelf && (
+          <span style={{ color: '#f59e0b', fontWeight: 700 }}>
+            Debt resolution — selling buildings is available
           </span>
         )}
       </div>
@@ -146,7 +155,7 @@ export function BuildAssetsModal({
               hasHotelSupply &&
               (me?.cash ?? 0) >= directHotelCost;
 
-            let canSell = canBuildPhase && prop.houses > 0;
+            let canSell = canSellPhase && prop.houses > 0;
             if (canSell && gameState.settings.evenBuilding) {
               const groupTiles = getColorGroupTiles(gameState.settings.mapId, tile.colorGroup);
               const maxH = Math.max(...groupTiles.map((t) => gameState.properties[t.id]?.houses ?? 0));

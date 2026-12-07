@@ -32,7 +32,7 @@ export function GameOverModal({
           gap: 6,
         }}
       >
-        <CrownIcon size={34} style={{ color: '#facc15' }} />
+        <span className="game-over-winner" style={{ display: 'inline-flex' }}><CrownIcon size={34} style={{ color: '#facc15' }} /></span>
         <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
           Winner
         </div>

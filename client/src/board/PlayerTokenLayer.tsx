@@ -1,5 +1,5 @@
 import type { PlayerGameState } from '@capitalloop/shared';
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { TokenGlyph } from '../assets/tokenShapes';
 
 interface PlayerTokenLayerProps {
@@ -127,24 +127,74 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     };
   }, [boardGridRef, measureTiles]);
 
+  // ---- Step-by-step token walking animation --------------------------------
+  // The server broadcasts only the final tile; tokens visibly hop tile-by-tile
+  // along the shortest path. Reduced-motion users get instant placement.
+  const [displayPositions, setDisplayPositions] = useState<Record<string, number>>({});
+  const targetsRef = useRef<Record<string, number>>({});
+  const reducedMotionRef = useRef(
+    typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+
+  useEffect(() => {
+    const targets: Record<string, number> = {};
+    for (const p of players) targets[p.id] = p.position;
+    targetsRef.current = targets;
+    if (reducedMotionRef.current) {
+      setDisplayPositions(targets);
+    }
+  }, [players]);
+
+  useEffect(() => {
+    if (reducedMotionRef.current) return;
+    const stepper = window.setInterval(() => {
+      setDisplayPositions((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const [playerId, target] of Object.entries(targetsRef.current)) {
+          const current = next[playerId];
+          if (current === undefined) {
+            next[playerId] = target;
+            changed = true;
+            continue;
+          }
+          if (current !== target) {
+            // Walk along the shortest direction around the 40-tile loop
+            const forward = (target - current + 40) % 40;
+            next[playerId] = forward <= 20 ? (current + 1) % 40 : (current + 39) % 40;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }, 95);
+    return () => window.clearInterval(stepper);
+  }, []);
+
   const { activePlayers, occupantsByTile } = useMemo(() => {
     const active = players.filter((p) => !p.isBankrupt);
     const grouped = new Map<number, PlayerGameState[]>();
     for (const player of active) {
-      const list = grouped.get(player.position) ?? [];
+      // Group by the ANIMATED position so tokens travelling together stay in formation
+      const renderPos = displayPositions[player.id] ?? player.position;
+      const list = grouped.get(renderPos) ?? [];
       list.push(player);
-      grouped.set(player.position, list);
+      grouped.set(renderPos, list);
     }
     return { activePlayers: active, occupantsByTile: grouped };
-  }, [players]);
+  }, [players, displayPositions]);
 
   return (
     <div className="token-overlay-layer" aria-label="Player positions">
       {activePlayers.map((player) => {
-        const peers = occupantsByTile.get(player.position) ?? [player];
+        const renderPos = displayPositions[player.id] ?? player.position;
+        const isMoving = !reducedMotionRef.current && renderPos !== player.position;
+        const peers = occupantsByTile.get(renderPos) ?? [player];
         const peerIndex = peers.findIndex((p) => p.id === player.id);
         const isCurrent = player.id === currentPlayerId;
-        const metric = tileCenters[player.position];
+        const metric = tileCenters[renderPos];
 
         if (metric) {
           const [dx, dy] = getFormationOffsetPx(
@@ -157,7 +207,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
           return (
             <div
               key={player.id}
-              className={`board-player-token ${isCurrent ? 'active-mover' : ''} ${peers.length > 2 ? 'compact-token' : ''}`}
+              className={`board-player-token ${isCurrent ? 'active-mover' : ''} ${peers.length > 2 ? 'compact-token' : ''} ${isMoving ? 'is-moving' : ''}`}
               style={{
                 transform: `translate3d(${metric.x + dx}px, ${metric.y + dy}px, 0) translate(-50%, -50%)`,
                 background: player.color,
@@ -169,7 +219,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
           );
         }
 
-        const { colIndex, rowIndex } = getTileGridCoords(player.position);
+        const { colIndex, rowIndex } = getTileGridCoords(renderPos);
         const baseLeft = trackCenterPercent(colIndex);
         const baseTop = trackCenterPercent(rowIndex);
 

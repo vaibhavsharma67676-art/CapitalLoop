@@ -255,6 +255,25 @@ export function useGameSession(): GameSessionController {
             }, 4600);
             break;
           }
+          case 'EXTRA_TIME_GRANTED': {
+            if (myId && (ev.granterId === myId || ev.recipientId === myId)) {
+              const granterName = nextState?.players[ev.granterId]?.nickname ?? 'A player';
+              const recipientName = nextState?.players[ev.recipientId]?.nickname ?? 'the active player';
+              pushToast(
+                'info',
+                ev.recipientId === myId
+                  ? `${granterName} granted you +${ev.seconds}s extra time.`
+                  : `You granted ${recipientName} +${ev.seconds}s extra time.`,
+              );
+            }
+            break;
+          }
+          case 'TURN_TIMEOUT': {
+            if (myId && ev.playerId === myId) {
+              pushToast('warning', "Your turn timer expired — the game acted on your behalf.");
+            }
+            break;
+          }
           case 'TRADE_UPDATED': {
             if (ev.status === 'ACCEPTED') {
               soundService.play('tradeAccept');

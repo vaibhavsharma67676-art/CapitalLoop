@@ -9,6 +9,7 @@ import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import { ActionBar } from '../components/ActionBar';
 import { ActivityLog } from '../components/ActivityLog';
 import { DiceRoller } from '../components/DiceRoller';
+import { GrantExtraTimeButton } from '../components/GrantExtraTimeButton';
 import { TurnTimerPill } from '../components/TurnTimerPill';
 import { BoardTile, type BoardEdge } from './BoardTile';
 import { CornerTile } from './CornerTile';
@@ -144,6 +145,7 @@ export const GameBoard = memo(function GameBoard({
                 <span className="badge-pill board-edition-badge">{map.name}</span>
                 <span className="badge-pill">Turn #{gameState.turnNumber}</span>
                 <TurnTimerPill deadlineAt={activeDeadline} serverNow={gameState.serverNow} />
+                <GrantExtraTimeButton gameState={gameState} myPlayerId={myPlayerId} onAction={onAction} />
               </div>
             </div>
 

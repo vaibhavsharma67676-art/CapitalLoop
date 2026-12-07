@@ -257,6 +257,26 @@ export function SunMoonIcon({ isLight = false, size = 16, ...props }: IconProps 
 /**
  * Crisp category emblems for Corporate Empire (Board 2) & Wealth & Luxury Empire (Board 3).
  */
+export function ClockIcon({ size = 15, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3.5 2" />
+    </svg>
+  );
+}
+
 export function TileCategoryIcon({
   kind,
   size = 13,

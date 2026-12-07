@@ -29,6 +29,7 @@ import { ChatPanel } from '../components/ChatPanel';
 import { PlayerListPanel } from '../components/PlayerListPanel';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { TradeNotificationBanner } from '../components/TradeNotificationBanner';
+import { GrantExtraTimeButton } from '../components/GrantExtraTimeButton';
 import { TurnTimerPill } from '../components/TurnTimerPill';
 import type { InfoModalTab } from '../modals/AboutLegalModal';
 import { AuctionModal } from '../modals/AuctionModal';
@@ -272,6 +273,7 @@ export function GameScreen({
         </div>
 
         <div className="mobile-hud-actions">
+          <GrantExtraTimeButton gameState={gameState} myPlayerId={myPlayerId} onAction={onAction} compact />
           {mobileTab === 'board' && (
             <button
               type="button"
