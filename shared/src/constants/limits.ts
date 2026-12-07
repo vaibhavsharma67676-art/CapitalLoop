@@ -35,6 +35,14 @@ export const INCOME_TAX_FLAT_AMOUNT = 200;
 export const INCOME_TAX_PERCENT = 10;
 export const LUXURY_TAX_AMOUNT = 100;
 
+/**
+ * Turn timer extension (extra-time grant) rules.
+ * Non-active players may grant +15s once per turn each, capped at +90s total per turn,
+ * so extra time stays a courtesy mechanic and can never stall a game.
+ */
+export const EXTRA_TIME_GRANT_SECONDS = 15;
+export const EXTRA_TIME_MAX_PER_TURN_SECONDS = 90;
+
 export const AUCTION_MIN_BID = 1;
 export const AUCTION_BASE_DURATION_MS = 18_000;
 export const AUCTION_FAST_DURATION_MS = 10_000;

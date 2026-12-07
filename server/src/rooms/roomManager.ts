@@ -104,6 +104,8 @@ export class RoomManager {
           ...record.gameState.settings,
           mapId: normalizeMapId(record.gameState.settings.mapId),
         };
+        // Backfill fields introduced after older rooms were persisted
+        record.gameState.turnTimeExtensions ??= { grantedBy: [], totalSeconds: 0 };
         reconcileBankSupply(record.gameState);
         for (const p of Object.values(record.gameState.players)) {
           p.isConnected = Boolean(p.isBot);

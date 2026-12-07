@@ -26,5 +26,7 @@ export type GameDomainEvent =
   | { type: 'TRADE_UPDATED'; tradeId: string; status: 'PROPOSED' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | 'COUNTERED' }
   | { type: 'DEBT_REQUIRED'; debtorId: string; creditorId: string | null; amount: number; reason: string }
   | { type: 'PLAYER_BANKRUPT'; playerId: string; creditorId: string | null }
+  | { type: 'EXTRA_TIME_GRANTED'; granterId: string; recipientId: string; seconds: number; newDeadlineAt: number | null }
+  | { type: 'TURN_TIMEOUT'; playerId: string; phase: string }
   | { type: 'TURN_CHANGED'; nextPlayerId: string; turnNumber: number }
   | { type: 'GAME_FINISHED'; winnerId: string };

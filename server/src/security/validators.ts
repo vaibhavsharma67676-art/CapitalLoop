@@ -218,6 +218,7 @@ export const gameActionSchema = z.discriminatedUnion('type', [
     offered: tradeOfferItemSchema,
     requested: tradeOfferItemSchema,
   }),
+  z.object({ type: z.literal('GRANT_EXTRA_TIME') }),
   z.object({ type: z.literal('PAY_DEBT') }),
   z.object({ type: z.literal('DECLARE_BANKRUPTCY') }),
   z.object({ type: z.literal('END_TURN') }),

@@ -1,6 +1,8 @@
 import { CHANCE_CARD_BY_ID } from '../cards/chanceCards';
 import { COMMUNITY_CARD_BY_ID } from '../cards/communityCards';
 import {
+  EXTRA_TIME_GRANT_SECONDS,
+  EXTRA_TIME_MAX_PER_TURN_SECONDS,
   HOTEL_LEVEL,
   JAIL_BAIL_AMOUNT,
   MAX_JAIL_TURNS,
@@ -77,6 +79,28 @@ function describeTradeBundle(state: GameState, item: TradeOfferItem): string {
 
 function fail(code: ActionErrorCode, error: string): ActionResult {
   return { ok: false, code, error };
+}
+
+/** Human-readable label for timeout logs. */
+function phaseLabel(phase: GamePhase): string {
+  switch (phase) {
+    case 'WAITING_FOR_ROLL': return 'roll';
+    case 'AWAITING_BUY_DECISION': return 'purchase decision';
+    case 'TAX_DECISION': return 'tax decision';
+    case 'CARD_REVEAL': return 'card reveal';
+    case 'DEBT_RESOLUTION': return 'debt resolution';
+    case 'POST_ROLL_ACTIONS': return 'end of turn';
+    default: return phase;
+  }
+}
+
+/** Specific, player-friendly "not your turn" message naming the active player. */
+function notYourTurnMessage(state: GameState): string {
+  const currentId = getCurrentPlayerId(state);
+  const current = state.players[currentId];
+  return current
+    ? `It's ${current.nickname}'s turn right now. Please wait for your turn.`
+    : 'It is not your turn right now.';
 }
 
 function getCurrentPlayerId(state: GameState): string {
@@ -159,6 +183,7 @@ function advanceToNextPlayerTurn(
   const now = rng.now();
   state.turnStartedAt = now;
   state.turnDeadlineAt = computeTurnDeadline(state.settings, now);
+  state.turnTimeExtensions = { grantedBy: [], totalSeconds: 0 };
 
   const nextPlayerId = getCurrentPlayerId(state);
   events.push({ type: 'TURN_CHANGED', nextPlayerId, turnNumber: state.turnNumber });
@@ -706,7 +731,7 @@ function handleRollDice(
     return fail('INVALID_PHASE', 'Cannot roll dice in the current phase.');
   }
   if (getCurrentPlayerId(state) !== actorId) {
-    return fail('NOT_YOUR_TURN', 'It is not your turn.');
+    return fail('NOT_YOUR_TURN', notYourTurnMessage(state));
   }
 
   const player = state.players[actorId];
@@ -894,7 +919,7 @@ export function applyGameAction(
         return fail('INVALID_PHASE', 'No property awaiting purchase.');
       }
       if (!isCurrentTurn) {
-        return fail('NOT_YOUR_TURN', 'It is not your turn.');
+        return fail('NOT_YOUR_TURN', notYourTurnMessage(state));
       }
       const tileId = state.pendingPurchaseTileId;
       if (tileId === null) {
@@ -932,7 +957,7 @@ export function applyGameAction(
         return fail('INVALID_PHASE', 'No property awaiting purchase decision.');
       }
       if (!isCurrentTurn) {
-        return fail('NOT_YOUR_TURN', 'It is not your turn.');
+        return fail('NOT_YOUR_TURN', notYourTurnMessage(state));
       }
       const tileId = state.pendingPurchaseTileId;
       if (tileId === null) {
@@ -1509,6 +1534,66 @@ export function applyGameAction(
       return { ok: true, state, events };
     }
 
+    case 'GRANT_EXTRA_TIME': {
+      if (state.phase === 'GAME_OVER' || state.phase === 'AUCTION_ACTIVE') {
+        return fail(
+          'INVALID_PHASE',
+          state.phase === 'AUCTION_ACTIVE'
+            ? 'Extra time cannot be granted during an auction (auctions have their own timer).'
+            : 'Extra time cannot be granted now.',
+        );
+      }
+      if (isCurrentTurn) {
+        return fail('INVALID_TARGET', 'The active player cannot extend their own timer.');
+      }
+      if (state.turnDeadlineAt === null) {
+        return fail('FEATURE_DISABLED', 'The turn timer is disabled in this room.');
+      }
+
+      const extensions = state.turnTimeExtensions;
+      if (extensions.grantedBy.includes(actorId)) {
+        return fail(
+          'RULE_VIOLATION',
+          `You already granted extra time this turn. Each player can grant +${EXTRA_TIME_GRANT_SECONDS}s once per turn.`,
+        );
+      }
+      if (extensions.totalSeconds + EXTRA_TIME_GRANT_SECONDS > EXTRA_TIME_MAX_PER_TURN_SECONDS) {
+        return fail(
+          'RULE_VIOLATION',
+          `The +${EXTRA_TIME_MAX_PER_TURN_SECONDS}s per-turn extension limit has been reached.`,
+        );
+      }
+
+      const granter = state.players[actorId]!;
+      const recipientId = getCurrentPlayerId(state);
+      const recipient = state.players[recipientId];
+      if (!recipient) {
+        return fail('PLAYER_NOT_FOUND', 'No active player found for this turn.');
+      }
+
+      state.turnDeadlineAt = (state.turnDeadlineAt ?? 0) + EXTRA_TIME_GRANT_SECONDS * 1000;
+      extensions.grantedBy.push(actorId);
+      extensions.totalSeconds += EXTRA_TIME_GRANT_SECONDS;
+
+      appendLog(
+        state,
+        rng,
+        'SYSTEM',
+        `${granter.nickname} granted ${recipient.nickname} +${EXTRA_TIME_GRANT_SECONDS}s extra time (+${extensions.totalSeconds}s total this turn).`,
+        { actorId: granter.id, amount: EXTRA_TIME_GRANT_SECONDS },
+      );
+      events.push({
+        type: 'EXTRA_TIME_GRANTED',
+        granterId: granter.id,
+        recipientId,
+        seconds: EXTRA_TIME_GRANT_SECONDS,
+        newDeadlineAt: state.turnDeadlineAt,
+      });
+
+      state.version += 1;
+      return { ok: true, state, events };
+    }
+
     case 'PAY_DEBT': {
       if (state.phase !== 'DEBT_RESOLUTION' || !state.pendingDebt) {
         return fail('INVALID_PHASE', 'No debt requires payment.');
@@ -1601,7 +1686,7 @@ export function applyGameAction(
 
     case 'END_TURN': {
       if (!isCurrentTurn) {
-        return fail('NOT_YOUR_TURN', 'It is not your turn.');
+        return fail('NOT_YOUR_TURN', notYourTurnMessage(state));
       }
       if (state.phase !== 'POST_ROLL_ACTIONS') {
         return fail('INVALID_PHASE', 'You must complete your roll and pending decisions before ending your turn.');
@@ -1675,6 +1760,18 @@ export function resolveTurnTimeout(
     case 'POST_ROLL_ACTIONS':
       result = applyGameAction(currentState, currentPlayerId, { type: 'END_TURN' }, rng);
       break;
+  }
+
+  if (result.ok) {
+    const timedOutPlayer = currentState.players[currentPlayerId];
+    appendLog(
+      result.state,
+      rng,
+      'SYSTEM',
+      `Turn timer expired — acting for ${timedOutPlayer?.nickname ?? 'the active player'} (${phaseLabel(currentState.phase)}).`,
+      { actorId: currentPlayerId },
+    );
+    result.events.push({ type: 'TURN_TIMEOUT', playerId: currentPlayerId, phase: currentState.phase });
   }
 
   // If the auto-action stayed on the same turn (e.g., auto-roll landed on a buyable tile),

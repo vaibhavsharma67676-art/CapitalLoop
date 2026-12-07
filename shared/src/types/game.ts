@@ -184,6 +184,8 @@ export interface GameState {
   rankings: PlayerRanking[];
   turnStartedAt: number;
   turnDeadlineAt: number | null;
+  /** Extra-time grants applied to the current turn (reset when the turn passes). */
+  turnTimeExtensions: { grantedBy: string[]; totalSeconds: number };
   startedAt: number;
   finishedAt: number | null;
   version: number;
