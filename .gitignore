@@ -29,6 +29,7 @@ coverage/
 Thumbs.db
 .vscode/
 .idea/
+*.tsbuildinfo
 
 node_modules/
 dist/
