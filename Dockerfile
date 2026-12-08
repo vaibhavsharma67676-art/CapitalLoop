@@ -1,5 +1,5 @@
 # Stage 1: Build shared, server, and client workspaces
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 
 COPY package.json tsconfig.base.json tsconfig.json ./
@@ -13,10 +13,10 @@ COPY shared ./shared
 COPY server ./server
 COPY client ./client
 
-RUN rm -rf shared/dist server/dist shared/tsconfig.tsbuildinfo server/tsconfig.tsbuildinfo && npm run build
+RUN npm run build
 
 # Stage 2: Minimal production runtime
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
@@ -35,7 +35,7 @@ COPY --from=builder /app/shared/dist ./shared/dist
 COPY --from=builder /app/server/dist ./server/dist
 COPY --from=builder /app/client/dist ./client/dist
 
-RUN mkdir -p /app/data && chown -R node:node /app
+RUN mkdir -p /app/data /app/data/avatars && chown -R node:node /app
 USER node
 
 EXPOSE 4000

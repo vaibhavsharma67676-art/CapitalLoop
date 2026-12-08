@@ -7,6 +7,9 @@ export default defineConfig({
       '@capitalloop/shared': path.resolve(__dirname, 'shared/src/index.ts'),
     },
   },
+  ssr: {
+    external: ['node:sqlite', 'pg'],
+  },
   test: {
     environment: 'node',
     globals: false,
@@ -15,5 +18,11 @@ export default defineConfig({
     hookTimeout: 15000,
     clearMocks: true,
     restoreMocks: true,
+    server: {
+      deps: {
+        // Node built-in modules used by the server must stay external.
+        external: ['node:sqlite', 'pg'],
+      },
+    },
   },
 });

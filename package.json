@@ -9,7 +9,7 @@
     "client"
   ],
   "engines": {
-    "node": ">=18.18.0",
+    "node": ">=22.5.0",
     "npm": ">=9.0.0"
   },
   "scripts": {
