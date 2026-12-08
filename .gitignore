@@ -29,3 +29,8 @@ coverage/
 Thumbs.db
 .vscode/
 .idea/
+
+node_modules/
+dist/
+*.tsbuildinfo
+.env
