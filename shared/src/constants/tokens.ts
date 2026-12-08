@@ -1,4 +1,5 @@
 export const TOKEN_SHAPES = [
+  'shoe',
   'crown',
   'diamond',
   'rocket',

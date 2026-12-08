@@ -117,6 +117,45 @@ export function createCapitalLoopServer(config: ServerConfig): CapitalLoopServer
     });
   });
 
+  // SEO: robots.txt — served both in dev (client not yet built) and in prod.
+  app.get('/robots.txt', (_req, res) => {
+    res.type('text/plain');
+    res.send(
+      [
+        'User-agent: *',
+        'Allow: /',
+        'Allow: /faq',
+        'Allow: /privacy',
+        'Allow: /terms',
+        'Allow: /about',
+        'Allow: /contact',
+        'Allow: /disclaimer',
+        'Disallow: /join/',
+        'Disallow: /room/',
+        'Sitemap: https://capitalloop.game/sitemap.xml',
+      ].join('\n'),
+    );
+  });
+
+  // SEO: sitemap.xml — explicit route so crawlers always find it even in dev mode.
+  app.get('/sitemap.xml', (_req, res) => {
+    res.type('application/xml');
+    res.send(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        '  <url><loc>https://capitalloop.game/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>',
+        '  <url><loc>https://capitalloop.game/faq</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>',
+        '  <url><loc>https://capitalloop.game/about</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>',
+        '  <url><loc>https://capitalloop.game/privacy</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>',
+        '  <url><loc>https://capitalloop.game/terms</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>',
+        '  <url><loc>https://capitalloop.game/disclaimer</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>',
+        '  <url><loc>https://capitalloop.game/contact</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>',
+        '</urlset>',
+      ].join('\n'),
+    );
+  });
+
   // Safe public client configuration (never leaks secrets or private rooms)
   app.get('/api/public-config', (_req, res) => {
     res.json({
