@@ -13,7 +13,10 @@ COPY shared ./shared
 COPY server ./server
 COPY client ./client
 
-RUN npm run build
+RUN rm -f shared/tsconfig.tsbuildinfo server/tsconfig.tsbuildinfo && \
+    npm run build --workspace=@capitalloop/shared && \
+    npm run build --workspace=@capitalloop/server && \
+    npm run build --workspace=@capitalloop/client
 
 # Stage 2: Minimal production runtime
 FROM node:20-alpine AS runner
