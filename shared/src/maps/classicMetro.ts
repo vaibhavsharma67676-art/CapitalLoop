@@ -7,7 +7,7 @@ export const CLASSIC_METRO_MAP: BoardMapDefinition = {
   description:
     '22 iconic cities across 8 countries (Brazil to USA), 4 international airports, and 2 global utilities with balanced classic progression.',
   visualStyle: 'GLOBAL_WORLD',
-  accentHex: '#8b5cf6',
+  accentHex: '#3B82F6',
   secondaryHex: '#38bdf8',
   currencySymbol: '$',
   transitLabel: 'International Airport',

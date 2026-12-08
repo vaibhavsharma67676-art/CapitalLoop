@@ -38,5 +38,5 @@ export const DEFAULT_GROUP_COLORS = {
   red: '#ef4444',
   yellow: '#eab308',
   green: '#22c55e',
-  darkBlue: '#6366f1',
+  darkBlue: '#2563EB',
 } as const;
