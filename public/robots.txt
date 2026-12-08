@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://playcapitalloop.xyz/sitemap.xml
