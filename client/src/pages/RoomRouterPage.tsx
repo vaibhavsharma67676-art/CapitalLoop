@@ -1,11 +1,14 @@
+import { useEffect, useState } from 'react';
 import type { GameSessionController } from '../hooks/useGameSession';
 import type { InfoModalTab } from '../modals/AboutLegalModal';
 import { QuickMatchSetupModal } from '../modals/QuickMatchSetupModal';
+import { resetSeoMetaToHome } from '../services/seo';
 import { GameScreen } from '../screens/GameScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { LobbyScreen } from '../screens/LobbyScreen';
 import type { ThemeMode } from '../types/theme';
 import { JoinRedirectPage } from './JoinRedirectPage';
+import { PublicPagesRouter, isPublicLegalPath } from './PublicPagesRouter';
 
 interface RoomRouterPageProps {
   session: GameSessionController;
@@ -15,6 +18,19 @@ interface RoomRouterPageProps {
   onOpenInfo: (tab?: InfoModalTab) => void;
 }
 
+/**
+ * CapitalLoop top-level router.
+ *
+ * Routing rules (all client-side, no React Router needed):
+ *   1. If the user is in an active room → render the in-game flow (lobby / quick-match setup / game).
+ *   2. Else if pathname is /faq, /privacy, /terms, /about, /contact, /disclaimer → render the
+ *      corresponding public trust & legal page (with SiteHeader at top and SiteFooter at bottom).
+ *   3. Else if pathname is /join/:code or /room/:code → render the join redirect page.
+ *   4. Otherwise → render the home screen.
+ *
+ * SEO meta tags are kept in sync via the seo service: home resets to the site-wide default,
+ * each legal page applies its own unique title + description + canonical URL.
+ */
 export function RoomRouterPage({
   session,
   themeMode,
@@ -23,7 +39,30 @@ export function RoomRouterPage({
   onOpenInfo,
 }: RoomRouterPageProps) {
   const { room, credentials } = session;
+  const [pathname, setPathname] = useState<string>(
+    typeof window !== 'undefined' ? window.location.pathname : '/',
+  );
 
+  // Re-read pathname on popstate (browser back/forward) and on hashchange.
+  useEffect(() => {
+    const onPop = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('hashchange', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('hashchange', onPop);
+    };
+  }, []);
+
+  // When the user is NOT inside a room AND NOT on a public legal page,
+  // ensure the SEO meta is reset to the home default.
+  useEffect(() => {
+    if (room && credentials) return; // in-game: skip SEO home reset
+    if (isPublicLegalPath(pathname)) return; // legal page manages its own SEO
+    resetSeoMetaToHome();
+  }, [room, credentials, pathname]);
+
+  // --- 1. Active room flow ---------------------------------------------------
   if (room && credentials) {
     if (room.status === 'MATCH_SETUP') {
       return (
@@ -86,7 +125,28 @@ export function RoomRouterPage({
     );
   }
 
-  const joinMatch = window.location.pathname.match(/^\/(?:join|room)\/([A-Za-z0-9]{5})$/i);
+  // --- 2. Public trust & legal pages ----------------------------------------
+  if (isPublicLegalPath(pathname)) {
+    const navigateHome = () => {
+      if (typeof window !== 'undefined') {
+        window.history.pushState({}, '', '/');
+        setPathname('/');
+        window.scrollTo({ top: 0 });
+      }
+    };
+    return (
+      <PublicPagesRouter
+        path={pathname}
+        themeMode={themeMode}
+        onToggleTheme={onToggleTheme}
+        onOpenInfo={onOpenInfo}
+        onNavigateHome={navigateHome}
+      />
+    );
+  }
+
+  // --- 3. /join/:code and /room/:code invite links --------------------------
+  const joinMatch = pathname.match(/^\/(?:join|room)\/([A-Za-z0-9]{5})$/i);
   if (joinMatch && joinMatch[1]) {
     return (
       <JoinRedirectPage
@@ -100,6 +160,7 @@ export function RoomRouterPage({
     );
   }
 
+  // --- 4. Home screen --------------------------------------------------------
   return (
     <HomeScreen
       isConnected={session.isConnected}

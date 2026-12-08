@@ -24,6 +24,8 @@ import {
 } from '../assets/icons';
 import { AudioControlPopover } from '../components/AudioControlPopover';
 import { BoardSelectorCards } from '../components/BoardSelectorCards';
+import { HomeBoardShowcase } from '../components/HomeBoardShowcase';
+import { SiteFooter } from '../components/SiteFooter';
 import type { InfoModalTab } from '../modals/AboutLegalModal';
 import type { PublicAppConfig } from '../services/publicConfigService';
 import { loadNickname } from '../services/sessionStorage';
@@ -69,11 +71,11 @@ export function HomeScreen({
   onOpenTheme,
   onOpenInfo,
 }: HomeScreenProps) {
-  const [mode, setMode] = useState<HomeModeTab>('friends');
+  const [mode, setMode] = useState<HomeModeTab>('match'); // Play Online is now the default
   const [nickname, setNickname] = useState<string>(() => loadNickname());
   const [roomCode, setRoomCode] = useState<string>(initialJoinCode.toUpperCase());
 
-  // Quick Match preferences (all 3 boards supported)
+  // Play Online preferences (all 3 boards supported)
   const [matchMapId, setMatchMapId] = useState<MapId>('classic-metro');
   const [matchSpeed, setMatchSpeed] = useState<GameSpeed>('NORMAL');
   const [matchTargetPlayers, setMatchTargetPlayers] = useState<number>(2);
@@ -114,74 +116,136 @@ export function HomeScreen({
     });
   };
 
+  // Selecting a board from the homepage showcase sets it as the Play Online
+  // board and switches the user to the Play Online tab.
+  const handleSelectBoardFromShowcase = (mapId: MapId) => {
+    setMatchMapId(mapId);
+    setMode('match');
+    // Smooth-scroll to the mode section so the user can finish configuring & start the match.
+    requestAnimationFrame(() => {
+      const el = document.querySelector('.home-mode-section');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  };
+
   return (
     <div className="home-screen">
-      <div className="home-topbar">
-        <span
-          className="badge-pill"
-          style={{
-            background: isConnected ? 'rgba(16, 185, 129, 0.16)' : 'rgba(245, 158, 11, 0.16)',
-            color: isConnected ? '#10b981' : '#f59e0b',
-          }}
-        >
-          {isConnected ? 'Online' : 'Connecting...'}
-        </span>
+      {/* PREMIUM MINIMAL HEADER — Logo, Info, Theme, Sound only */}
+      <header className="site-header" role="banner">
         <button
           type="button"
-          className="icon-btn"
-          title={themeMode === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
-          onClick={onToggleTheme}
-          aria-label="Toggle Light or Dark Theme"
+          className="site-header-logo"
+          aria-label="CapitalLoop — home"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         >
-          <SunMoonIcon isLight={themeMode === 'light'} size={16} />
+          <CapitalLoopLogo variant="compact" size={32} />
         </button>
-        <button
-          type="button"
-          className="icon-btn"
-          title="About, Rules & Legal"
-          onClick={() => onOpenInfo('about')}
-          aria-label="About and Rules"
-        >
-          <InfoIcon size={16} />
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          title="Customize Theme"
-          onClick={onOpenTheme}
-          aria-label="Customize Theme"
-        >
-          <PaletteIcon size={16} />
-        </button>
-        <AudioControlPopover />
-      </div>
+        <div className="site-header-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            title="About, Rules & Legal"
+            onClick={() => onOpenInfo('about')}
+            aria-label="About and Rules"
+          >
+            <InfoIcon size={16} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            title={themeMode === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+            onClick={onToggleTheme}
+            aria-label="Toggle Light or Dark Theme"
+          >
+            <SunMoonIcon isLight={themeMode === 'light'} size={16} />
+          </button>
+          <AudioControlPopover />
+        </div>
+      </header>
 
-      <div className="home-hero">
-        <CapitalLoopLogo
-          variant="full"
-          size={56}
-          subtitle="Global • Corporate • Luxury Strategy"
-          className="home-brand-logo"
-        />
-        <p className="home-subtitle">
-          Own the board. Outsmart the world. Play private rooms with friends, match online with
-          custom settings, or battle smart AI — all with server-verified fair dice.
+      <div className="home-hero-premium">
+        <span className="home-hero-eyebrow">
+          <BrandDiceIcon size={14} /> Premium Multiplayer Strategy
+        </span>
+        <h1 className="home-hero-title">CAPITALLOOP</h1>
+        <p className="home-hero-subtitle">
+          Own the board. Outsmart the world. Three premium boards, fair cryptographic dice,
+          private rooms, Play Online matchmaking, and smart AI bots — all wrapped in a luxury
+          purple-blue dark theme.
         </p>
 
-        <div className="home-hero-chips" aria-label="Highlights">
-          <span className="home-hero-chip">
-            <GlobeIcon size={13} /> 3 Unique Boards
-          </span>
-          <span className="home-hero-chip">
-            <RobotIcon size={13} /> 4 Bot Difficulties
-          </span>
-          <span className="home-hero-chip">
-            <BrandDiceIcon size={13} /> Cryptographic Dice
-          </span>
-          <span className="home-hero-chip">
-            <LockIcon size={13} /> Private Rooms
-          </span>
+        <div className="home-hero-cta-row">
+          <button
+            type="button"
+            className="btn-play-online"
+            disabled={!validNickname || isBusy || !isConnected || !publicConfig.matchmakingEnabled}
+            onClick={() => {
+              if (!validNickname) {
+                const input = document.getElementById('home-nickname');
+                if (input) {
+                  input.focus();
+                  input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                return;
+              }
+              setMode('match');
+              void handleStartMatch();
+            }}
+            aria-label="Play Online — start matchmaking"
+          >
+            <GlobeIcon size={18} /> Play Online
+          </button>
+          <button
+            type="button"
+            className="home-hero-cta-secondary"
+            onClick={() => {
+              setMode('friends');
+              const el = document.querySelector('.home-mode-section');
+              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+          >
+            <LockIcon size={15} /> Play with Friends
+          </button>
         </div>
+
+        <div className="home-hero-guest-note">
+          <strong>No Google login required</strong> &nbsp;•&nbsp; Play instantly as a guest
+          &nbsp;•&nbsp; No installs &nbsp;•&nbsp; Works on mobile, tablet &amp; desktop
+        </div>
+
+        {!isConnected && (
+          <span
+            className="badge-pill"
+            style={{
+              background: 'rgba(245, 158, 11, 0.18)',
+              color: '#f59e0b',
+              marginTop: 4,
+            }}
+          >
+            Connecting to server...
+          </span>
+        )}
+      </div>
+
+      {/* THREE BOARD PREVIEW SHOWCASE */}
+      <section aria-label="Three playable boards">
+        <h2 className="home-section-title">Three Premium Boards</h2>
+        <p className="home-section-subtitle">
+          Pick a board to start playing online — each one runs on the same authoritative engine
+          with fair cryptographic dice and full multiplayer sync.
+        </p>
+        <HomeBoardShowcase activeMapId={matchMapId} onSelectBoard={handleSelectBoardFromShowcase} />
+      </section>
+
+      {/* MODE SELECTOR SECTION — wraps nickname + chosen mode + settings */}
+      <section className="home-mode-section" aria-label="Choose your play mode">
+        <h2 className="home-section-title">Choose Your Mode</h2>
+        <p className="home-section-subtitle">
+          Play Online with strangers, create a private room with friends, or challenge smart AI
+          bots. Enter your nickname to begin.
+        </p>
 
         <div className="panel-card home-card">
           {savedReconnectCreds && (
@@ -204,11 +268,16 @@ export function HomeScreen({
               id="home-nickname"
               type="text"
               className="input-field"
-              placeholder="Enter nickname (2–18 chars)"
+              placeholder="Enter nickname (2–18 chars) — plays as a guest"
               maxLength={NICKNAME_MAX_LENGTH}
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
             />
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              Guest player — no account or Google sign-in needed.
+            </span>
           </div>
 
           {/* 3-Mode Portrait Selector */}
@@ -231,7 +300,7 @@ export function HomeScreen({
               onClick={() => setMode('match')}
             >
               <GlobeIcon size={14} />
-              <span>Quick Match</span>
+              <span>Play Online</span>
             </button>
             <button
               type="button"
@@ -285,12 +354,12 @@ export function HomeScreen({
             </div>
           )}
 
-          {/* MODE B: QUICK MATCH (Supports all 3 Boards + Pre-Game Settings Stage) */}
+          {/* MODE B: PLAY ONLINE (Supports all 3 Boards + Pre-Game Settings Stage) */}
           {mode === 'match' && (
             <div className="home-mode-panel">
               {!publicConfig.matchmakingEnabled ? (
                 <div className="home-private-banner">
-                  Public Quick Match is currently disabled on this server.
+                  Public Play Online is currently disabled on this server.
                 </div>
               ) : isSearching && matchmakingStatus ? (
                 <div className="matchmaking-status-card">
@@ -357,18 +426,18 @@ export function HomeScreen({
 
                   <p className="home-mode-note">
                     Once matched, a settings confirmation popup lets you review and customize rules
-                    before the game begins.
+                    before the game begins. Guest players welcome.
                   </p>
 
                   <button
                     type="button"
-                    className="btn btn-primary btn-lg"
-                    style={{ width: '100%' }}
+                    className="btn-play-online"
+                    style={{ width: '100%', fontSize: '1rem', padding: '14px 22px' }}
                     disabled={!validNickname || isBusy || !isConnected}
                     onClick={() => void handleStartMatch()}
                   >
                     <GlobeIcon size={17} />
-                    Find Quick Match
+                    Find Play Online Match
                   </button>
                 </>
               )}
@@ -434,62 +503,54 @@ export function HomeScreen({
             </div>
           )}
         </div>
+      </section>
 
-        {/* Why players stay: feature highlights */}
-        <section className="home-features" aria-label="Features">
-          <div className="home-feature-card">
-            <h4>Server-Authoritative Fair Play</h4>
-            <p>
-              Every roll and trade is validated by the server with cryptographic randomness —
-              nobody can cheat the dice.
-            </p>
-          </div>
-          <div className="home-feature-card">
-            <h4>Made for Mobile First</h4>
-            <p>
-              Portrait-friendly rooms, tap-sized controls and a board that stays readable on any
-              phone, tablet or 4K desktop.
-            </p>
-          </div>
-          <div className="home-feature-card">
-            <h4>Deep Strategy Economy</h4>
-            <p>
-              Live auctions, player trades, mortgages, houses &amp; hotels, and 20+ tunable house
-              rules across three distinct boards.
-            </p>
-          </div>
-        </section>
+      {/* Why players stay: feature highlights */}
+      <section className="home-features" aria-label="Features">
+        <div className="home-feature-card">
+          <h4>Server-Authoritative Fair Play</h4>
+          <p>
+            Every roll and trade is validated by the server with cryptographic randomness —
+            nobody can cheat the dice.
+          </p>
+        </div>
+        <div className="home-feature-card">
+          <h4>Made for Mobile First</h4>
+          <p>
+            Portrait-friendly rooms, tap-sized controls and a board that stays readable on any
+            phone, tablet or 4K desktop.
+          </p>
+        </div>
+        <div className="home-feature-card">
+          <h4>Deep Strategy Economy</h4>
+          <p>
+            Live auctions, player trades, mortgages, houses &amp; hotels, and 20+ tunable house
+            rules across three distinct boards.
+          </p>
+        </div>
+      </section>
 
-        {/* Official CAPITALLOOP Footer & Legal Links */}
-        <footer className="home-footer">
-          <div className="home-footer-links">
-            <button type="button" className="footer-link-btn" onClick={() => onOpenInfo('about')}>
-              About
-            </button>
-            <span>•</span>
-            <button type="button" className="footer-link-btn" onClick={() => onOpenInfo('rules')}>
-              How to Play
-            </button>
-            <span>•</span>
-            <button type="button" className="footer-link-btn" onClick={() => onOpenInfo('privacy')}>
-              Privacy
-            </button>
-            <span>•</span>
-            <button type="button" className="footer-link-btn" onClick={() => onOpenInfo('terms')}>
-              Terms
-            </button>
-          </div>
-          <div className="home-copyright">
-            © 2026 Vaibhav Kumar Sharma. All rights reserved.
-          </div>
-        </footer>
+      {/* Theme customizer (kept accessible from the home page, but moved out of
+          the minimal header to keep the header premium and uncluttered). */}
+      <div style={{ width: '100%', maxWidth: 540, margin: '18px auto 0', display: 'flex', justifyContent: 'center' }}>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={onOpenTheme}
+          aria-label="Open theme customizer"
+        >
+          <PaletteIcon size={14} /> Customize Theme Colors
+        </button>
       </div>
+
+      {/* PREMIUM FOOTER */}
+      <SiteFooter onOpenRules={() => onOpenInfo('rules')} />
 
       <div className="home-floating-icons" aria-hidden="true">
         <ChestIcon size={44} />
-        <span style={{ fontSize: '2.6rem', fontWeight: 900, color: '#f472b6' }}>?</span>
+        <span style={{ fontSize: '2.6rem', fontWeight: 900, color: '#925CFF' }}>?</span>
         <BrandDiceIcon size={44} />
-        <span style={{ fontSize: '2.4rem', fontWeight: 900, color: '#facc15' }}>$</span>
+        <span style={{ fontSize: '2.4rem', fontWeight: 900, color: '#C6A9FF' }}>$</span>
       </div>
     </div>
   );

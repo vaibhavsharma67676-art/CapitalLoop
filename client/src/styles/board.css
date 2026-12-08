@@ -21,26 +21,34 @@
   min-width: 260px;
   min-height: 260px;
   background:
-    radial-gradient(circle at 22% 18%, rgba(99, 102, 241, 0.09), transparent 52%),
-    var(--bg-board);
-  border: 1.5px solid var(--border-strong);
-  border-radius: 16px;
+    radial-gradient(circle at 22% 18%, rgba(146, 92, 255, 0.18), transparent 52%),
+    radial-gradient(circle at 78% 82%, rgba(49, 91, 218, 0.16), transparent 54%),
+    linear-gradient(165deg, #10152B 0%, #0b0f24 100%);
+  border: 1.5px solid rgba(145, 105, 255, 0.42);
+  border-radius: 18px;
   overflow: hidden;
-  box-shadow: var(--shadow-panel);
+  box-shadow:
+    0 14px 40px rgba(5, 7, 20, 0.55),
+    0 0 0 1px rgba(146, 92, 255, 0.16) inset,
+    0 0 30px rgba(84, 39, 168, 0.22);
   flex-shrink: 0;
 }
 
-/* Subtle, Classic Board Atmosphere per Playable Edition (Zero Distracting Glow) */
+/* Premium Board Atmosphere per Playable Edition */
 .board-square-wrapper.board-style-corporate {
   background:
-    radial-gradient(circle at 20% 20%, rgba(14, 165, 233, 0.1), transparent 54%),
-    var(--bg-board);
+    radial-gradient(circle at 22% 18%, rgba(49, 91, 218, 0.20), transparent 54%),
+    radial-gradient(circle at 78% 82%, rgba(146, 92, 255, 0.14), transparent 52%),
+    linear-gradient(165deg, #0e1326 0%, #090b18 100%);
+  border-color: rgba(49, 91, 218, 0.45);
 }
 
 .board-square-wrapper.board-style-luxury {
   background:
-    radial-gradient(circle at 20% 20%, rgba(212, 175, 55, 0.1), transparent 54%),
-    var(--bg-board);
+    radial-gradient(circle at 22% 18%, rgba(146, 92, 255, 0.22), transparent 54%),
+    radial-gradient(circle at 78% 82%, rgba(198, 169, 255, 0.14), transparent 52%),
+    linear-gradient(165deg, #14102a 0%, #0b0820 100%);
+  border-color: rgba(198, 169, 255, 0.42);
 }
 
 /* Larger Property Boxes Ratio (1.38fr corners + 9x 1fr generous property tiles) */
@@ -56,11 +64,11 @@
   background: transparent;
 }
 
-/* Zero-Lag Translucent Glass Property Tile (No 40x stacked backdrop-filter GPU bottleneck) */
+/* Zero-Lag Translucent Premium Glass Property Tile */
 .board-tile {
   position: relative;
   background: var(--glass-tile-bg);
-  border-radius: 7px;
+  border-radius: 8px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -68,7 +76,7 @@
   padding: 0 0 6px 0;
   border: 1px solid var(--glass-tile-border);
   box-shadow: var(--glass-tile-shadow);
-  transition: background-color 0.14s ease, border-color 0.14s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.18s ease;
   user-select: none;
   text-align: center;
   contain: layout style paint;
@@ -77,6 +85,10 @@
 .board-tile:hover {
   background: var(--glass-tile-bg-hover);
   border-color: var(--glass-tile-border-hover);
+  box-shadow:
+    inset 0 1px 0 rgba(198, 169, 255, 0.14),
+    0 4px 14px rgba(84, 39, 168, 0.30),
+    0 0 0 1px rgba(146, 92, 255, 0.22);
   z-index: 6;
 }
 
@@ -143,9 +155,12 @@
   gap: 3.5px;
 }
 
-.tile-edge-left .tile-street-content .tile-name,
-.tile-edge-right .tile-street-content .tile-name {
+/* On horizontal-edge tiles, allow names to wrap up to 3 lines (desktop default
+   layout is column so the name's height grows naturally with content). */
+.tile-edge-left .tile-name,
+.tile-edge-right .tile-name {
   text-align: left;
+  -webkit-line-clamp: 3;
 }
 
 .tile-flag-title-row {
@@ -191,21 +206,24 @@
   flex-shrink: 0;
 }
 
-/* Clean, Readable Property Name */
+/* Clean, Readable Property Name — Completely Visible */
 .tile-name {
-  font-size: clamp(0.47rem, 0.67vw, 0.7rem);
+  font-size: clamp(0.5rem, 0.78vw, 0.78rem);
   font-weight: 700;
-  line-height: 1.08;
+  line-height: 1.1;
   color: var(--text-primary);
   max-width: 100%;
   min-width: 0;
   white-space: normal;
   word-break: break-word;
   overflow-wrap: break-word;
+  hyphens: auto;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  padding: 0 1px;
+  letter-spacing: 0.005em;
 }
 
 .tile-glass-icon-badge {
@@ -243,18 +261,32 @@
   flex-shrink: 0;
 }
 
-/* Crisp Bottom-Edge Player Ownership Color Strip (No Heavy Glow) */
+/* Premium Player Ownership Color Band — Full Width, ~28% of Tile Height (in flex flow, not overlapping content) */
 .tile-owner-indicator {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: clamp(5.5px, 0.68vw, 7px);
-  border-bottom-left-radius: 6px;
-  border-bottom-right-radius: 6px;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 28%;
+  min-height: 12px;
+  flex-shrink: 0;
+  border-bottom-left-radius: 7px;
+  border-bottom-right-radius: 7px;
   pointer-events: none;
   z-index: 4;
-  transition: background-color 0.18s ease;
+  transition: background-color 0.22s ease, height 0.18s ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 -1px 0 rgba(0, 0, 0, 0.18);
+}
+
+/* Ownership band visible pulse on first purchase — server-synced via ownerId */
+.tile-owner-indicator.owner-pulse {
+  animation: ownerBandPulse 0.6s ease-out;
+}
+@keyframes ownerBandPulse {
+  0% { box-shadow: 0 0 0 0 rgba(146, 92, 255, 0.45); }
+  60% { box-shadow: 0 0 0 4px rgba(146, 92, 255, 0.18); }
+  100% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 -1px 0 rgba(0, 0, 0, 0.18); }
 }
 
 /* Mortgage Tag */
@@ -363,9 +395,11 @@
 .board-center {
   grid-column: 2 / 11;
   grid-row: 2 / 11;
-  background: rgba(255, 255, 255, 0.02);
+  background:
+    radial-gradient(circle at 50% 32%, rgba(146, 92, 255, 0.10), transparent 62%),
+    rgba(146, 92, 255, 0.025);
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -378,7 +412,7 @@
 }
 
 [data-theme='light'] .board-center {
-  background: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .center-turn-header {
@@ -613,7 +647,7 @@
   color: #10b981;
 }
 
-/* 3D Styled White Dice */
+/* 3D Styled Premium Dice */
 .dice-pair {
   display: flex;
   align-items: center;
@@ -625,10 +659,11 @@
   width: clamp(38px, 4.5vw, 52px);
   height: clamp(38px, 4.5vw, 52px);
   border-radius: 11px;
-  background: linear-gradient(145deg, #ffffff 0%, #e5e7eb 100%);
+  background: linear-gradient(145deg, #F5F3FF 0%, #C6A9FF 100%);
   box-shadow:
-    inset -3px -4px 8px rgba(0, 0, 0, 0.15),
-    0 6px 14px rgba(0, 0, 0, 0.32);
+    inset -3px -4px 8px rgba(84, 39, 168, 0.22),
+    0 6px 16px rgba(5, 7, 20, 0.40),
+    0 0 14px rgba(146, 92, 255, 0.32);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
@@ -658,7 +693,7 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: #0f172a;
+  background: #0b0f24;
   align-self: center;
   justify-self: center;
   max-width: 9px;
@@ -691,7 +726,16 @@
   letter-spacing: 0.03em;
   border-radius: 12px;
   gap: 10px;
-  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.34);
+  background: linear-gradient(135deg, #5427A8 0%, #315BDA 55%, #925CFF 100%);
+  color: #F5F3FF;
+  border: 1px solid rgba(198, 169, 255, 0.42);
+  box-shadow: 0 6px 20px rgba(84, 39, 168, 0.42), 0 0 18px rgba(146, 92, 255, 0.32);
+  text-shadow: 0 1px 2px rgba(5, 7, 20, 0.55);
+}
+.btn-roll-dice:not(:disabled):hover {
+  background: linear-gradient(135deg, #6933C4 0%, #3D6BED 55%, #A26BFF 100%);
+  box-shadow: 0 8px 26px rgba(146, 92, 255, 0.55), 0 0 24px rgba(146, 92, 255, 0.42);
+  transform: translateY(-1px);
 }
 
 .action-hub-utilities {
@@ -743,7 +787,7 @@
   opacity: 0.85;
 }
 
-/* Smoothly Gliding GPU-Accelerated Player Token Overlay */
+/* Premium 3D Shoe-Shaped Player Token Overlay */
 .token-overlay-layer {
   position: absolute;
   inset: 0;
@@ -755,32 +799,41 @@
   position: absolute;
   top: 0;
   left: 0;
-  width: clamp(15px, 1.95vw, 23px);
-  height: clamp(15px, 1.95vw, 23px);
-  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid #ffffff;
-  color: #0f172a;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
   will-change: transform;
-  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              width 0.18s ease, height 0.18s ease;
 }
 
-.board-player-token.fallback-pos {
+/* Premium shoe token — drop-shadow for depth */
+.board-player-token.shoe-token {
+  filter: drop-shadow(0 3px 6px rgba(5, 7, 20, 0.55));
+}
+
+.board-player-token.shoe-token .shoe-token-svg {
+  display: block;
+}
+
+.board-player-token.shoe-token.fallback-pos {
   transform: translate(-50%, -50%);
 }
 
-.board-player-token.compact-token {
-  width: clamp(13px, 1.6vw, 19px);
-  height: clamp(13px, 1.6vw, 19px);
-  border-width: 1.5px;
+/* Compact shoe when 3+ players share a tile */
+.board-player-token.shoe-token.compact-token {
+  filter: drop-shadow(0 2px 4px rgba(5, 7, 20, 0.5));
 }
 
-.board-player-token.active-mover {
-  box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.92), 0 3px 12px rgba(0, 0, 0, 0.55);
+/* Active mover highlight — pulsing aura */
+.board-player-token.shoe-token.active-mover {
   z-index: 20;
+  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.45)) drop-shadow(0 4px 10px rgba(5, 7, 20, 0.65));
+  animation: shoeTokenPulse 1.6s ease-in-out infinite;
+}
+@keyframes shoeTokenPulse {
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.35)) drop-shadow(0 4px 10px rgba(5, 7, 20, 0.65)); }
+  50% { filter: drop-shadow(0 0 12px rgba(198, 169, 255, 0.65)) drop-shadow(0 4px 12px rgba(5, 7, 20, 0.7)); }
 }
 
 /* Mobile-only HUD & Action Dock (hidden on desktop) */

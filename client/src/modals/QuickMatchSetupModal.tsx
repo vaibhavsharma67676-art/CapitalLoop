@@ -51,7 +51,7 @@ export function QuickMatchSetupModal({
   };
 
   return (
-    <div className="quick-setup-backdrop" role="dialog" aria-modal="true" aria-label="Quick Match Setup">
+    <div className="quick-setup-backdrop" role="dialog" aria-modal="true" aria-label="Play Online Setup">
       <div className="panel-card quick-setup-card">
         <header className="quick-setup-header">
           <div className="quick-setup-title-wrap">
@@ -59,7 +59,7 @@ export function QuickMatchSetupModal({
             <div>
               <div className="quick-setup-title-row">
                 <GlobeIcon size={15} style={{ color: 'var(--accent)' }} />
-                <h2>Quick Match Found — Confirm Settings</h2>
+                <h2>Play Online Match Found — Confirm Settings</h2>
               </div>
               <p className="quick-setup-sub">
                 {isHost

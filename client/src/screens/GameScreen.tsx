@@ -341,7 +341,7 @@ export function GameScreen({
         <div className="panel-card" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem' }}>
             <span style={{ color: 'var(--text-secondary)', fontWeight: 700 }}>
-              {room.visibility === 'PUBLIC_MATCH' ? 'Quick Match' : 'Share this game'}
+              {room.visibility === 'PUBLIC_MATCH' ? 'Play Online' : 'Share this game'}
             </span>
             <span className="badge-pill">{room.roomCode}</span>
           </div>

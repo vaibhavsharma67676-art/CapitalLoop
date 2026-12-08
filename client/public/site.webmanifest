@@ -1,0 +1,19 @@
+{
+  "name": "CapitalLoop — Multiplayer Strategy Board Game",
+  "short_name": "CapitalLoop",
+  "description": "Premium purple-blue luxury dark themed multiplayer strategy board game with three unique boards, Play Online matchmaking, private rooms, fair cryptographic dice, and AI bots.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090B18",
+  "theme_color": "#090B18",
+  "lang": "en",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090B18'/%3E%3Cpath d='M32 14a18 18 0 1 0 15.6 27' fill='none' stroke='%23925CFF' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

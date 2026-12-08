@@ -456,8 +456,8 @@ export function useGameSession(): GameSessionController {
       pushToast(
         'success',
         payload.room.status === 'MATCH_SETUP'
-          ? 'Quick Match found! Review settings and click Ready.'
-          : 'Quick Match found! Starting game...',
+          ? 'Play Online match found! Review settings and click Ready.'
+          : 'Play Online match found! Starting game...',
       );
     };
 

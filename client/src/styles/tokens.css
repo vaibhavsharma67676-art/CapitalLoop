@@ -1,110 +1,157 @@
+/*
+ * CAPITALLOOP — Premium Purple-Blue Luxury Dark Theme
+ * Palette:
+ *   Deep Background  #090B18
+ *   Dark Navy        #10152B
+ *   Royal Purple     #5427A8
+ *   Electric Blue    #315BDA
+ *   Neon Purple      #925CFF
+ *   Soft Lavender    #C6A9FF
+ *   White Text       #F5F3FF
+ *   Secondary Text   #A9A8C7
+ *   Premium Border   rgba(145, 105, 255, 0.35)
+ */
 :root,
 [data-theme='dark'] {
-  --bg-main: #090c14;
-  --bg-surface: rgba(17, 22, 36, 0.9);
-  --bg-surface-solid: #121726;
-  --bg-surface-elevated: rgba(25, 32, 52, 0.84);
-  --bg-board: #0d1220;
-  --bg-tile: rgba(255, 255, 255, 0.065);
-  --bg-tile-hover: rgba(255, 255, 255, 0.115);
+  /* Core surfaces */
+  --bg-main: #090B18;
+  --bg-surface: rgba(16, 21, 43, 0.86);
+  --bg-surface-solid: #10152B;
+  --bg-surface-elevated: rgba(22, 28, 56, 0.86);
+  --bg-board: #0b0f24;
+  --bg-tile: rgba(146, 92, 255, 0.06);
+  --bg-tile-hover: rgba(146, 92, 255, 0.12);
 
-  /* Classic Dark Glassmorphism Tokens (High-FPS, Zero Heavy Neon Glow) */
+  /* Luxury Glassmorphism Tiles */
   --glass-tile-bg: linear-gradient(
     165deg,
-    rgba(255, 255, 255, 0.095) 0%,
-    rgba(255, 255, 255, 0.032) 100%
+    rgba(146, 92, 255, 0.10) 0%,
+    rgba(49, 91, 218, 0.04) 100%
   );
   --glass-tile-bg-hover: linear-gradient(
     165deg,
-    rgba(255, 255, 255, 0.15) 0%,
-    rgba(255, 255, 255, 0.065) 100%
+    rgba(146, 92, 255, 0.18) 0%,
+    rgba(49, 91, 218, 0.08) 100%
   );
-  --glass-tile-border: rgba(255, 255, 255, 0.13);
-  --glass-tile-border-hover: rgba(255, 255, 255, 0.28);
-  --glass-tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 8px rgba(0, 0, 0, 0.26);
-  --glass-meta-bg: rgba(255, 255, 255, 0.055);
-  --glass-meta-border: rgba(255, 255, 255, 0.09);
-  --glass-banner-bg: rgba(15, 20, 34, 0.92);
-  --glass-blur: blur(10px);
+  --glass-tile-border: rgba(145, 105, 255, 0.22);
+  --glass-tile-border-hover: rgba(146, 92, 255, 0.45);
+  --glass-tile-shadow:
+    inset 0 1px 0 rgba(198, 169, 255, 0.10),
+    0 2px 10px rgba(5, 7, 20, 0.55);
+  --glass-meta-bg: rgba(146, 92, 255, 0.07);
+  --glass-meta-border: rgba(145, 105, 255, 0.16);
+  --glass-banner-bg: rgba(13, 17, 38, 0.94);
+  --glass-blur: blur(12px);
 
-  --border-subtle: rgba(148, 163, 184, 0.14);
-  --border-strong: rgba(148, 163, 184, 0.24);
+  --border-subtle: rgba(145, 105, 255, 0.18);
+  --border-strong: rgba(145, 105, 255, 0.32);
 
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
+  /* Typography */
+  --text-primary: #F5F3FF;
+  --text-secondary: #A9A8C7;
+  --text-muted: #8a88a8;
 
-  --accent: #6366f1;
-  --btn-primary: #4f46e5;
-  --btn-primary-hover: #4338ca;
+  /* Brand & Action Colors */
+  --accent: #925CFF;
+  --accent-royal: #5427A8;
+  --accent-electric: #315BDA;
+  --accent-lavender: #C6A9FF;
+  --btn-primary: linear-gradient(135deg, #5427A8 0%, #315BDA 55%, #925CFF 100%);
+  --btn-primary-solid: #5427A8;
+  --btn-primary-hover: linear-gradient(135deg, #6933C4 0%, #3D6BED 55%, #A26BFF 100%);
   --btn-danger: #dc2626;
-  --btn-success: #059669;
+  --btn-success: #10b981;
   --btn-warning: #d97706;
 
-  /* Refined Property Set Accents (Deed / Trade / Build Badges) */
-  --group-brown: #a16207;
-  --group-lightBlue: #0ea5e9;
-  --group-pink: #db2777;
-  --group-orange: #ea580c;
-  --group-red: #dc2626;
-  --group-yellow: #ca8a04;
-  --group-green: #16a34a;
-  --group-darkBlue: #4f46e5;
+  /* Refined Property Set Accents */
+  --group-brown: #b06a3a;
+  --group-lightBlue: #38bdf8;
+  --group-pink: #ec4899;
+  --group-orange: #f97316;
+  --group-red: #ef4444;
+  --group-yellow: #eab308;
+  --group-green: #22c55e;
+  --group-darkBlue: #315BDA;
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  /* Radii */
+  --radius-sm: 9px;
+  --radius-md: 13px;
+  --radius-lg: 18px;
   --radius-pill: 999px;
 
-  --shadow-panel: 0 6px 20px rgba(0, 0, 0, 0.34);
-  --shadow-modal: 0 18px 48px rgba(0, 0, 0, 0.58);
-  --shadow-glow: 0 0 10px rgba(99, 102, 241, 0.18);
+  /* Shadows */
+  --shadow-panel: 0 8px 26px rgba(5, 7, 20, 0.55);
+  --shadow-modal: 0 24px 60px rgba(5, 7, 20, 0.72);
+  --shadow-glow: 0 0 16px rgba(146, 92, 255, 0.28);
+
+  /* Premium ambient lighting */
+  --premium-glow-purple: rgba(146, 92, 255, 0.22);
+  --premium-glow-blue: rgba(49, 91, 218, 0.22);
+  --premium-glow-lavender: rgba(198, 169, 255, 0.18);
+
+  /* Hero gradient stops */
+  --hero-radial-1: rgba(84, 39, 168, 0.32);
+  --hero-radial-2: rgba(49, 91, 218, 0.18);
+  --hero-radial-3: rgba(146, 92, 255, 0.12);
 }
 
 [data-theme='light'] {
-  --bg-main: #f1f4f9;
+  /* Premium light variant — Lavender / Royal accent on near-white surfaces */
+  --bg-main: #f3f1fb;
   --bg-surface: rgba(255, 255, 255, 0.94);
   --bg-surface-solid: #ffffff;
-  --bg-surface-elevated: #eef2f8;
-  --bg-board: #e2e8f2;
+  --bg-surface-elevated: #f1eef9;
+  --bg-board: #ece8f6;
   --bg-tile: rgba(255, 255, 255, 0.86);
   --bg-tile-hover: rgba(255, 255, 255, 0.98);
 
   --glass-tile-bg: linear-gradient(
     165deg,
-    rgba(255, 255, 255, 0.94) 0%,
-    rgba(241, 245, 252, 0.8) 100%
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(241, 238, 249, 0.82) 100%
   );
   --glass-tile-bg-hover: linear-gradient(
     165deg,
     rgba(255, 255, 255, 1) 0%,
-    rgba(236, 242, 255, 0.94) 100%
+    rgba(232, 226, 247, 0.96) 100%
   );
-  --glass-tile-border: rgba(15, 23, 42, 0.13);
-  --glass-tile-border-hover: rgba(79, 70, 229, 0.38);
-  --glass-tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 2px 6px rgba(15, 23, 42, 0.07);
-  --glass-meta-bg: rgba(15, 23, 42, 0.05);
-  --glass-meta-border: rgba(15, 23, 42, 0.08);
-  --glass-banner-bg: rgba(255, 255, 255, 0.96);
+  --glass-tile-border: rgba(84, 39, 168, 0.18);
+  --glass-tile-border-hover: rgba(146, 92, 255, 0.45);
+  --glass-tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 2px 8px rgba(84, 39, 168, 0.08);
+  --glass-meta-bg: rgba(84, 39, 168, 0.06);
+  --glass-meta-border: rgba(84, 39, 168, 0.10);
+  --glass-banner-bg: rgba(255, 255, 255, 0.97);
   --glass-blur: blur(10px);
 
-  --border-subtle: rgba(15, 23, 42, 0.11);
-  --border-strong: rgba(15, 23, 42, 0.19);
+  --border-subtle: rgba(84, 39, 168, 0.14);
+  --border-strong: rgba(84, 39, 168, 0.26);
 
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #64748b;
+  --text-primary: #1a1530;
+  --text-secondary: #4a4866;
+  --text-muted: #6e6c8c;
 
-  --accent: #4f46e5;
-  --btn-primary: #4338ca;
-  --btn-primary-hover: #3730a3;
+  --accent: #5427A8;
+  --accent-royal: #5427A8;
+  --accent-electric: #315BDA;
+  --accent-lavender: #925CFF;
+  --btn-primary: linear-gradient(135deg, #5427A8 0%, #315BDA 55%, #925CFF 100%);
+  --btn-primary-solid: #5427A8;
+  --btn-primary-hover: linear-gradient(135deg, #6933C4 0%, #3D6BED 55%, #A26BFF 100%);
   --btn-danger: #dc2626;
   --btn-success: #047857;
   --btn-warning: #b45309;
 
-  --shadow-panel: 0 5px 18px rgba(15, 23, 42, 0.07);
-  --shadow-modal: 0 18px 46px rgba(15, 23, 42, 0.16);
-  --shadow-glow: 0 0 10px rgba(79, 70, 229, 0.14);
+  --shadow-panel: 0 6px 20px rgba(84, 39, 168, 0.10);
+  --shadow-modal: 0 18px 48px rgba(84, 39, 168, 0.18);
+  --shadow-glow: 0 0 14px rgba(146, 92, 255, 0.20);
+
+  --premium-glow-purple: rgba(146, 92, 255, 0.16);
+  --premium-glow-blue: rgba(49, 91, 218, 0.14);
+  --premium-glow-lavender: rgba(198, 169, 255, 0.14);
+
+  --hero-radial-1: rgba(84, 39, 168, 0.18);
+  --hero-radial-2: rgba(49, 91, 218, 0.10);
+  --hero-radial-3: rgba(146, 92, 255, 0.08);
 }
 
 /* Extra-time grant affordance */

@@ -66,7 +66,7 @@ export function AboutLegalModal({ initialTab = 'about', onClose }: AboutLegalMod
                   game engine.
                 </li>
                 <li>
-                  <strong>Three Game Modes:</strong> Play Private Rooms with Friends, Quick Match
+                  <strong>Three Game Modes:</strong> Play Private Rooms with Friends, Play Online
                   with pre-game settings confirmation, or challenge fair AI Bots.
                 </li>
                 <li>
@@ -103,7 +103,7 @@ export function AboutLegalModal({ initialTab = 'about', onClose }: AboutLegalMod
                 <li><strong>Enter the game:</strong> Open CAPITALLOOP in any modern browser — no install or account needed. Pick a nickname and you are in.</li>
                 <li><strong>Create a Private Room:</strong> Choose one of the 3 boards, tune the house rules (starting cash, timer, taxes, auctions) and share the 5-character room code or invite link with friends.</li>
                 <li><strong>Join a Room:</strong> Tap &ldquo;Join Room&rdquo;, type the 5-character code (read aloud by a friend), and you land in the lobby.</li>
-                <li><strong>Quick Match:</strong> Get matched with online players on your chosen board, then confirm the pre-game settings within 45 seconds.</li>
+                <li><strong>Play Online:</strong> Get matched with online players on your chosen board, then confirm the pre-game settings within 45 seconds.</li>
                 <li><strong>Add bots:</strong> Fill empty seats with Easy / Medium / Hard / Expert AI that follows the exact same rules and fair dice as humans.</li>
                 <li><strong>Ready up:</strong> Every player taps Ready; the host starts the match. Turn order is randomized.</li>
                 <li><strong>Read the board:</strong> 40 tiles — 22 properties in 8 color sets, 4 transit hubs, 2 utilities, tax tiles, card decks, Jail and Vacation.</li>

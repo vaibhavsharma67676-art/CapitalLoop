@@ -118,7 +118,7 @@ export function LobbyScreen({
           <CapitalLoopLogo variant="compact" size={30} />
           <span className="badge-pill">
             {room.isLocked ? <LockIcon size={12} /> : <UnlockIcon size={12} />}
-            {room.visibility === 'PUBLIC_MATCH' ? 'Quick Match' : 'Private Lobby'}
+            {room.visibility === 'PUBLIC_MATCH' ? 'Play Online' : 'Private Lobby'}
           </span>
         </div>
 
