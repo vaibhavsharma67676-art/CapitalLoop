@@ -2,13 +2,12 @@ import {
   BOT_DIFFICULTIES,
   MIN_PLAYERS,
   PLAYER_COLOR_PRESETS,
-  TOKEN_SHAPES,
   type BotDifficulty,
   type PartialGameSettings,
   type PrivateRoomSnapshot,
   type TokenShapeId,
 } from '@capitalloop/shared';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import {
   CheckIcon,
@@ -21,7 +20,6 @@ import {
   SunMoonIcon,
   UnlockIcon,
 } from '../assets/icons';
-import { TokenGlyph } from '../assets/tokenShapes';
 import { AudioControlPopover } from '../components/AudioControlPopover';
 import { ChatPanel } from '../components/ChatPanel';
 import { SettingsPanel } from '../components/SettingsPanel';
@@ -79,9 +77,6 @@ export function LobbyScreen({
 
   const usedColors = new Set(
     room.players.filter((p) => p.id !== myPlayerId).map((p) => p.color.toLowerCase()),
-  );
-  const usedTokens = new Set(
-    room.players.filter((p) => p.id !== myPlayerId).map((p) => p.tokenShape),
   );
 
   const allGuestsReady = room.players
@@ -228,8 +223,11 @@ export function LobbyScreen({
               {room.players.map((player) => (
                 <div key={player.id} className="lobby-player-row">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                    <span className="player-avatar-dot" style={{ background: player.color }}>
-                      <TokenGlyph shape={player.tokenShape} size={14} />
+                    <span
+                      className="player-avatar-dot player-avatar-emoji"
+                      style={{ '--token-color': player.color } as CSSProperties}
+                    >
+                      <span style={{ fontSize: 16 }}>😎</span>
                     </span>
                     <div style={{ minWidth: 0 }}>
                       <div
@@ -371,24 +369,17 @@ export function LobbyScreen({
                 })}
               </div>
 
-              <div className="setting-label">Your Token Shape</div>
-              <div className="token-picker-grid">
-                {TOKEN_SHAPES.map((shape) => {
-                  const selected = me.tokenShape === shape;
-                  const taken = usedTokens.has(shape);
-                  return (
-                    <button
-                      key={shape}
-                      type="button"
-                      className={`token-picker-btn ${selected ? 'selected' : ''}`}
-                      disabled={taken}
-                      title={taken ? `${shape} (Taken)` : shape}
-                      onClick={() => void onUpdateProfile({ tokenShape: shape })}
-                    >
-                      <TokenGlyph shape={shape} size={18} />
-                    </button>
-                  );
-                })}
+              <div className="setting-label">Your Token</div>
+              <div className="token-preview-row" aria-label="Your player token is the sunglasses emoji in your chosen color">
+                <span
+                  className="player-avatar-dot player-avatar-emoji"
+                  style={{ '--token-color': me.color, width: 34, height: 34 } as CSSProperties}
+                >
+                  <span style={{ fontSize: 19 }}>😎</span>
+                </span>
+                <span className="token-preview-text">
+                  Everyone plays with the 😎 token — your color sets you apart on the board.
+                </span>
               </div>
             </div>
           )}

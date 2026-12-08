@@ -172,8 +172,8 @@ export function HomeScreen({
         <h1 className="home-hero-title">CAPITALLOOP</h1>
         <p className="home-hero-subtitle">
           Own the board. Outsmart the world. Three premium boards, fair cryptographic dice,
-          private rooms, Play Online matchmaking, and smart AI bots — all wrapped in a luxury
-          purple-blue dark theme.
+          private rooms, Play Online matchmaking, and smart AI bots — all wrapped in a premium
+          dark blue theme.
         </p>
 
         <div className="home-hero-cta-row">
@@ -268,7 +268,7 @@ export function HomeScreen({
               id="home-nickname"
               type="text"
               className="input-field"
-              placeholder="Enter nickname (2–18 chars) — plays as a guest"
+              placeholder="Enter nickname (2–18 chars)"
               maxLength={NICKNAME_MAX_LENGTH}
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
@@ -548,9 +548,9 @@ export function HomeScreen({
 
       <div className="home-floating-icons" aria-hidden="true">
         <ChestIcon size={44} />
-        <span style={{ fontSize: '2.6rem', fontWeight: 900, color: '#925CFF' }}>?</span>
+        <span style={{ fontSize: '2.6rem', fontWeight: 900, color: '#3B82F6' }}>?</span>
         <BrandDiceIcon size={44} />
-        <span style={{ fontSize: '2.4rem', fontWeight: 900, color: '#C6A9FF' }}>$</span>
+        <span style={{ fontSize: '2.4rem', fontWeight: 900, color: '#60A5FA' }}>$</span>
       </div>
     </div>
   );

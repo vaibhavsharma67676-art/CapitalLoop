@@ -3,10 +3,9 @@ import {
   type PartialGameSettings,
   type PrivateRoomSnapshot,
 } from '@capitalloop/shared';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import { CheckIcon, CrownIcon, GlobeIcon } from '../assets/icons';
-import { TokenGlyph } from '../assets/tokenShapes';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { useCountdownSeconds } from '../hooks/useTurnTimer';
 
@@ -87,8 +86,11 @@ export function QuickMatchSetupModal({
                 key={player.id}
                 className={`quick-setup-player-chip ${player.isReady || player.isHost ? 'is-ready' : ''}`}
               >
-                <span className="player-avatar-dot" style={{ background: player.color, width: 26, height: 26 }}>
-                  <TokenGlyph shape={player.tokenShape} size={13} />
+                <span
+                  className="player-avatar-dot player-avatar-emoji"
+                  style={{ '--token-color': player.color, width: 26, height: 26 } as CSSProperties}
+                >
+                  <span style={{ fontSize: 14 }}>😎</span>
                 </span>
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: '0.82rem' }}>

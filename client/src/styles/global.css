@@ -15,6 +15,10 @@ body,
   color: var(--text-primary);
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 button,
@@ -120,7 +124,7 @@ button:disabled {
 }
 .btn-ghost:not(:disabled):hover {
   color: var(--text-primary);
-  background: rgba(139, 92, 246, 0.12);
+  background: rgba(59, 130, 246, 0.12);
 }
 
 .btn-sm {
@@ -172,7 +176,7 @@ button:disabled {
 .input-field:focus,
 .select-field:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.22);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
 }
 
 .badge-pill {
@@ -183,11 +187,11 @@ button:disabled {
   border-radius: var(--radius-pill);
   font-size: 0.74rem;
   font-weight: 700;
-  background: rgba(139, 92, 246, 0.18);
+  background: rgba(59, 130, 246, 0.18);
   color: var(--accent);
 }
 
-/* Home Screen — Premium Purple-Blue Luxury Dark Ambient */
+/* Home Screen — Premium Dark Blue Ambient */
 .home-screen {
   min-height: 100dvh;
   display: flex;
@@ -202,6 +206,13 @@ button:disabled {
     radial-gradient(circle at 78% 24%, var(--hero-radial-2), transparent 52%),
     radial-gradient(circle at 50% 92%, var(--hero-radial-3), transparent 55%),
     var(--bg-main);
+}
+
+/* Direct sections fill the column width (align-items: center would otherwise
+   size unsized sections to max-content and overflow narrow viewports). */
+.home-screen > section {
+  width: 100%;
+  min-width: 0;
 }
 
 .home-topbar {
@@ -228,7 +239,7 @@ button:disabled {
   width: 64px;
   height: 64px;
   margin-bottom: 8px;
-  filter: drop-shadow(0 10px 24px rgba(124, 77, 255, 0.45));
+  filter: drop-shadow(0 10px 24px rgba(59, 130, 246, 0.45));
   animation: floatSlow 3.6s ease-in-out infinite;
 }
 
@@ -316,8 +327,8 @@ button:disabled {
 .matchmaking-status-card {
   padding: 14px;
   border-radius: var(--radius-sm);
-  background: rgba(124, 77, 255, 0.14);
-  border: 1px solid rgba(124, 77, 255, 0.34);
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.34);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -329,7 +340,7 @@ button:disabled {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 3px solid rgba(139, 92, 246, 0.25);
+  border: 3px solid rgba(59, 130, 246, 0.25);
   border-top-color: var(--accent);
   animation: spinFast 0.85s linear infinite;
 }
@@ -378,8 +389,8 @@ button:disabled {
   gap: 8px;
   padding: 8px 12px;
   border-radius: var(--radius-sm);
-  background: rgba(124, 77, 255, 0.14);
-  border: 1px solid rgba(124, 77, 255, 0.3);
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.3);
   color: var(--text-primary);
   font-size: 0.82rem;
   font-weight: 600;
@@ -602,6 +613,24 @@ button:disabled {
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
 }
 
+/* 😎 emoji avatar — matches the on-board token: dark disc + colored ring.
+   Works on every player color (high contrast) for consistent identity. */
+.player-avatar-dot.player-avatar-emoji {
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.18), transparent 60%),
+    #0B1220;
+  border: 2px solid var(--token-color, #3B82F6);
+  color: var(--text-primary);
+  box-shadow:
+    0 2px 6px rgba(4, 8, 20, 0.5),
+    0 0 7px color-mix(in srgb, var(--token-color, #3B82F6) 50%, transparent);
+}
+.player-avatar-dot.player-avatar-emoji > span {
+  line-height: 1;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI', sans-serif;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4));
+}
+
 .color-swatch-grid {
   display: flex;
   flex-wrap: wrap;
@@ -626,24 +655,20 @@ button:disabled {
   opacity: 0.25;
 }
 
-.token-picker-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-}
-
-.token-picker-btn {
-  padding: 8px;
+/* 😎 token preview row (lobby) — replaces the obsolete token-shape picker */
+.token-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: var(--bg-surface-elevated);
   border: 1px solid var(--border-subtle);
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
-.token-picker-btn.selected {
-  border-color: var(--accent);
-  background: rgba(139, 92, 246, 0.2);
+.token-preview-text {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
 }
 
 /* Settings Grid */
@@ -751,7 +776,7 @@ button:disabled {
 }
 .player-card-row.active-turn {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.35);
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.35);
 }
 .player-card-row.bankrupt {
   opacity: 0.45;
@@ -855,7 +880,7 @@ button:disabled {
   word-break: break-word;
 }
 .chat-bubble.system {
-  background: rgba(139, 92, 246, 0.11);
+  background: rgba(59, 130, 246, 0.11);
   color: var(--text-secondary);
   font-style: italic;
 }
@@ -1925,6 +1950,9 @@ button:disabled {
   width: 100%;
   max-width: 860px;
   margin: 18px auto 4px;
+  /* Below-the-fold: skip rendering until scrolled near */
+  content-visibility: auto;
+  contain-intrinsic-height: auto 220px;
 }
 
 .home-feature-card {
@@ -1949,16 +1977,18 @@ button:disabled {
 }
 
 /* ==========================================================================
-   CAPITALLOOP PREMIUM UI — Purple-Blue Luxury Dark Theme Additions
+   CAPITALLOOP PREMIUM UI — Dark Blue Gaming Theme Additions
    ========================================================================== */
 
-/* Premium ambient body backdrop */
+/* Premium ambient body backdrop.
+   NOTE: `background-attachment: fixed` was removed — it forced a full
+   repaint on every scroll frame on mobile (a major cause of homepage lag).
+   The ambient glow is applied to the scrolling home surface instead. */
 body {
   background:
     radial-gradient(circle at 18% 12%, var(--premium-glow-purple), transparent 42%),
     radial-gradient(circle at 82% 18%, var(--premium-glow-blue), transparent 46%),
     var(--bg-main);
-  background-attachment: fixed;
 }
 
 /* Premium primary button: glowing gradient */
@@ -1967,19 +1997,19 @@ body {
   background-size: 180% 180%;
   background-position: 0% 0%;
   color: #ffffff;
-  box-shadow: 0 6px 20px rgba(84, 39, 168, 0.42), 0 0 0 1px rgba(146, 92, 255, 0.18) inset;
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.42), 0 0 0 1px rgba(59, 130, 246, 0.18) inset;
   text-shadow: 0 1px 2px rgba(5, 7, 20, 0.45);
 }
 .btn-primary:not(:disabled):hover {
   background: var(--btn-primary-hover);
   background-size: 180% 180%;
   background-position: 100% 100%;
-  box-shadow: 0 8px 26px rgba(146, 92, 255, 0.55), 0 0 0 1px rgba(198, 169, 255, 0.32) inset;
+  box-shadow: 0 8px 26px rgba(59, 130, 246, 0.55), 0 0 0 1px rgba(96, 165, 250, 0.32) inset;
   transform: translateY(-1px);
 }
 .btn-primary:not(:disabled):active {
   transform: translateY(0) scale(0.985);
-  box-shadow: 0 4px 12px rgba(84, 39, 168, 0.50);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.50);
 }
 
 /* PLAY ONLINE hero button — premium glowing gradient */
@@ -1994,10 +2024,10 @@ body {
   font-weight: 900;
   letter-spacing: 0.10em;
   text-transform: uppercase;
-  color: #F5F3FF;
+  color: #F8FAFC;
   border-radius: 16px;
-  border: 1px solid rgba(198, 169, 255, 0.42);
-  background: linear-gradient(135deg, #5427A8 0%, #315BDA 55%, #925CFF 100%);
+  border: 1px solid rgba(96, 165, 250, 0.42);
+  background: linear-gradient(135deg, #2563EB 0%, #3B82F6 55%, #60A5FA 100%);
   background-size: 200% 200%;
   background-position: 0% 0%;
   cursor: pointer;
@@ -2006,9 +2036,9 @@ body {
               box-shadow 0.22s ease,
               background-position 0.4s ease;
   box-shadow:
-    0 0 0 1px rgba(146, 92, 255, 0.28) inset,
-    0 10px 28px rgba(84, 39, 168, 0.50),
-    0 0 24px rgba(146, 92, 255, 0.42);
+    0 0 0 1px rgba(59, 130, 246, 0.28) inset,
+    0 10px 28px rgba(37, 99, 235, 0.50),
+    0 0 24px rgba(59, 130, 246, 0.42);
   text-shadow: 0 1px 4px rgba(5, 7, 20, 0.55);
 }
 .btn-play-online::before {
@@ -2024,9 +2054,9 @@ body {
   background-position: 100% 100%;
   transform: translateY(-2px) scale(1.012);
   box-shadow:
-    0 0 0 1px rgba(198, 169, 255, 0.55) inset,
-    0 14px 36px rgba(84, 39, 168, 0.60),
-    0 0 36px rgba(146, 92, 255, 0.62);
+    0 0 0 1px rgba(96, 165, 250, 0.55) inset,
+    0 14px 36px rgba(37, 99, 235, 0.60),
+    0 0 36px rgba(59, 130, 246, 0.62);
 }
 .btn-play-online:not(:disabled):hover::before {
   transform: translateX(100%);
@@ -2034,8 +2064,8 @@ body {
 .btn-play-online:not(:disabled):active {
   transform: translateY(0) scale(0.98);
   box-shadow:
-    0 0 0 1px rgba(198, 169, 255, 0.40) inset,
-    0 6px 18px rgba(84, 39, 168, 0.55);
+    0 0 0 1px rgba(96, 165, 250, 0.40) inset,
+    0 6px 18px rgba(37, 99, 235, 0.55);
 }
 .btn-play-online:disabled {
   opacity: 0.55;
@@ -2057,15 +2087,15 @@ body {
   padding: 0 18px;
   padding-top: env(safe-area-inset-top, 0px);
   height: calc(60px + env(safe-area-inset-top, 0px));
-  background: rgba(9, 11, 24, 0.72);
+  background: rgba(8, 15, 31, 0.72);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
-  border-bottom: 1px solid rgba(145, 105, 255, 0.22);
+  border-bottom: 1px solid rgba(96, 165, 250, 0.22);
   z-index: 30;
 }
 [data-theme='light'] .site-header {
-  background: rgba(243, 241, 251, 0.86);
-  border-bottom-color: rgba(84, 39, 168, 0.18);
+  background: rgba(241, 245, 251, 0.86);
+  border-bottom-color: rgba(37, 99, 235, 0.18);
 }
 .site-header-logo {
   display: inline-flex;
@@ -2092,17 +2122,17 @@ body {
 .site-footer {
   width: 100%;
   background:
-    linear-gradient(180deg, rgba(13, 17, 38, 0) 0%, rgba(9, 11, 24, 0.92) 35%),
-    rgba(9, 11, 24, 0.96);
-  border-top: 1px solid rgba(145, 105, 255, 0.22);
+    linear-gradient(180deg, rgba(13, 17, 38, 0) 0%, rgba(8, 15, 31, 0.92) 35%),
+    rgba(8, 15, 31, 0.96);
+  border-top: 1px solid rgba(96, 165, 250, 0.22);
   padding: 28px 18px 22px;
   color: var(--text-secondary);
   font-size: 0.84rem;
   margin-top: 36px;
 }
 [data-theme='light'] .site-footer {
-  background: rgba(243, 241, 251, 0.94);
-  border-top-color: rgba(84, 39, 168, 0.16);
+  background: rgba(241, 245, 251, 0.94);
+  border-top-color: rgba(37, 99, 235, 0.16);
 }
 .site-footer-inner {
   max-width: 1180px;
@@ -2363,15 +2393,43 @@ body {
   resize: vertical;
 }
 
-/* Homepage board preview cards */
-.home-board-showcase {
+/* Homepage board preview carousel — native CSS scroll-snap (no library) */
+.home-showcase-wrap {
+  position: relative;
   width: 100%;
   max-width: 1100px;
   margin: 24px auto 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
+
+.home-board-showcase {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-left: 16px;
+  gap: 16px;
+  padding: 4px 4px 10px;
+  /* Hide scrollbars but keep scrolling (dots/arrows are the affordance) */
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.home-board-showcase::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-board-showcase {
+    scroll-behavior: auto;
+  }
+}
+
 .home-board-card {
   position: relative;
   display: flex;
@@ -2384,6 +2442,11 @@ body {
   overflow: hidden;
   text-decoration: none;
   color: inherit;
+  /* Desktop: three cards fit exactly across the row. Narrow screens override
+     below so the row scrolls and all cards remain reachable. */
+  flex: 0 0 calc((100% - 32px) / 3);
+  min-width: 0;
+  scroll-snap-align: center;
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
               box-shadow 0.22s ease,
               border-color 0.22s ease;
@@ -2392,14 +2455,71 @@ body {
 }
 .home-board-card:hover {
   transform: translateY(-4px);
-  border-color: rgba(146, 92, 255, 0.55);
-  box-shadow: 0 18px 42px rgba(84, 39, 168, 0.42), 0 0 26px rgba(146, 92, 255, 0.28);
+  border-color: rgba(59, 130, 246, 0.55);
+  box-shadow: 0 18px 42px rgba(37, 99, 235, 0.42), 0 0 26px rgba(59, 130, 246, 0.28);
 }
+
+/* Carousel navigation arrows (desktop hover + always-on when scrollable) */
+.home-showcase-arrow {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text-primary);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 4px 12px rgba(5, 7, 20, 0.35);
+  transition: transform 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  z-index: 3;
+}
+.home-showcase-arrow:not(:disabled):hover {
+  border-color: var(--accent);
+  transform: scale(1.08);
+}
+.home-showcase-arrow:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Dot pagination */
+.home-showcase-dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  pointer-events: none;
+}
+.home-showcase-dot {
+  pointer-events: auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  padding: 0;
+  background: var(--border-strong);
+  border: none;
+  transition: width 0.2s ease, background 0.2s ease;
+}
+.home-showcase-dot.active {
+  width: 22px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
 .home-board-card-image {
   width: 100%;
   aspect-ratio: 16 / 9;
   background:
-    linear-gradient(135deg, rgba(84, 39, 168, 0.32), rgba(49, 91, 218, 0.18) 55%, rgba(146, 92, 255, 0.24)),
+    linear-gradient(135deg, rgba(37, 99, 235, 0.32), rgba(59, 130, 246, 0.18) 55%, rgba(96, 165, 250, 0.24)),
     var(--bg-board);
   display: flex;
   align-items: center;
@@ -2457,8 +2577,43 @@ body {
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  border: 1px solid rgba(198, 169, 255, 0.32);
-  box-shadow: 0 4px 12px rgba(84, 39, 168, 0.32);
+  border: 1px solid rgba(96, 165, 250, 0.32);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.32);
+}
+
+/* Tablet & mobile — cards scroll horizontally with snap */
+@media (max-width: 860px) {
+  .home-showcase-wrap {
+    margin-bottom: 18px;
+  }
+  .home-board-showcase {
+    touch-action: pan-x;
+  }
+  .home-board-card {
+    flex: 0 0 86%;
+  }
+  .home-showcase-arrow {
+    width: 34px;
+    height: 34px;
+    font-size: 1.3rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .home-board-card {
+    flex: 0 0 88%;
+  }
+}
+
+/* Phones: hide the side arrows — touch swipe + dots are the affordance,
+   and reclaiming the arrow space gives cards the full row width. */
+@media (max-width: 600px) {
+  .home-showcase-arrow {
+    display: none;
+  }
+  .home-board-showcase {
+    flex: 1 1 auto;
+  }
 }
 
 /* Hero section for premium homepage */
@@ -2478,8 +2633,8 @@ body {
   gap: 8px;
   padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(146, 92, 255, 0.14);
-  border: 1px solid rgba(146, 92, 255, 0.32);
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.32);
   color: var(--accent-lavender);
   font-size: 0.74rem;
   font-weight: 800;
@@ -2495,11 +2650,11 @@ body {
   font-weight: 900;
   letter-spacing: 0.01em;
   line-height: 1.05;
-  background: linear-gradient(135deg, #C6A9FF 0%, #925CFF 40%, #315BDA 100%);
+  background: linear-gradient(135deg, #60A5FA 0%, #3B82F6 40%, #2563EB 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  text-shadow: 0 12px 38px rgba(84, 39, 168, 0.42);
+  text-shadow: 0 12px 38px rgba(37, 99, 235, 0.42);
 }
 .home-hero-subtitle {
   margin: 0 auto;
@@ -2553,6 +2708,11 @@ body {
   width: 100%;
   max-width: 540px;
   margin: 26px auto 0;
+  /* Skip rendering work until this section is near the viewport.
+     Use contain-intrinsic-HEIGHT only so width stays auto (a single
+     contain-intrinsic-size length would force a fixed width and overflow). */
+  content-visibility: auto;
+  contain-intrinsic-height: auto 640px;
 }
 .home-section-title {
   text-align: center;

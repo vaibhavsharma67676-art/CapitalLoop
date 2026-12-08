@@ -1,4 +1,5 @@
 import type { TokenShapeId } from '@capitalloop/shared';
+import type { CSSProperties } from 'react';
 
 interface TokenGlyphProps {
   shape: TokenShapeId;
@@ -89,99 +90,56 @@ export function TokenGlyph({ shape, size = 14 }: TokenGlyphProps) {
 }
 
 /**
- * Premium 3D shoe-shaped player token SVG — used on the board for every player.
- * The shoe is filled with the player's color and includes subtle highlights,
- * shadows, a sole, laces, and a depth-gradient for the 3D miniature effect.
+ * Premium 😎 emoji player token — used on the board for every player.
+ *
+ * Every player uses the same 😎 sunglasses-emoji glyph; players are
+ * distinguished by their assigned color, shown as a bold colored ring +
+ * outer glow around a dark inner disc so the emoji stays crisp and
+ * recognizable on every player color (including bright yellow/lime).
+ *
+ * `size` is the overall token diameter in pixels. The emoji glyph scales
+ * proportionally. `isCurrent` adds a pulsing aura for the active mover.
  */
-interface ShoeTokenProps {
+interface EmojiPlayerTokenProps {
   color: string;
   size?: number;
   isCurrent?: boolean;
+  compact?: boolean;
+  className?: string;
 }
 
-export function ShoeToken({ color, size = 22, isCurrent = false }: ShoeTokenProps) {
-  const id = `shoe-${color.replace(/[^a-z0-9]/gi, '')}-${isCurrent ? 'a' : 'b'}`;
+export function EmojiPlayerToken({
+  color,
+  size = 28,
+  isCurrent = false,
+  compact = false,
+  className = '',
+}: EmojiPlayerTokenProps) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      fill="none"
-      className="shoe-token-svg"
+    <div
+      className={[
+        'emoji-player-token',
+        isCurrent ? 'active-mover' : '',
+        compact ? 'compact-token' : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      style={
+        {
+          width: size,
+          height: size,
+          '--token-color': color,
+        } as CSSProperties
+      }
       aria-hidden="true"
     >
-      <defs>
-        <linearGradient id={`${id}-body`} x1="4" y1="6" x2="28" y2="26" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={color} stopOpacity="1" />
-          <stop offset="55%" stopColor={color} stopOpacity="0.95" />
-          <stop offset="100%" stopColor={color} stopOpacity="0.78" />
-        </linearGradient>
-        <linearGradient id={`${id}-sole`} x1="3" y1="22" x2="29" y2="28" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#1a1530" stopOpacity="0.92" />
-          <stop offset="100%" stopColor="#0b0f24" stopOpacity="0.96" />
-        </linearGradient>
-        <radialGradient id={`${id}-shine`} cx="0.32" cy="0.28" r="0.55">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.55" />
-          <stop offset="60%" stopColor="#ffffff" stopOpacity="0.08" />
-          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-
-      {/* Ground shadow */}
-      <ellipse cx="16" cy="27" rx="11" ry="2.2" fill="rgba(0,0,0,0.45)" />
-
-      {/* Sole base */}
-      <path
-        d="M4 23.5c0-1 0.7-1.6 1.7-1.6h21.4c1 0 1.7 0.6 1.7 1.6 0 1-0.7 1.6-1.7 1.6H5.7c-1 0-1.7-0.6-1.7-1.6Z"
-        fill={`url(#${id}-sole)`}
-      />
-
-      {/* Main shoe body */}
-      <path
-        d="M5 22.4c0-1.6 1-2.9 2.5-3.4l9.6-2.6c1.2-0.3 1.9-0.9 2.4-2L21 9.5c0.5-1.3 1.6-2 3-1.8 1.4 0.2 2.2 1.2 2.2 2.5v8.6c0 1.5-1 2.6-2.5 2.9H6.5c-0.9 0-1.5-0.6-1.5-1.5Z"
-        fill={`url(#${id}-body)`}
-        stroke="rgba(0,0,0,0.45)"
-        strokeWidth="0.6"
-        strokeLinejoin="round"
-      />
-
-      {/* Heel counter */}
-      <path
-        d="M21 9.5c0.4-1.2 1.4-1.9 2.7-1.7 0.8 0.1 1.4 0.6 1.7 1.3-0.5 0.4-0.9 1-1.2 1.7l-1.4 3.4c-0.4 1-1 1.6-2 2l-1.4 0.4c0.5-0.5 0.9-1.1 1.2-1.9L21 9.5Z"
-        fill="rgba(255,255,255,0.10)"
-      />
-
-      {/* Highlight sheen */}
-      <path
-        d="M5 22.4c0-1.6 1-2.9 2.5-3.4l9.6-2.6c1.2-0.3 1.9-0.9 2.4-2L21 9.5c0.5-1.3 1.6-2 3-1.8 1.4 0.2 2.2 1.2 2.2 2.5v8.6c0 1.5-1 2.6-2.5 2.9H6.5c-0.9 0-1.5-0.6-1.5-1.5Z"
-        fill={`url(#${id}-shine)`}
-      />
-
-      {/* Lace eyelets + laces */}
-      <circle cx="14.2" cy="13.8" r="0.55" fill="rgba(255,255,255,0.85)" />
-      <circle cx="16.4" cy="13.1" r="0.55" fill="rgba(255,255,255,0.85)" />
-      <circle cx="18.4" cy="12.4" r="0.55" fill="rgba(255,255,255,0.85)" />
-      <path
-        d="M14 13.8L16.4 13.1L18.4 12.4"
-        stroke="rgba(255,255,255,0.6)"
-        strokeWidth="0.4"
-        strokeLinecap="round"
-        fill="none"
-      />
-
-      {/* Active player highlight ring */}
-      {isCurrent && (
-        <circle
-          cx="16"
-          cy="16"
-          r="14.5"
-          stroke="rgba(255,255,255,0.95)"
-          strokeWidth="0.6"
-          strokeDasharray="2 1.4"
-          fill="none"
-          opacity="0.85"
-        />
-      )}
-    </svg>
+      <span
+        className="emoji-player-token-face"
+        style={{ fontSize: Math.round(size * 0.64) }}
+      >
+        😎
+      </span>
+    </div>
   );
 }

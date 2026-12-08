@@ -1,7 +1,6 @@
 import type { ClientGameState } from '@capitalloop/shared';
-import { memo, useMemo, useRef } from 'react';
+import { memo, useMemo, useRef, type CSSProperties } from 'react';
 import { CrownIcon, RobotIcon, TradeArrowsIcon } from '../assets/icons';
-import { TokenGlyph } from '../assets/tokenShapes';
 
 interface PlayerListPanelProps {
   gameState: ClientGameState;
@@ -84,8 +83,11 @@ export const PlayerListPanel = memo(function PlayerListPanel({
             className={`player-card-row ${isCurrent ? 'active-turn' : ''} ${tradeHighlightClass} ${player.isBankrupt ? 'bankrupt' : ''}`}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-              <span className="player-avatar-dot" style={{ background: player.color }}>
-                <TokenGlyph shape={player.tokenShape} size={14} />
+              <span
+                className="player-avatar-dot player-avatar-emoji"
+                style={{ '--token-color': player.color } as CSSProperties}
+              >
+                <span style={{ fontSize: 16 }}>😎</span>
               </span>
               <div style={{ minWidth: 0 }}>
                 <div

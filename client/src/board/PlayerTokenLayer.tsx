@@ -1,6 +1,6 @@
 import type { PlayerGameState } from '@capitalloop/shared';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { ShoeToken } from '../assets/tokenShapes';
+import { EmojiPlayerToken } from '../assets/tokenShapes';
 
 interface PlayerTokenLayerProps {
   players: PlayerGameState[];
@@ -196,11 +196,11 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         const isCurrent = player.id === currentPlayerId;
         const metric = tileCenters[renderPos];
 
-        // Premium shoe token sizing — scales with tile size and peer count.
+        // Premium 😎 emoji token sizing — large, scales with tile size and peer count.
         const baseSize = metric
-          ? Math.max(16, Math.min(metric.width, metric.height) * 0.62)
-          : 22;
-        const shoeSize = peers.length > 2 ? Math.round(baseSize * 0.78) : Math.round(baseSize);
+          ? Math.max(20, Math.min(metric.width, metric.height) * 0.74)
+          : 26;
+        const tokenSize = peers.length > 2 ? Math.round(baseSize * 0.82) : Math.round(baseSize);
 
         if (metric) {
           const [dx, dy] = getFormationOffsetPx(
@@ -213,19 +213,20 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
           return (
             <div
               key={player.id}
-              className={`board-player-token shoe-token ${isCurrent ? 'active-mover' : ''} ${peers.length > 2 ? 'compact-token' : ''} ${isMoving ? 'is-moving' : ''}`}
+              className={`board-player-token emoji-token-wrap ${isCurrent ? 'active-mover' : ''} ${peers.length > 2 ? 'compact-token' : ''} ${isMoving ? 'is-moving' : ''}`}
               style={{
                 transform: `translate3d(${metric.x + dx}px, ${metric.y + dy}px, 0) translate(-50%, -50%)`,
-                width: shoeSize,
-                height: shoeSize,
+                width: tokenSize,
+                height: tokenSize,
               }}
               title={`${player.nickname}${player.inJail ? ' (In Prison)' : ''}`}
               aria-label={`${player.nickname} token${player.inJail ? ' in prison' : ''}`}
             >
-              <ShoeToken
+              <EmojiPlayerToken
                 color={player.color}
-                size={shoeSize}
+                size={tokenSize}
                 isCurrent={isCurrent}
+                compact={peers.length > 2}
               />
             </div>
           );
@@ -238,17 +239,17 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         return (
           <div
             key={player.id}
-            className={`board-player-token shoe-token fallback-pos ${isCurrent ? 'active-mover' : ''}`}
+            className={`board-player-token emoji-token-wrap fallback-pos ${isCurrent ? 'active-mover' : ''}`}
             style={{
               left: `${baseLeft}%`,
               top: `${baseTop}%`,
-              width: 22,
-              height: 22,
+              width: 26,
+              height: 26,
             }}
             title={`${player.nickname}${player.inJail ? ' (In Prison)' : ''}`}
             aria-label={`${player.nickname} token${player.inJail ? ' in prison' : ''}`}
           >
-            <ShoeToken color={player.color} size={22} isCurrent={isCurrent} />
+            <EmojiPlayerToken color={player.color} size={26} isCurrent={isCurrent} />
           </div>
         );
       })}

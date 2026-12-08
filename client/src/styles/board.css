@@ -21,34 +21,34 @@
   min-width: 260px;
   min-height: 260px;
   background:
-    radial-gradient(circle at 22% 18%, rgba(146, 92, 255, 0.18), transparent 52%),
-    radial-gradient(circle at 78% 82%, rgba(49, 91, 218, 0.16), transparent 54%),
+    radial-gradient(circle at 22% 18%, rgba(59, 130, 246, 0.18), transparent 52%),
+    radial-gradient(circle at 78% 82%, rgba(59, 130, 246, 0.16), transparent 54%),
     linear-gradient(165deg, #10152B 0%, #0b0f24 100%);
-  border: 1.5px solid rgba(145, 105, 255, 0.42);
+  border: 1.5px solid rgba(96, 165, 250, 0.42);
   border-radius: 18px;
   overflow: hidden;
   box-shadow:
     0 14px 40px rgba(5, 7, 20, 0.55),
-    0 0 0 1px rgba(146, 92, 255, 0.16) inset,
-    0 0 30px rgba(84, 39, 168, 0.22);
+    0 0 0 1px rgba(59, 130, 246, 0.16) inset,
+    0 0 30px rgba(37, 99, 235, 0.22);
   flex-shrink: 0;
 }
 
 /* Premium Board Atmosphere per Playable Edition */
 .board-square-wrapper.board-style-corporate {
   background:
-    radial-gradient(circle at 22% 18%, rgba(49, 91, 218, 0.20), transparent 54%),
-    radial-gradient(circle at 78% 82%, rgba(146, 92, 255, 0.14), transparent 52%),
+    radial-gradient(circle at 22% 18%, rgba(59, 130, 246, 0.20), transparent 54%),
+    radial-gradient(circle at 78% 82%, rgba(59, 130, 246, 0.14), transparent 52%),
     linear-gradient(165deg, #0e1326 0%, #090b18 100%);
-  border-color: rgba(49, 91, 218, 0.45);
+  border-color: rgba(59, 130, 246, 0.45);
 }
 
 .board-square-wrapper.board-style-luxury {
   background:
-    radial-gradient(circle at 22% 18%, rgba(146, 92, 255, 0.22), transparent 54%),
-    radial-gradient(circle at 78% 82%, rgba(198, 169, 255, 0.14), transparent 52%),
+    radial-gradient(circle at 22% 18%, rgba(59, 130, 246, 0.22), transparent 54%),
+    radial-gradient(circle at 78% 82%, rgba(96, 165, 250, 0.14), transparent 52%),
     linear-gradient(165deg, #14102a 0%, #0b0820 100%);
-  border-color: rgba(198, 169, 255, 0.42);
+  border-color: rgba(96, 165, 250, 0.42);
 }
 
 /* Larger Property Boxes Ratio (1.38fr corners + 9x 1fr generous property tiles) */
@@ -73,7 +73,7 @@
   display: flex;
   flex-direction: column;
   cursor: pointer;
-  padding: 0 0 6px 0;
+  padding: 0;
   border: 1px solid var(--glass-tile-border);
   box-shadow: var(--glass-tile-shadow);
   transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.18s ease;
@@ -86,9 +86,9 @@
   background: var(--glass-tile-bg-hover);
   border-color: var(--glass-tile-border-hover);
   box-shadow:
-    inset 0 1px 0 rgba(198, 169, 255, 0.14),
-    0 4px 14px rgba(84, 39, 168, 0.30),
-    0 0 0 1px rgba(146, 92, 255, 0.22);
+    inset 0 1px 0 rgba(96, 165, 250, 0.14),
+    0 4px 14px rgba(37, 99, 235, 0.30),
+    0 0 0 1px rgba(59, 130, 246, 0.22);
   z-index: 6;
 }
 
@@ -261,7 +261,10 @@
   flex-shrink: 0;
 }
 
-/* Premium Player Ownership Color Band — Full Width, ~28% of Tile Height (in flex flow, not overlapping content) */
+/* Premium Player Ownership Color Band — full inner width, flush with the
+   bottom edge of the tile (no bottom padding gap). Kept in flex flow so it
+   reserves space and never overlaps the property name/price. ~28% of tile
+   height, owner's exact color, clipped to the tile's rounded bottom corners. */
 .tile-owner-indicator {
   position: relative;
   display: block;
@@ -269,6 +272,8 @@
   height: 28%;
   min-height: 12px;
   flex-shrink: 0;
+  margin: 0;
+  border-radius: 0;
   border-bottom-left-radius: 7px;
   border-bottom-right-radius: 7px;
   pointer-events: none;
@@ -284,8 +289,8 @@
   animation: ownerBandPulse 0.6s ease-out;
 }
 @keyframes ownerBandPulse {
-  0% { box-shadow: 0 0 0 0 rgba(146, 92, 255, 0.45); }
-  60% { box-shadow: 0 0 0 4px rgba(146, 92, 255, 0.18); }
+  0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.45); }
+  60% { box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.18); }
   100% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 -1px 0 rgba(0, 0, 0, 0.18); }
 }
 
@@ -396,8 +401,8 @@
   grid-column: 2 / 11;
   grid-row: 2 / 11;
   background:
-    radial-gradient(circle at 50% 32%, rgba(146, 92, 255, 0.10), transparent 62%),
-    rgba(146, 92, 255, 0.025);
+    radial-gradient(circle at 50% 32%, rgba(59, 130, 246, 0.10), transparent 62%),
+    rgba(59, 130, 246, 0.025);
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
   display: flex;
@@ -659,11 +664,11 @@
   width: clamp(38px, 4.5vw, 52px);
   height: clamp(38px, 4.5vw, 52px);
   border-radius: 11px;
-  background: linear-gradient(145deg, #F5F3FF 0%, #C6A9FF 100%);
+  background: linear-gradient(145deg, #F8FAFC 0%, #60A5FA 100%);
   box-shadow:
-    inset -3px -4px 8px rgba(84, 39, 168, 0.22),
+    inset -3px -4px 8px rgba(37, 99, 235, 0.22),
     0 6px 16px rgba(5, 7, 20, 0.40),
-    0 0 14px rgba(146, 92, 255, 0.32);
+    0 0 14px rgba(59, 130, 246, 0.32);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
@@ -726,15 +731,15 @@
   letter-spacing: 0.03em;
   border-radius: 12px;
   gap: 10px;
-  background: linear-gradient(135deg, #5427A8 0%, #315BDA 55%, #925CFF 100%);
-  color: #F5F3FF;
-  border: 1px solid rgba(198, 169, 255, 0.42);
-  box-shadow: 0 6px 20px rgba(84, 39, 168, 0.42), 0 0 18px rgba(146, 92, 255, 0.32);
+  background: linear-gradient(135deg, #2563EB 0%, #3B82F6 55%, #60A5FA 100%);
+  color: #F8FAFC;
+  border: 1px solid rgba(96, 165, 250, 0.42);
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.42), 0 0 18px rgba(59, 130, 246, 0.32);
   text-shadow: 0 1px 2px rgba(5, 7, 20, 0.55);
 }
 .btn-roll-dice:not(:disabled):hover {
-  background: linear-gradient(135deg, #6933C4 0%, #3D6BED 55%, #A26BFF 100%);
-  box-shadow: 0 8px 26px rgba(146, 92, 255, 0.55), 0 0 24px rgba(146, 92, 255, 0.42);
+  background: linear-gradient(135deg, #2F6BF0 0%, #4A90F7 55%, #74B3FC 100%);
+  box-shadow: 0 8px 26px rgba(59, 130, 246, 0.55), 0 0 24px rgba(59, 130, 246, 0.42);
   transform: translateY(-1px);
 }
 
@@ -787,7 +792,7 @@
   opacity: 0.85;
 }
 
-/* Premium 3D Shoe-Shaped Player Token Overlay */
+/* Premium 😎 Emoji Player Token Overlay */
 .token-overlay-layer {
   position: absolute;
   inset: 0;
@@ -807,33 +812,59 @@
               width 0.18s ease, height 0.18s ease;
 }
 
-/* Premium shoe token — drop-shadow for depth */
-.board-player-token.shoe-token {
-  filter: drop-shadow(0 3px 6px rgba(5, 7, 20, 0.55));
-}
-
-.board-player-token.shoe-token .shoe-token-svg {
-  display: block;
-}
-
-.board-player-token.shoe-token.fallback-pos {
+.board-player-token.fallback-pos {
   transform: translate(-50%, -50%);
 }
 
-/* Compact shoe when 3+ players share a tile */
-.board-player-token.shoe-token.compact-token {
-  filter: drop-shadow(0 2px 4px rgba(5, 7, 20, 0.5));
+/* Emoji token — colored ring + dark inner disc for max contrast on every player color */
+.emoji-player-token {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.18), transparent 60%),
+    #0B1220;
+  border: 2.5px solid var(--token-color, #3B82F6);
+  box-shadow:
+    0 3px 7px rgba(4, 8, 20, 0.6),
+    0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 0 9px color-mix(in srgb, var(--token-color, #3B82F6) 55%, transparent);
+  box-sizing: border-box;
+  line-height: 1;
+  user-select: none;
 }
 
-/* Active mover highlight — pulsing aura */
-.board-player-token.shoe-token.active-mover {
-  z-index: 20;
-  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.45)) drop-shadow(0 4px 10px rgba(5, 7, 20, 0.65));
-  animation: shoeTokenPulse 1.6s ease-in-out infinite;
+.emoji-player-token.compact-token {
+  border-width: 2px;
+  box-shadow:
+    0 2px 5px rgba(4, 8, 20, 0.55),
+    0 0 0 1px rgba(0, 0, 0, 0.3),
+    0 0 7px color-mix(in srgb, var(--token-color, #3B82F6) 50%, transparent);
 }
-@keyframes shoeTokenPulse {
-  0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.35)) drop-shadow(0 4px 10px rgba(5, 7, 20, 0.65)); }
-  50% { filter: drop-shadow(0 0 12px rgba(198, 169, 255, 0.65)) drop-shadow(0 4px 12px rgba(5, 7, 20, 0.7)); }
+
+.emoji-player-token-face {
+  display: block;
+  line-height: 1;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI', sans-serif;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
+  transform: translateY(-0.5px);
+}
+
+/* Active mover highlight — pulsing aura in the player's color */
+.board-player-token.active-mover {
+  z-index: 20;
+  animation: emojiTokenPulse 1.6s ease-in-out infinite;
+}
+@keyframes emojiTokenPulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--token-color, #3B82F6) 45%, transparent));
+  }
+  50% {
+    filter: drop-shadow(0 0 11px color-mix(in srgb, var(--token-color, #3B82F6) 80%, transparent));
+  }
 }
 
 /* Mobile-only HUD & Action Dock (hidden on desktop) */

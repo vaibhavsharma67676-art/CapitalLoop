@@ -23,7 +23,7 @@ export function GameOverModal({
         style={{
           padding: 18,
           borderRadius: 14,
-          background: 'linear-gradient(135deg, rgba(124, 77, 255, 0.24), rgba(16, 185, 129, 0.18))',
+          background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.24), rgba(16, 185, 129, 0.18))',
           border: '1px solid var(--border-strong)',
           textAlign: 'center',
           display: 'flex',
