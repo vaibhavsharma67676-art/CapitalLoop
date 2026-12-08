@@ -13,7 +13,7 @@ COPY shared ./shared
 COPY server ./server
 COPY client ./client
 
-RUN npm run build
+RUN rm -rf shared/dist server/dist shared/tsconfig.tsbuildinfo server/tsconfig.tsbuildinfo && npm run build
 
 # Stage 2: Minimal production runtime
 FROM node:20-alpine AS runner
