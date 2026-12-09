@@ -400,6 +400,11 @@ body,
     min-width: 6px;
   }
 
+  .tile-mort-center {
+    font-size: 0.42rem;
+    letter-spacing: 0.03em;
+  }
+
   /* Centered Icons for Treasury, Surprise & Tax on Mobile */
   .tile-middle-emblem {
     width: 15px;
@@ -429,26 +434,18 @@ body,
     font-size: 0.36rem;
   }
 
-  .tile-mortgage-lock {
-    font-size: 0.38rem;
-  }
-
-  .tile-mortgage-label {
-    display: none;
-  }
-
   .house-indicators {
     gap: 1px;
   }
 
   .house-svg {
-    width: 5.5px;
-    height: 5.5px;
+    width: 6.5px;
+    height: 6.5px;
   }
 
   .hotel-svg {
-    width: 9px;
-    height: 7.5px;
+    width: 10.5px;
+    height: 8.5px;
   }
 
   /* Zoomed Tile Clarity (580x580 Mobile Zoom Mode) */
@@ -492,6 +489,10 @@ body,
     min-width: 14px;
   }
 
+  .board-square-wrapper.board-zoomed .tile-mort-center {
+    font-size: 0.64rem;
+  }
+
   .board-square-wrapper.board-zoomed .tile-middle-emblem {
     width: 23px;
     height: 23px;
@@ -505,26 +506,17 @@ body,
     font-size: 0.54rem;
   }
 
-  .board-square-wrapper.board-zoomed .tile-mortgage-lock {
-    font-size: 0.54rem;
-  }
-
-  .board-square-wrapper.board-zoomed .tile-mortgage-label {
-    display: inline;
-    font-size: 0.44rem;
-  }
-
   .board-square-wrapper.board-zoomed .house-svg {
-    width: 9px;
-    height: 9px;
+    width: 10px;
+    height: 10px;
   }
 
   .board-square-wrapper.board-zoomed .hotel-svg {
-    width: 14px;
-    height: 11px;
+    width: 15px;
+    height: 12px;
   }
 
-  /* Clean Mobile Center: Dice Above + Centered-Bottom Live Activity with Clean Margins */
+  /* Clean Mobile Center: Slightly Lower, Bigger Dice + Centered-Bottom Live Activity */
   .desktop-center-actions,
   .desktop-event-slot,
   .center-turn-header,
@@ -534,39 +526,51 @@ body,
 
   .board-center,
   [data-theme='light'] .board-center {
-    padding: 16px 14px 14px;
-    gap: 10px;
+    padding: 18px 14px 12px;
+    gap: 8px;
     align-items: center;
     justify-content: space-between;
   }
 
   .board-square-wrapper.board-zoomed .board-center {
-    padding: 22px 20px 18px;
-    gap: 14px;
+    padding: 26px 20px 18px;
+    gap: 12px;
   }
 
   .center-dice-stage {
     gap: 4px;
-    padding: 4px 0 0;
+    margin-top: 12px;
+    padding: 0;
+  }
+
+  .board-square-wrapper.board-zoomed .center-dice-stage {
+    margin-top: 20px;
   }
 
   .dice-pair {
-    gap: 10px;
+    gap: 13px;
   }
 
   .die-cube {
-    width: 32px;
-    height: 32px;
-    padding: 4.5px;
-    border-radius: 8px;
+    width: 41px;
+    height: 41px;
+    padding: 5.5px;
+    border-radius: 10px;
+  }
+
+  .board-square-wrapper.board-zoomed .die-cube {
+    width: 50px;
+    height: 50px;
+    padding: 7px;
+    border-radius: 11px;
   }
 
   .center-log-box {
     width: 88%;
     margin: auto auto 4px auto;
-    flex: 0 1 60%;
+    flex: 0 1 52%;
     min-height: 0;
-    max-height: 64%;
+    max-height: 56%;
     padding: 5px 6px;
   }
 
@@ -734,6 +738,10 @@ body,
     min-width: 5px;
   }
 
+  .tile-mort-center {
+    font-size: 0.36rem;
+  }
+
   .tile-middle-emblem {
     width: 13px;
     height: 13px;
@@ -748,13 +756,19 @@ body,
   }
 
   .house-svg {
-    width: 5px;
-    height: 5px;
+    width: 5.5px;
+    height: 5.5px;
   }
 
   .hotel-svg {
-    width: 8px;
-    height: 6.5px;
+    width: 9px;
+    height: 7.5px;
+  }
+
+  .die-cube {
+    width: 37px;
+    height: 37px;
+    padding: 5px;
   }
 
   .mobile-action-dock .btn {
