@@ -74,7 +74,7 @@ export const BoardTile = memo(function BoardTile({
         : '';
 
   const ownerLuminance = ownerColor ? luminanceFromHex(ownerColor) : 0.2;
-  const ownerStripTextColor = ownerLuminance > 0.62 ? '#14110d' : '#ffffff';
+  const ownerStripTextColor = ownerLuminance > 0.62 ? '#111111' : '#ffffff';
 
   const tooltipText =
     isStreet
@@ -200,30 +200,32 @@ export const BoardTile = memo(function BoardTile({
       title={tooltipText}
       aria-label={tooltipText}
     >
-      {/* Clipped barely-there beige glass surface with exact 30% outer strip */}
+      {/* Clipped white glassmorphism surface with exact 30% outer strip */}
       <div className="tile-glass-surface">
         <div className="tile-card-inner" data-tile-body={tile.id}>
           {/* Reserve space near center border only when a round badge sits there */}
           {!isSpecialCentered && <div className="tile-flag-spacer" aria-hidden="true" />}
 
-          {/* Full property / tile name */}
+          {/* Full property / tile name (never faded, even when mortgaged) */}
           <div className="tile-name-zone">
             <span className={`tile-name ${nameLengthClass}`}>{fullDisplayName}</span>
           </div>
 
-          {/* Middle zone: centered icon for Treasury/Surprise/Tax, open token gap for properties */}
+          {/* Middle zone: centered icon for special tiles, or token gap (+ bold red MORT. when mortgaged) */}
           {isSpecialCentered ? (
             <div className="tile-special-icon-zone" data-token-safe-zone="true" aria-hidden="true">
               {renderMiddleSpecialIcon()}
             </div>
           ) : (
-            <div className="tile-token-gap" data-token-safe-zone="true" aria-hidden="true" />
+            <div className="tile-token-gap" data-token-safe-zone="true" aria-hidden="true">
+              {mortgaged && <span className="tile-mort-center">MORT.</span>}
+            </div>
           )}
 
           {/* Exact 30% outer-edge ownership / price bar flush to the outer edge */}
           {purchasable && (
             <div
-              className={`tile-outer-strip ${isOwned ? 'tile-outer-owned' : 'tile-outer-unowned'} ${mortgaged ? 'tile-outer-mortgaged' : ''}`}
+              className={`tile-outer-strip ${isOwned ? 'tile-outer-owned' : 'tile-outer-unowned'}`}
               style={
                 isOwned && ownerColor
                   ? {
@@ -235,13 +237,6 @@ export const BoardTile = memo(function BoardTile({
             >
               {!isOwned ? (
                 <span className="tile-outer-price">${tile.price}</span>
-              ) : mortgaged ? (
-                <span className="tile-mortgage-indicator" title="Mortgaged">
-                  <span className="tile-mortgage-lock" aria-hidden="true">
-                    🔒
-                  </span>
-                  <span className="tile-mortgage-label">MORT</span>
-                </span>
               ) : houses > 0 ? (
                 <span className="tile-buildings-wrap">
                   <HouseIndicators houses={houses} />
