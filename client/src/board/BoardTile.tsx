@@ -55,6 +55,9 @@ export const BoardTile = memo(function BoardTile({
   const isUtility = tile.type === 'UTILITY';
   const isTransit = tile.type === 'TRANSIT';
   const isTax = tile.type === 'TAX';
+  const isChance = tile.type === 'CHANCE';
+  const isCommunity = tile.type === 'COMMUNITY';
+  const isSpecialCentered = isChance || isCommunity || isTax;
   const hasHotel = houses >= HOTEL_LEVEL;
 
   const tileStyle: CSSProperties = {
@@ -70,8 +73,8 @@ export const BoardTile = memo(function BoardTile({
         ? 'tile-name-long'
         : '';
 
-  const ownerLuminance = ownerColor ? luminanceFromHex(ownerColor) : 1;
-  const ownerStripTextColor = ownerLuminance > 0.56 ? '#1f1810' : '#fffdf8';
+  const ownerLuminance = ownerColor ? luminanceFromHex(ownerColor) : 0.2;
+  const ownerStripTextColor = ownerLuminance > 0.62 ? '#14110d' : '#ffffff';
 
   const tooltipText =
     isStreet
@@ -80,7 +83,10 @@ export const BoardTile = memo(function BoardTile({
         ? `${tile.name} — $${tile.price}${ownerName ? ` • Owned by ${ownerName}` : ' • Unowned'}${mortgaged ? ' [MORTGAGED]' : ''}`
         : tile.name;
 
+  // Round flags & transit/utility emblems stay anchored on the center border
   const renderCenterBadge = () => {
+    if (isSpecialCentered) return null;
+
     if (isStreet) {
       if (tile.brandKey) {
         return (
@@ -89,7 +95,7 @@ export const BoardTile = memo(function BoardTile({
               brandKey={tile.brandKey}
               brandColor={tile.brandColor}
               badgeCode={tile.badgeCode}
-              size={15}
+              size={18}
               className="brand-logo-svg tile-brand-logo"
             />
           </span>
@@ -101,7 +107,8 @@ export const BoardTile = memo(function BoardTile({
             <CountryFlag
               code={tile.countryCode}
               countryName={tile.country}
-              size={22}
+              size={28}
+              circular
               className="country-flag-svg tile-flag-circle"
             />
           </span>
@@ -109,7 +116,7 @@ export const BoardTile = memo(function BoardTile({
       }
       return (
         <span className="tile-center-badge tile-center-badge-glass" aria-hidden="true">
-          <TileCategoryIcon kind={tile.iconKind} size={12} />
+          <TileCategoryIcon kind={tile.iconKind} size={14} />
         </span>
       );
     }
@@ -122,11 +129,11 @@ export const BoardTile = memo(function BoardTile({
               brandKey={tile.brandKey}
               brandColor={tile.brandColor}
               badgeCode={tile.badgeCode}
-              size={15}
+              size={18}
               className="brand-logo-svg tile-brand-logo"
             />
           ) : (
-            <PlaneIcon size={12} />
+            <PlaneIcon size={14} />
           )}
         </span>
       );
@@ -140,42 +147,44 @@ export const BoardTile = memo(function BoardTile({
               brandKey={tile.brandKey}
               brandColor={tile.brandColor}
               badgeCode={tile.badgeCode}
-              size={15}
+              size={18}
               className="brand-logo-svg tile-brand-logo"
             />
           ) : tile.utilityKind === 'ELECTRIC' ? (
-            <SolarSunIcon size={12} />
+            <SolarSunIcon size={14} />
           ) : (
-            <WaterDropIcon size={12} />
+            <WaterDropIcon size={14} />
           )}
         </span>
       );
     }
 
-    if (tile.type === 'CHANCE') {
+    return null;
+  };
+
+  // Treasury, Surprise, and Tax tiles show their main icon right in the middle
+  const renderMiddleSpecialIcon = () => {
+    if (isCommunity) {
       return (
-        <span className="tile-center-badge tile-center-badge-glass tile-badge-chance" aria-hidden="true">
-          ?
+        <span className="tile-middle-emblem tile-middle-treasury">
+          <ChestIcon size={20} className="tile-special-chest-svg" />
         </span>
       );
     }
-
-    if (tile.type === 'COMMUNITY') {
+    if (isChance) {
       return (
-        <span className="tile-center-badge tile-center-badge-glass" aria-hidden="true">
-          <ChestIcon size={13} className="tile-chest-svg" />
+        <span className="tile-middle-emblem tile-middle-surprise">
+          <span className="tile-middle-glyph">?</span>
         </span>
       );
     }
-
     if (isTax) {
       return (
-        <span className="tile-center-badge tile-center-badge-glass tile-badge-tax" aria-hidden="true">
-          %
+        <span className="tile-middle-emblem tile-middle-tax">
+          <span className="tile-middle-glyph">%</span>
         </span>
       );
     }
-
     return null;
   };
 
@@ -185,27 +194,33 @@ export const BoardTile = memo(function BoardTile({
       data-tile-id={tile.id}
       data-owned={isOwned ? 'true' : 'false'}
       data-tile-edge={edge}
-      className={`board-tile tile-edge-${edge} ${isOwned ? 'tile-owned' : ''} ${mortgaged ? 'mortgaged' : ''}`}
+      className={`board-tile tile-edge-${edge} ${isSpecialCentered ? 'tile-special-centered' : ''} ${isOwned ? 'tile-owned' : ''} ${mortgaged ? 'mortgaged' : ''}`}
       style={tileStyle}
       onClick={() => onInspect(tile.id)}
       title={tooltipText}
       aria-label={tooltipText}
     >
-      {/* Clipped beige glassmorphism surface with exact 20% outer strip */}
+      {/* Clipped barely-there beige glass surface with exact 30% outer strip */}
       <div className="tile-glass-surface">
         <div className="tile-card-inner" data-tile-body={tile.id}>
-          {/* Reserves space directly at the center border under the round flag */}
-          <div className="tile-flag-spacer" aria-hidden="true" />
+          {/* Reserve space near center border only when a round badge sits there */}
+          {!isSpecialCentered && <div className="tile-flag-spacer" aria-hidden="true" />}
 
-          {/* Full property name directly below the center-border flag */}
+          {/* Full property / tile name */}
           <div className="tile-name-zone">
             <span className={`tile-name ${nameLengthClass}`}>{fullDisplayName}</span>
           </div>
 
-          {/* Dedicated gap between property name & 20% outer strip for player tokens */}
-          <div className="tile-token-gap" data-token-safe-zone="true" aria-hidden="true" />
+          {/* Middle zone: centered icon for Treasury/Surprise/Tax, open token gap for properties */}
+          {isSpecialCentered ? (
+            <div className="tile-special-icon-zone" data-token-safe-zone="true" aria-hidden="true">
+              {renderMiddleSpecialIcon()}
+            </div>
+          ) : (
+            <div className="tile-token-gap" data-token-safe-zone="true" aria-hidden="true" />
+          )}
 
-          {/* Exact 20% outer-edge ownership / price bar */}
+          {/* Exact 30% outer-edge ownership / price bar flush to the outer edge */}
           {purchasable && (
             <div
               className={`tile-outer-strip ${isOwned ? 'tile-outer-owned' : 'tile-outer-unowned'} ${mortgaged ? 'tile-outer-mortgaged' : ''}`}
@@ -245,7 +260,7 @@ export const BoardTile = memo(function BoardTile({
         </div>
       </div>
 
-      {/* Round country flag / badge anchored cleanly on the center border */}
+      {/* Round country flag / transit / utility badge anchored on the center border */}
       {renderCenterBadge()}
     </button>
   );
