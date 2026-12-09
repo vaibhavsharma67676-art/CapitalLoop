@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /
+Allow: /leaderboard
+Allow: /how-to-play
+Allow: /rules
+Allow: /faq
+Allow: /privacy
+Allow: /terms
+Allow: /about
+Allow: /contact
+Allow: /disclaimer
+
+# Private room codes (/join/:code, /room/:code) are intentionally not crawled
+# because each one is a transient, non-indexable game session.
+Disallow: /join/
+Disallow: /room/
+Disallow: /profile
+
+Sitemap: https://capitalloop.game/sitemap.xml
