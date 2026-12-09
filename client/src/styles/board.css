@@ -1,11 +1,11 @@
 /* ============================================================================
-   CAPITALLOOP — Ultra-Light Barely-There Beige Glassmorphism Board
-   • Low-glare faint beige frosted glassmorphism (high font & ownership contrast)
+   CAPITALLOOP — Clean White Glassmorphism Board
+   • Crisp white frosted glassmorphism surface across all themes
    • Medium-size round country flags anchored on the CENTER border
    • Treasury, Surprise & Tax icons centered right inside their tiles
-   • Native flex orientation (zero right/left edge gap on any screen ratio)
+   • Bold red "MORT." centered inside mortgaged tiles (zero name fading)
    • Vibrant 30% outer-edge ownership / price strip flush to pixel 0
-   • Center-bottom Live Activity panel with clean breathing margins
+   • Solid black house & hotel icons + bigger, lower-positioned white dice
    ============================================================================ */
 
 .board-zoom-viewport {
@@ -20,47 +20,49 @@
   container-type: size;
 }
 
-/* Barely-there faint beige glassmorphism board (Dark / Default — zero glare) */
+/* Uniform Clean White Glassmorphism Board Surface */
 .board-square-wrapper,
 [data-theme='dark'] .board-square-wrapper,
+[data-theme='light'] .board-square-wrapper,
 .board-square-wrapper.board-style-corporate,
-.board-square-wrapper.board-style-luxury {
-  --text-primary: #f6f1e7;
-  --text-secondary: #cfc5b4;
-  --text-muted: #a99e8c;
-  --bg-surface: rgba(34, 30, 25, 0.56);
-  --border-subtle: rgba(236, 224, 204, 0.14);
-  --glass-banner-bg: rgba(30, 26, 22, 0.84);
-  --glass-meta-bg: rgba(236, 224, 204, 0.10);
+[data-theme='light'] .board-square-wrapper.board-style-corporate,
+.board-square-wrapper.board-style-luxury,
+[data-theme='light'] .board-square-wrapper.board-style-luxury {
+  --text-primary: #111827;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --bg-surface: rgba(255, 255, 255, 0.86);
+  --border-subtle: rgba(15, 23, 42, 0.12);
+  --glass-banner-bg: rgba(255, 255, 255, 0.94);
+  --glass-meta-bg: rgba(15, 23, 42, 0.06);
   --glass-blur: blur(12px);
 
-  --beige-tile-bg: linear-gradient(
+  --board-tile-bg: linear-gradient(
     160deg,
-    rgba(242, 232, 214, 0.11) 0%,
-    rgba(222, 208, 186, 0.05) 100%
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(248, 250, 252, 0.80) 100%
   );
-  --beige-tile-border: rgba(242, 232, 214, 0.18);
-  --beige-tile-border-hover: rgba(242, 232, 214, 0.42);
-  --beige-tile-shadow:
-    inset 0 1px 0 rgba(255, 250, 240, 0.12),
-    0 2px 8px rgba(0, 0, 0, 0.28);
-  --beige-tile-shadow-hover:
-    inset 0 1px 0 rgba(255, 250, 240, 0.22),
-    0 5px 16px rgba(0, 0, 0, 0.42);
-  --beige-strip-unowned-bg: rgba(236, 224, 204, 0.11);
-  --beige-strip-unowned-text: #f3ecdf;
-  --beige-strip-divider: rgba(242, 232, 214, 0.18);
-  --beige-name-color: #f9f5ee;
-  --beige-name-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
-  --beige-badge-bg: linear-gradient(150deg, rgba(44, 39, 32, 0.94), rgba(26, 23, 19, 0.94));
-  --beige-badge-border: rgba(242, 232, 214, 0.52);
-  --beige-badge-ink: #f5efe4;
-  --beige-center-bg: linear-gradient(
+  --board-tile-border: rgba(15, 23, 42, 0.14);
+  --board-tile-border-hover: rgba(15, 23, 42, 0.36);
+  --board-tile-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 2px 6px rgba(15, 23, 42, 0.07);
+  --board-tile-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 5px 14px rgba(15, 23, 42, 0.14);
+  --board-strip-unowned-bg: rgba(15, 23, 42, 0.065);
+  --board-strip-unowned-text: #0f172a;
+  --board-strip-divider: rgba(15, 23, 42, 0.12);
+  --board-name-color: #0f172a;
+  --board-badge-bg: linear-gradient(150deg, #ffffff, #f1f5f9);
+  --board-badge-border: #ffffff;
+  --board-badge-ink: #0f172a;
+  --board-center-bg: linear-gradient(
     160deg,
-    rgba(240, 229, 210, 0.055) 0%,
-    rgba(222, 208, 184, 0.025) 100%
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(248, 250, 252, 0.72) 100%
   );
-  --beige-log-bg: rgba(20, 18, 15, 0.56);
+  --board-log-bg: rgba(255, 255, 255, 0.90);
 
   position: relative;
   width: min(100cqw, 100cqh, 980px);
@@ -70,61 +72,16 @@
   min-width: 260px;
   min-height: 260px;
   background:
-    radial-gradient(circle at 20% 15%, rgba(238, 226, 204, 0.08), transparent 54%),
-    radial-gradient(circle at 82% 86%, rgba(212, 196, 168, 0.06), transparent 56%),
-    linear-gradient(150deg, rgba(28, 25, 21, 0.96) 0%, rgba(19, 17, 14, 0.98) 100%);
-  border: 1.5px solid rgba(242, 232, 214, 0.18);
+    radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.95), transparent 55%),
+    radial-gradient(circle at 82% 86%, rgba(226, 232, 240, 0.55), transparent 58%),
+    linear-gradient(150deg, #ffffff 0%, #f4f6f9 55%, #ebeff4 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
   border-radius: 18px;
   overflow: hidden;
   box-shadow:
-    0 18px 44px rgba(0, 0, 0, 0.52),
-    inset 0 1px 0 rgba(255, 250, 240, 0.10);
+    0 18px 44px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
   flex-shrink: 0;
-}
-
-/* Light theme — ultra-soft, barely-there beige mist (never bright/glaring) */
-[data-theme='light'] .board-square-wrapper,
-[data-theme='light'] .board-square-wrapper.board-style-corporate,
-[data-theme='light'] .board-square-wrapper.board-style-luxury {
-  --text-primary: #1c1712;
-  --text-secondary: #4e4336;
-  --text-muted: #706353;
-  --bg-surface: rgba(246, 243, 237, 0.72);
-  --border-subtle: rgba(132, 118, 98, 0.22);
-  --glass-banner-bg: rgba(247, 244, 238, 0.92);
-  --glass-meta-bg: rgba(154, 138, 114, 0.12);
-
-  --beige-tile-bg: linear-gradient(
-    160deg,
-    rgba(244, 240, 233, 0.55) 0%,
-    rgba(232, 226, 216, 0.36) 100%
-  );
-  --beige-tile-border: rgba(145, 132, 112, 0.28);
-  --beige-tile-border-hover: rgba(120, 104, 82, 0.55);
-  --beige-tile-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.65),
-    0 2px 6px rgba(60, 50, 36, 0.08);
-  --beige-tile-shadow-hover:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 4px 14px rgba(60, 50, 36, 0.14);
-  --beige-strip-unowned-bg: rgba(164, 150, 128, 0.18);
-  --beige-strip-unowned-text: #1c1712;
-  --beige-strip-divider: rgba(145, 132, 112, 0.26);
-  --beige-name-color: #19140f;
-  --beige-name-shadow: none;
-  --beige-badge-bg: linear-gradient(150deg, rgba(248, 245, 239, 0.96), rgba(235, 229, 218, 0.94));
-  --beige-badge-border: rgba(138, 122, 98, 0.45);
-  --beige-badge-ink: #2a2117;
-  --beige-center-bg: linear-gradient(
-    160deg,
-    rgba(245, 242, 236, 0.52) 0%,
-    rgba(234, 228, 218, 0.36) 100%
-  );
-  --beige-log-bg: rgba(248, 245, 240, 0.72);
-
-  background: linear-gradient(150deg, #e9e4db 0%, #e1dbd0 100%);
-  border-color: rgba(145, 132, 112, 0.34);
-  box-shadow: 0 14px 36px rgba(52, 42, 28, 0.14);
 }
 
 /* 11x11 Monopoly Grid — minmax(0, ...) locks exact symmetry on all 4 sides */
@@ -141,7 +98,7 @@
 }
 
 /* ============================================================================
-   Property Tiles — Subtle Barely-There Beige Glassmorphism
+   Property Tiles — White Glassmorphism
    overflow: visible keeps center-border round flags crisp & unclipped
    ============================================================================ */
 .board-tile {
@@ -173,25 +130,21 @@
   height: 100%;
   border-radius: inherit;
   overflow: hidden;
-  background: var(--beige-tile-bg);
+  background: var(--board-tile-bg);
   backdrop-filter: blur(12px) saturate(110%);
   -webkit-backdrop-filter: blur(12px) saturate(110%);
-  border: 1px solid var(--beige-tile-border);
-  box-shadow: var(--beige-tile-shadow);
+  border: 1px solid var(--board-tile-border);
+  box-shadow: var(--board-tile-shadow);
   transition: border-color 0.18s ease, box-shadow 0.2s ease;
 }
 
 .board-tile:hover .tile-glass-surface {
-  border-color: var(--beige-tile-border-hover);
-  box-shadow: var(--beige-tile-shadow-hover);
+  border-color: var(--board-tile-border-hover);
+  box-shadow: var(--board-tile-shadow-hover);
 }
 
 /* ============================================================================
    Native 4-Side Flex Layout (Guaranteed 0px Outer Edge Alignment on All Sides)
-   • Bottom edge: column         -> [Center: flag-spacer] -> name -> gap -> [Outer Bottom: 30% strip]
-   • Top edge:    column-reverse -> [Outer Top: 30% strip] -> gap -> name -> [Center: flag-spacer]
-   • Left edge:   row-reverse    -> [Outer Left: 30% strip] -> gap -> name -> [Center: flag-spacer]
-   • Right edge:  row            -> [Center: flag-spacer] -> name -> gap -> [Outer Right: 30% strip]
    ============================================================================ */
 .tile-card-inner {
   position: absolute;
@@ -228,7 +181,7 @@
   height: 100%;
 }
 
-/* Full Property Name Zone (zero truncation) */
+/* Full Property Name Zone (zero truncation, zero fade on mortgage) */
 .tile-name-zone {
   flex: 0 0 auto;
   width: 100%;
@@ -271,8 +224,7 @@
   font-size: clamp(0.47rem, 0.72vw, 0.73rem);
   font-weight: 800;
   line-height: 1.08;
-  color: var(--beige-name-color);
-  text-shadow: var(--beige-name-shadow);
+  color: var(--board-name-color);
   white-space: normal;
   word-break: normal;
   overflow-wrap: break-word;
@@ -304,11 +256,14 @@
   transform: rotate(180deg);
 }
 
-/* Dedicated Token Gap between Property Name & 30% Outer Strip */
+/* Dedicated Token Gap between Property Name & 30% Outer Strip (+ Centered Red MORT.) */
 .tile-token-gap {
   flex: 1 1 auto;
   width: 100%;
   min-height: clamp(10px, 1.5vw, 22px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   pointer-events: none;
 }
 
@@ -318,6 +273,29 @@
   height: 100%;
   min-height: 0;
   min-width: clamp(10px, 1.5vw, 22px);
+}
+
+/* Bold Red "MORT." Indicator in the Middle of Mortgaged Tiles */
+.tile-mort-center {
+  display: inline-block;
+  font-size: clamp(0.5rem, 0.74vw, 0.76rem);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  color: #dc2626;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.tile-edge-left .tile-mort-center {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+}
+
+.tile-edge-right .tile-mort-center {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
 }
 
 /* Centered Icon Zone for Treasury, Surprise, Income Tax & Luxury Tax */
@@ -340,15 +318,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(242, 232, 214, 0.12);
-  border: 1px solid rgba(242, 232, 214, 0.24);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
-}
-
-[data-theme='light'] .tile-middle-emblem {
-  background: rgba(154, 138, 114, 0.14);
-  border-color: rgba(138, 122, 98, 0.30);
-  box-shadow: 0 1px 4px rgba(60, 48, 30, 0.12);
+  background: rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.10);
 }
 
 .tile-special-chest-svg {
@@ -364,24 +336,15 @@
 }
 
 .tile-middle-surprise .tile-middle-glyph {
-  color: #fbbf24;
-}
-
-[data-theme='light'] .tile-middle-surprise .tile-middle-glyph {
-  color: #b45309;
+  color: #d97706;
 }
 
 .tile-middle-tax .tile-middle-glyph {
-  color: #fb7185;
-}
-
-[data-theme='light'] .tile-middle-tax .tile-middle-glyph {
-  color: #be123c;
+  color: #dc2626;
 }
 
 /* ============================================================================
    Exact 30% Outer-Edge Ownership / Price Strip (0px Flush to Outer Edge)
-   Rich, punchy, high-contrast colors so ownership pops immediately
    ============================================================================ */
 .tile-outer-strip {
   flex: 0 0 30%;
@@ -403,32 +366,32 @@
 }
 
 .tile-outer-unowned {
-  background: var(--beige-strip-unowned-bg);
-  color: var(--beige-strip-unowned-text);
-  border-top: 1px solid var(--beige-strip-divider);
+  background: var(--board-strip-unowned-bg);
+  color: var(--board-strip-unowned-text);
+  border-top: 1px solid var(--board-strip-divider);
 }
 
 .tile-edge-top .tile-outer-unowned {
   border-top: none;
-  border-bottom: 1px solid var(--beige-strip-divider);
+  border-bottom: 1px solid var(--board-strip-divider);
 }
 
 .tile-edge-left .tile-outer-unowned {
   border-top: none;
-  border-right: 1px solid var(--beige-strip-divider);
+  border-right: 1px solid var(--board-strip-divider);
 }
 
 .tile-edge-right .tile-outer-unowned {
   border-top: none;
-  border-left: 1px solid var(--beige-strip-divider);
+  border-left: 1px solid var(--board-strip-divider);
 }
 
-/* Owned state: richer, brighter/deeper vivid saturation */
+/* Owned state: vivid, crisp saturation against white glass */
 .tile-outer-owned {
-  filter: saturate(1.32) contrast(1.08) brightness(1.04);
+  filter: saturate(1.24) contrast(1.06);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
-    inset 0 -2px 6px rgba(0, 0, 0, 0.26);
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 4px rgba(0, 0, 0, 0.18);
 }
 
 .tile-outer-price {
@@ -463,50 +426,6 @@
   height: 100%;
 }
 
-/* Mortgaged treatment */
-.tile-outer-mortgaged {
-  filter: saturate(0.42) brightness(0.72);
-  background-image: repeating-linear-gradient(
-    45deg,
-    rgba(0, 0, 0, 0.26) 0px,
-    rgba(0, 0, 0, 0.26) 5px,
-    rgba(0, 0, 0, 0) 5px,
-    rgba(0, 0, 0, 0) 10px
-  );
-}
-
-.tile-mortgage-indicator {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-}
-
-.tile-edge-left .tile-mortgage-indicator {
-  writing-mode: vertical-rl;
-}
-
-.tile-edge-right .tile-mortgage-indicator {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-}
-
-.tile-mortgage-lock {
-  font-size: clamp(0.48rem, 0.65vw, 0.65rem);
-  line-height: 1;
-}
-
-.tile-mortgage-label {
-  font-size: clamp(0.38rem, 0.5vw, 0.52rem);
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: #fff5f5;
-}
-
-.board-tile.mortgaged .tile-name-zone {
-  opacity: 0.56;
-}
-
 /* ============================================================================
    Medium-Size Round Country Flags & Badges Anchored on the CENTER Border
    ============================================================================ */
@@ -521,19 +440,19 @@
   justify-content: center;
   pointer-events: none;
   overflow: hidden;
-  border: 2px solid var(--beige-badge-border);
+  border: 2px solid var(--board-badge-border);
   box-shadow:
-    0 2px 7px rgba(0, 0, 0, 0.44),
-    0 0 0 1px rgba(0, 0, 0, 0.22);
+    0 2px 6px rgba(15, 23, 42, 0.28),
+    0 0 0 1px rgba(15, 23, 42, 0.14);
 }
 
 .tile-center-badge-flag {
-  background: #1d1914;
+  background: #ffffff;
 }
 
 .tile-center-badge-glass {
-  background: var(--beige-badge-bg);
-  color: var(--beige-badge-ink);
+  background: var(--board-badge-bg);
+  color: var(--board-badge-ink);
   font-size: clamp(0.68rem, 0.9vw, 0.9rem);
   font-weight: 900;
   line-height: 1;
@@ -582,7 +501,7 @@
   height: 78%;
 }
 
-/* Progressive SVG House (1..4) & Hotel (1) Indicators inside 30% strip */
+/* Solid Black SVG House (1..4) & Hotel (1) Indicators inside 30% strip */
 .house-indicators {
   display: inline-flex;
   align-items: center;
@@ -599,31 +518,31 @@
 }
 
 .house-svg {
-  width: clamp(8px, 1.05vw, 13px);
-  height: clamp(8px, 1.05vw, 13px);
+  width: clamp(9px, 1.1vw, 14px);
+  height: clamp(9px, 1.1vw, 14px);
   flex: 0 1 auto;
 }
 
 .hotel-svg {
-  width: clamp(11px, 1.4vw, 17px);
-  height: clamp(10px, 1.2vw, 15px);
+  width: clamp(12px, 1.45vw, 18px);
+  height: clamp(10.5px, 1.25vw, 15.5px);
   flex: 0 1 auto;
 }
 
 /* ============================================================================
-   Corner Tiles — Matching Ultra-Light Beige Glassmorphism
+   Corner Tiles — Matching White Glassmorphism
    ============================================================================ */
 .corner-tile {
   position: relative;
   z-index: 3;
   min-width: 0;
   min-height: 0;
-  background: var(--beige-tile-bg);
+  background: var(--board-tile-bg);
   backdrop-filter: blur(12px) saturate(110%);
   -webkit-backdrop-filter: blur(12px) saturate(110%);
   border-radius: 9px;
-  border: 1px solid var(--beige-tile-border);
-  box-shadow: var(--beige-tile-shadow);
+  border: 1px solid var(--board-tile-border);
+  box-shadow: var(--board-tile-shadow);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -652,11 +571,6 @@
 
 .corner-start .corner-label,
 .corner-arrow {
-  color: #4ade80;
-}
-
-[data-theme='light'] .corner-start .corner-label,
-[data-theme='light'] .corner-arrow {
   color: #15803d;
 }
 
@@ -674,30 +588,25 @@
 .corner-vacation-pot {
   font-size: clamp(0.46rem, 0.62vw, 0.64rem);
   font-weight: 800;
-  color: #fbbf24;
+  color: #b45309;
   background: rgba(245, 158, 11, 0.16);
   padding: 1px 6px;
   border-radius: 999px;
 }
 
-[data-theme='light'] .corner-vacation-pot {
-  color: #9a5b08;
-  background: rgba(217, 119, 6, 0.15);
-}
-
 /* ============================================================================
-   Center Board Canvas — Subtle Frosted Glass + Centered-Bottom Live Activity
+   Center Board Canvas — White Frosted Glass + Lower/Larger Dice + Bottom Log
    ============================================================================ */
 .board-center,
 [data-theme='light'] .board-center {
   grid-column: 2 / 11;
   grid-row: 2 / 11;
   z-index: 1;
-  background: var(--beige-center-bg);
+  background: var(--board-center-bg);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border-subtle);
-  box-shadow: inset 0 1px 0 rgba(255, 250, 240, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
   border-radius: 12px;
   display: flex;
   flex-direction: column;
@@ -750,18 +659,15 @@
 .timer-pill {
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(236, 224, 204, 0.14);
+  background: rgba(15, 23, 42, 0.08);
   color: var(--text-primary);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
-.timer-pill.urgent {
-  background: rgba(220, 38, 38, 0.22);
-  color: #fb7185;
-}
-
+.timer-pill.urgent,
 [data-theme='light'] .timer-pill.urgent {
+  background: rgba(220, 38, 38, 0.16);
   color: #b91c1c;
 }
 
@@ -785,7 +691,7 @@
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--border-subtle);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
   animation: bannerSlideIn 0.22s ease-out;
 }
 
@@ -801,19 +707,19 @@
 }
 
 .inline-event-banner.event-chance {
-  border-left: 3.5px solid #f59e0b;
-}
-.inline-event-banner.event-community {
   border-left: 3.5px solid #d97706;
 }
+.inline-event-banner.event-community {
+  border-left: 3.5px solid #b45309;
+}
 .inline-event-banner.event-tax {
-  border-left: 3.5px solid #fb7185;
+  border-left: 3.5px solid #dc2626;
 }
 .inline-event-banner.event-jail {
-  border-left: 3.5px solid #94a3b8;
+  border-left: 3.5px solid #64748b;
 }
 .inline-event-banner.event-vacation {
-  border-left: 3.5px solid #22c55e;
+  border-left: 3.5px solid #15803d;
 }
 
 .inline-event-icon {
@@ -831,13 +737,13 @@
 .event-chance-mark {
   font-size: 1.15rem;
   font-weight: 900;
-  color: #fbbf24;
+  color: #d97706;
   line-height: 1;
 }
 .event-tax-mark {
   font-size: 0.95rem;
   font-weight: 900;
-  color: #fb7185;
+  color: #dc2626;
   line-height: 1;
 }
 
@@ -893,14 +799,15 @@
   height: 24px;
 }
 
-/* Central Dice Stage + Side Emblems */
+/* Central Dice Stage — shifted slightly lower & larger */
 .center-dice-stage {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-shrink: 0;
   width: 100%;
+  margin-top: clamp(10px, 1.8vw, 22px);
   padding: 2px 0;
 }
 
@@ -908,7 +815,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(12px, 2vw, 26px);
+  gap: clamp(14px, 2.2vw, 28px);
   width: 100%;
 }
 
@@ -918,7 +825,7 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  opacity: 0.38;
+  opacity: 0.42;
   pointer-events: none;
   user-select: none;
   min-width: 44px;
@@ -937,41 +844,38 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .dice-doubles-badge {
-  background: rgba(34, 197, 94, 0.18);
-  color: #4ade80;
-}
-
-[data-theme='light'] .dice-doubles-badge {
+  background: rgba(21, 128, 61, 0.14);
   color: #15803d;
 }
 
-/* White Dice Design with Smooth Roll Animation */
+/* Larger Crisp White Dice with Clear Elevation on White Board */
 .dice-pair {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 16px;
 }
 
 .die-cube {
-  width: clamp(38px, 4.5vw, 52px);
-  height: clamp(38px, 4.5vw, 52px);
-  border-radius: 12px;
-  background: linear-gradient(145deg, #ffffff 0%, #f3efe6 100%);
+  width: clamp(46px, 5.2vw, 62px);
+  height: clamp(46px, 5.2vw, 62px);
+  border-radius: 13px;
+  background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
+  border: 1px solid rgba(15, 23, 42, 0.16);
   box-shadow:
     inset -3px -4px 8px rgba(15, 23, 42, 0.10),
-    inset 3px 3px 6px rgba(255, 255, 255, 0.92),
-    0 6px 16px rgba(0, 0, 0, 0.36),
-    0 0 0 1px rgba(255, 255, 255, 0.18);
+    inset 3px 3px 6px rgba(255, 255, 255, 1),
+    0 8px 18px rgba(15, 23, 42, 0.22),
+    0 2px 5px rgba(15, 23, 42, 0.14);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
-  padding: 7px;
-  gap: 3px;
+  padding: 8px;
+  gap: 3.5px;
   transform: rotate(-4deg);
   transition: transform 0.2s ease;
 }
@@ -1015,11 +919,11 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: #171410;
+  background: #111827;
   align-self: center;
   justify-self: center;
-  max-width: 9px;
-  max-height: 9px;
+  max-width: 10px;
+  max-height: 10px;
   box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35);
 }
 
@@ -1052,12 +956,12 @@
   background: linear-gradient(135deg, #b45309 0%, #d97706 55%, #f59e0b 100%);
   color: #fffbf2;
   border: 1px solid rgba(255, 245, 225, 0.35);
-  box-shadow: 0 6px 20px rgba(217, 119, 6, 0.38);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 6px 20px rgba(217, 119, 6, 0.34);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 .btn-roll-dice:not(:disabled):hover {
   background: linear-gradient(135deg, #c2410c 0%, #ea580c 55%, #f97316 100%);
-  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.48);
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.44);
   transform: translateY(-1px);
 }
 
@@ -1081,19 +985,19 @@
 .center-log-box {
   width: 88%;
   margin: auto auto 6px auto;
-  flex: 0 1 48%;
+  flex: 0 1 46%;
   min-height: 80px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--beige-log-bg);
+  background: var(--board-log-bg);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
   padding: 6px 8px 5px;
   color: var(--text-primary);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
 }
 
 .center-log-header {
@@ -1152,12 +1056,12 @@
   justify-content: center;
   background:
     radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.28), transparent 60%),
-    #181410;
+    #111827;
   border: 2.5px solid var(--token-color, #d97706);
   box-shadow:
-    0 3px 8px rgba(0, 0, 0, 0.56),
-    0 0 0 1px rgba(255, 252, 245, 0.45),
-    0 0 8px color-mix(in srgb, var(--token-color, #d97706) 55%, transparent);
+    0 3px 8px rgba(15, 23, 42, 0.38),
+    0 0 0 1px rgba(255, 255, 255, 0.85),
+    0 0 8px color-mix(in srgb, var(--token-color, #d97706) 50%, transparent);
   box-sizing: border-box;
   line-height: 1;
   user-select: none;
@@ -1166,15 +1070,15 @@
 .emoji-player-token.compact-token {
   border-width: 2px;
   box-shadow:
-    0 2px 5px rgba(0, 0, 0, 0.50),
-    0 0 0 1px rgba(255, 252, 245, 0.40);
+    0 2px 5px rgba(15, 23, 42, 0.34),
+    0 0 0 1px rgba(255, 255, 255, 0.80);
 }
 
 .emoji-player-token-face {
   display: block;
   line-height: 1;
   font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI', sans-serif;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4));
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
   transform: translateY(-0.5px);
 }
 
@@ -1186,10 +1090,10 @@
 @keyframes emojiTokenPulse {
   0%,
   100% {
-    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--token-color, #d97706) 45%, transparent));
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--token-color, #d97706) 40%, transparent));
   }
   50% {
-    filter: drop-shadow(0 0 11px color-mix(in srgb, var(--token-color, #d97706) 82%, transparent));
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--token-color, #d97706) 78%, transparent));
   }
 }
 
