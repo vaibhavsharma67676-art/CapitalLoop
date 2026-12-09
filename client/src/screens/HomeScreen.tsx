@@ -28,10 +28,9 @@ import { BoardSelectorCards } from '../components/BoardSelectorCards';
 import { HomeBoardShowcase } from '../components/HomeBoardShowcase';
 import { SiteFooter } from '../components/SiteFooter';
 import type { InfoModalTab } from '../modals/AboutLegalModal';
-import { fetchLeaderboard, type LeaderboardRow } from '../services/authApi';
+import { fetchLeaderboard, type LeaderboardRow, type ClientUser } from '../services/authApi';
 import { loadNickname } from '../services/sessionStorage';
 import type { ThemeMode } from '../types/theme';
-import type { ClientUser } from '../services/authApi';
 
 type HomeModeTab = 'friends' | 'match' | 'bots';
 
@@ -134,16 +133,14 @@ export function HomeScreen({
   onOpenTheme,
   onOpenInfo,
 }: HomeScreenProps) {
-  const [mode, setMode] = useState<HomeModeTab>('match'); // Play Online is the default
+  const [mode, setMode] = useState<HomeModeTab>('match');
   const [nickname, setNickname] = useState<string>(() => authUser?.username ?? loadNickname());
   const [roomCode, setRoomCode] = useState<string>(initialJoinCode.toUpperCase());
 
-  // Play Online preferences (all 3 boards supported)
   const [matchMapId, setMatchMapId] = useState<MapId>('classic-metro');
   const [matchSpeed, setMatchSpeed] = useState<GameSpeed>('NORMAL');
   const [matchTargetPlayers, setMatchTargetPlayers] = useState<number>(2);
 
-  // Play With Bots setup
   const [botCount, setBotCount] = useState<number>(1);
   const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('MEDIUM');
 
@@ -179,8 +176,6 @@ export function HomeScreen({
     });
   };
 
-  // Selecting a board from the homepage showcase sets it as the Play Online
-  // board and switches the user to the Play Online tab.
   const handleSelectBoardFromShowcase = (mapId: MapId) => {
     setMatchMapId(mapId);
     setMode('match');
@@ -194,7 +189,7 @@ export function HomeScreen({
 
   return (
     <div className="home-screen">
-      {/* PREMIUM MINIMAL HEADER — Logo, account, Info, Theme, Sound */}
+      {/* CRISP STUDIO HEADER */}
       <header className="site-header" role="banner">
         <button
           type="button"
@@ -279,14 +274,15 @@ export function HomeScreen({
         </div>
       </header>
 
+      {/* HERO SECTION */}
       <div className="home-hero-premium">
         <div className="home-hero-main">
           <span className="home-hero-eyebrow">
-            <BrandDiceIcon size={14} /> Premium Multiplayer Strategy
+            <BrandDiceIcon size={14} /> Modern Multiplayer Board Strategy
           </span>
           <h1 className="home-hero-title">CAPITALLOOP</h1>
           <p className="home-hero-subtitle">
-            Own the board. Outsmart the world. Three premium boards, fair cryptographic dice,
+            Own the board. Outsmart the world. Three playable boards, fair cryptographic dice,
             private rooms, Play Online matchmaking and smart AI bots — with your favorite emoji
             as the game token.
           </p>
@@ -335,8 +331,8 @@ export function HomeScreen({
             <span
               className="badge-pill"
               style={{
-                background: 'rgba(245, 158, 11, 0.18)',
-                color: '#f59e0b',
+                background: 'rgba(255, 90, 54, 0.12)',
+                color: '#FF5A36',
                 marginTop: 4,
               }}
             >
@@ -358,7 +354,7 @@ export function HomeScreen({
         <HomeBoardShowcase activeMapId={matchMapId} onSelectBoard={handleSelectBoardFromShowcase} />
       </section>
 
-      {/* MODE SELECTOR SECTION — wraps nickname + chosen mode + settings */}
+      {/* MODE SELECTOR SECTION */}
       <section className="home-mode-section" aria-label="Choose your play mode">
         <h2 className="home-section-title">Choose Your Mode</h2>
         <p className="home-section-subtitle">
@@ -394,14 +390,14 @@ export function HomeScreen({
               autoComplete="off"
               spellCheck={false}
             />
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
               {authUser
                 ? `Signed in as ${authUser.username} — your stats & XP are tracked.`
                 : 'Guest player — no account needed. Create one anytime for stats & XP.'}
             </span>
           </div>
 
-          {/* 3-Mode Portrait Selector */}
+          {/* 3-Mode Selector */}
           <div className="home-mode-tabs" role="tablist" aria-label="Play modes">
             <button
               type="button"
@@ -475,7 +471,7 @@ export function HomeScreen({
             </div>
           )}
 
-          {/* MODE B: PLAY ONLINE (Supports all 3 Boards + Pre-Game Settings Stage) */}
+          {/* MODE B: PLAY ONLINE */}
           {mode === 'match' && (
             <div className="home-mode-panel">
               {!publicConfig.matchmakingEnabled ? (
@@ -626,7 +622,7 @@ export function HomeScreen({
         </div>
       </section>
 
-      {/* Why players stay: feature highlights */}
+      {/* Feature Highlights */}
       <section className="home-features" aria-label="Features">
         <div className="home-feature-card">
           <h4>Server-Authoritative Fair Play</h4>
@@ -663,9 +659,8 @@ export function HomeScreen({
         </button>
       </section>
 
-      {/* Theme customizer (kept accessible from the home page, but moved out of
-          the minimal header to keep the header premium and uncluttered). */}
-      <div style={{ width: '100%', maxWidth: 540, margin: '18px auto 0', display: 'flex', justifyContent: 'center' }}>
+      {/* Theme Customizer Trigger */}
+      <div style={{ width: '100%', maxWidth: 540, margin: '20px auto 0', display: 'flex', justifyContent: 'center' }}>
         <button
           type="button"
           className="btn btn-ghost btn-sm"
@@ -676,14 +671,14 @@ export function HomeScreen({
         </button>
       </div>
 
-      {/* PREMIUM FOOTER */}
+      {/* STUDIO FOOTER */}
       <SiteFooter onOpenRules={() => onOpenInfo('rules')} />
 
       <div className="home-floating-icons" aria-hidden="true">
         <ChestIcon size={44} />
-        <span style={{ fontSize: '2.6rem', fontWeight: 900, color: '#3B82F6' }}>?</span>
+        <span style={{ fontSize: '2.6rem', fontWeight: 900, color: '#FF5A36' }}>?</span>
         <BrandDiceIcon size={44} />
-        <span style={{ fontSize: '2.4rem', fontWeight: 900, color: '#60A5FA' }}>$</span>
+        <span style={{ fontSize: '2.4rem', fontWeight: 900, color: '#4F46E5' }}>$</span>
       </div>
     </div>
   );
