@@ -6,6 +6,7 @@ interface BrandLogoProps {
   badgeCode?: string;
   size?: number;
   className?: string;
+  circular?: boolean;
 }
 
 interface BrandBadgeSpec {
@@ -78,7 +79,9 @@ const BRAND_SPECS: Record<string, BrandBadgeSpec> = {
 };
 
 /**
- * Crisp, zero-network-cost SVG brand mark for Board 2 & Board 3 tiles, deeds, and modals.
+ * Crisp SVG brand mark for Board 2 & Board 3.
+ * Renders as a full-bleed edge-to-edge circle inside board tile round badges
+ * (`tile-brand-logo` or `circular={true}`), and keeps distinct shapes in modals.
  */
 export const BrandLogo = memo(function BrandLogo({
   brandKey,
@@ -86,6 +89,7 @@ export const BrandLogo = memo(function BrandLogo({
   badgeCode,
   size = 18,
   className = 'brand-logo-svg',
+  circular,
 }: BrandLogoProps) {
   const spec = BRAND_SPECS[brandKey] ?? {
     monogram: (badgeCode ?? brandKey.slice(0, 2)).toUpperCase(),
@@ -94,9 +98,20 @@ export const BrandLogo = memo(function BrandLogo({
     shape: 'rounded' as const,
   };
 
+  const isCircular = circular ?? className.includes('tile-brand-logo');
   const fg = spec.fg ?? '#FFFFFF';
   const textLen = spec.monogram.length;
-  const fontSize = textLen >= 3 ? 8.2 : textLen === 2 ? 10.5 : 13.5;
+  const fontSize = isCircular
+    ? textLen >= 3
+      ? 8.4
+      : textLen === 2
+        ? 11
+        : 14.5
+    : textLen >= 3
+      ? 8.2
+      : textLen === 2
+        ? 10.5
+        : 13.5;
 
   return (
     <svg
@@ -107,7 +122,9 @@ export const BrandLogo = memo(function BrandLogo({
       role="img"
       aria-label={`${brandKey} brand emblem`}
     >
-      {spec.shape === 'circle' ? (
+      {isCircular ? (
+        <circle cx="12" cy="12" r="12" fill={spec.bg} />
+      ) : spec.shape === 'circle' ? (
         <circle
           cx="12"
           cy="12"
@@ -136,34 +153,54 @@ export const BrandLogo = memo(function BrandLogo({
         />
       )}
 
-      {/* Special recognizable geometric accents for select global icons */}
+      {/* Recognizable geometric accents */}
       {brandKey === 'amazon' && (
         <path
-          d="M6.5 16.4Q12 19.2 17.5 16.1"
+          d="M6.2 16.5Q12 19.4 17.8 16.2"
           fill="none"
           stroke="#FF9900"
-          strokeWidth="1.6"
+          strokeWidth="1.8"
           strokeLinecap="round"
         />
       )}
       {brandKey === 'spotify' && (
-        <g fill="none" stroke="#0A0A0A" strokeWidth="1.55" strokeLinecap="round">
-          <path d="M6.5 9.2Q12 7.5 17.5 9.4" />
-          <path d="M7.6 12.6Q12 11.3 16.4 12.8" />
-          <path d="M8.8 15.8Q12 14.9 15.2 16" />
+        <g fill="none" stroke="#0A0A0A" strokeWidth="1.7" strokeLinecap="round">
+          <path d="M6.2 9.1Q12 7.3 17.8 9.3" />
+          <path d="M7.4 12.6Q12 11.2 16.6 12.8" />
+          <path d="M8.7 15.9Q12 14.9 15.3 16.1" />
         </g>
       )}
-      {brandKey === 'hdfc' && (
-        <rect x="3.5" y="3.5" width="17" height="17" rx="3" fill="none" stroke="#ED232A" strokeWidth="1.5" />
-      )}
+      {brandKey === 'hdfc' &&
+        (isCircular ? (
+          <circle cx="12" cy="12" r="9.6" fill="none" stroke="#ED232A" strokeWidth="1.7" />
+        ) : (
+          <rect
+            x="3.5"
+            y="3.5"
+            width="17"
+            height="17"
+            rx="3"
+            fill="none"
+            stroke="#ED232A"
+            strokeWidth="1.5"
+          />
+        ))}
       {brandKey === 'google' && (
-        <circle cx="12" cy="12" r="9.5" fill="none" stroke="#EA4335" strokeWidth="1.6" strokeDasharray="16 44" />
+        <circle
+          cx="12"
+          cy="12"
+          r="9.8"
+          fill="none"
+          stroke="#EA4335"
+          strokeWidth="1.7"
+          strokeDasharray="16 44"
+        />
       )}
 
       {brandKey !== 'spotify' && (
         <text
           x="12"
-          y={brandKey === 'amazon' ? '13.4' : '15.2'}
+          y={brandKey === 'amazon' ? '13.4' : '15.4'}
           textAnchor="middle"
           fill={fg}
           fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
