@@ -1,20 +1,28 @@
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 /*
- * CAPITALLOOP — Crisp Alabaster Studio Theme (60-30-10 Design System)
- *   60% Background:     Crisp Alabaster (#F8F9FA)
- *   30% Cards/Sections: Pure White (#FFFFFF) + Subtle Borders (#E5E7EB)
- *   10% Primary CTA:    Vibrant Coral (#FF5A36) + Electric Indigo (#4F46E5) accents
- *   Typography:         Deep Slate (#18181B) with Outfit + Plus Jakarta Sans
+ * CAPITALLOOP — Dual Studio Theme System
+ *
+ * Light Mode (Crisp Alabaster 60-30-10):
+ *   60% Background:     #F8F9FA
+ *   30% Cards/Sections: #FFFFFF + #E5E7EB borders
+ *   10% Primary CTA:    #FF5A36 (Vibrant Coral) + #4F46E5 (Electric Indigo)
+ *   Text:               #18181B (Deep Slate)
+ *
+ * Dark Mode (Midnight Obsidian Studio 60-30-10):
+ *   60% Background:     #0B0E14
+ *   30% Cards/Sections: #141923 + #252E40 borders
+ *   10% Primary CTA:    #FF5A36 (Vibrant Coral) + #818CF8 (Electric Indigo)
+ *   Text:               #F8FAFC (Crisp Off-White)
  */
 :root,
 [data-theme='light'],
-[data-theme='dark'] {
-  /* Aesthetic Font Families */
+[data-theme='light'] body,
+[data-theme='light'] #root {
   --font-display: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
-  /* 60% Background & 30% Pure White Card Surfaces */
+  /* Light Surfaces */
   --bg-main: #F8F9FA;
   --bg-surface: #FFFFFF;
   --bg-surface-solid: #FFFFFF;
@@ -23,8 +31,13 @@
   --bg-board: #F8F9FA;
   --bg-tile: #F8F9FA;
   --bg-tile-hover: #F1F3F5;
+  --bg-header: rgba(255, 255, 255, 0.90);
+  --bg-tabs: #F1F3F5;
+  --bg-input: #FFFFFF;
+  --bg-table-head: #F8F9FA;
+  --bg-chip-subtle: #F3F4F6;
 
-  /* Crisp Light Glass / Surface Tokens */
+  /* Light Glass / Borders */
   --glass-tile-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 249, 250, 0.92) 100%);
   --glass-tile-bg-hover: #FFFFFF;
   --glass-tile-border: #E5E7EB;
@@ -35,16 +48,15 @@
   --glass-banner-bg: rgba(255, 255, 255, 0.96);
   --glass-blur: blur(12px);
 
-  /* Clean Subtle Borders */
   --border-subtle: #E5E7EB;
   --border-strong: #D1D5DB;
 
-  /* Deep Slate Typography */
+  /* Light Text */
   --text-primary: #18181B;
   --text-secondary: #52525B;
   --text-muted: #71717A;
 
-  /* 10% Primary CTA (Vibrant Coral) & Secondary Interactive Accent (Electric Indigo) */
+  /* Accents & Buttons */
   --accent: #FF5A36;
   --accent-coral: #FF5A36;
   --accent-coral-hover: #E84724;
@@ -61,9 +73,15 @@
   --btn-secondary: #FFFFFF;
   --btn-danger: #DC2626;
   --btn-success: #059669;
-  --btn-warning: #D97706;
+  --btn-warning: #4F46E5;
 
-  /* Property Set Accents (kept for modals & deeds) */
+  --hero-title-gradient: linear-gradient(135deg, #18181B 0%, #18181B 58%, #4F46E5 100%);
+  --logo-bg: #18181B;
+  --logo-bar: #FFFFFF;
+  --toggle-track-off: #D1D5DB;
+  --toggle-thumb: #FFFFFF;
+
+  /* Property Set Accents (modals & deeds) */
   --group-brown: #9A5B32;
   --group-lightBlue: #0284C7;
   --group-pink: #DB2777;
@@ -73,26 +91,92 @@
   --group-green: #16A34A;
   --group-darkBlue: #4F46E5;
 
-  /* Radii */
+  /* Radii & Shadows */
   --radius-sm: 10px;
   --radius-md: 14px;
   --radius-lg: 20px;
   --radius-pill: 999px;
 
-  /* Clean Soft Studio Shadows */
   --shadow-panel: 0 2px 10px rgba(24, 24, 27, 0.045), 0 1px 2px rgba(24, 24, 27, 0.04);
   --shadow-card-hover: 0 12px 28px rgba(24, 24, 27, 0.08), 0 2px 6px rgba(24, 24, 27, 0.04);
   --shadow-modal: 0 24px 56px rgba(24, 24, 27, 0.18);
   --shadow-glow: 0 6px 18px rgba(255, 90, 54, 0.26);
 
-  /* Ultra-Subtle Ambient Hero Washes */
-  --premium-glow-purple: rgba(79, 70, 229, 0.055);
-  --premium-glow-blue: rgba(255, 90, 54, 0.055);
-  --premium-glow-lavender: rgba(79, 70, 229, 0.04);
-
   --hero-radial-1: rgba(255, 90, 54, 0.075);
   --hero-radial-2: rgba(79, 70, 229, 0.07);
   --hero-radial-3: rgba(255, 90, 54, 0.04);
+}
+
+[data-theme='dark'],
+[data-theme='dark'] body,
+[data-theme='dark'] #root {
+  /* Midnight Obsidian Dark Surfaces */
+  --bg-main: #0B0E14;
+  --bg-surface: #141923;
+  --bg-surface-solid: #141923;
+  --bg-surface-elevated: #1B2230;
+  --bg-elevated: #1B2230;
+  --bg-board: #0F141D;
+  --bg-tile: #1B2230;
+  --bg-tile-hover: #242D3F;
+  --bg-header: rgba(11, 14, 20, 0.88);
+  --bg-tabs: #0F141D;
+  --bg-input: #0F141D;
+  --bg-table-head: #10151F;
+  --bg-chip-subtle: #1E2636;
+
+  /* Dark Glass & Borders */
+  --glass-tile-bg: linear-gradient(165deg, rgba(28, 35, 49, 0.94) 0%, rgba(20, 25, 35, 0.90) 100%);
+  --glass-tile-bg-hover: #1F2838;
+  --glass-tile-border: #252E40;
+  --glass-tile-border-hover: #3B4963;
+  --glass-tile-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --glass-meta-bg: #1B2230;
+  --glass-meta-border: #252E40;
+  --glass-banner-bg: rgba(20, 25, 35, 0.96);
+  --glass-blur: blur(14px);
+
+  --border-subtle: #252E40;
+  --border-strong: #37435B;
+
+  /* High-Readability Crisp Dark Text */
+  --text-primary: #F8FAFC;
+  --text-secondary: #A6B3C9;
+  --text-muted: #7685A0;
+
+  /* Accents & Buttons */
+  --accent: #FF5A36;
+  --accent-coral: #FF5A36;
+  --accent-coral-hover: #FF6E4E;
+  --accent-indigo: #818CF8;
+  --accent-indigo-hover: #6366F1;
+  --accent-royal: #6366F1;
+  --accent-electric: #818CF8;
+  --accent-lavender: #A5B4FC;
+  --accent-terracotta: #FF5A36;
+
+  --btn-primary: linear-gradient(135deg, #FF5A36 0%, #F24822 100%);
+  --btn-primary-solid: #FF5A36;
+  --btn-primary-hover: linear-gradient(135deg, #FF6A48 0%, #F4532E 100%);
+  --btn-secondary: #1B2230;
+  --btn-danger: #EF4444;
+  --btn-success: #10B981;
+  --btn-warning: #6366F1;
+
+  --hero-title-gradient: linear-gradient(135deg, #FFFFFF 0%, #E2E8F0 58%, #FF7857 100%);
+  --logo-bg: #1B2230;
+  --logo-bar: #F8FAFC;
+  --toggle-track-off: #334155;
+  --toggle-thumb: #F8FAFC;
+
+  --shadow-panel: 0 6px 22px rgba(0, 0, 0, 0.36);
+  --shadow-card-hover: 0 16px 36px rgba(0, 0, 0, 0.52);
+  --shadow-modal: 0 28px 64px rgba(0, 0, 0, 0.68);
+  --shadow-glow: 0 6px 22px rgba(255, 90, 54, 0.34);
+
+  --hero-radial-1: rgba(255, 90, 54, 0.14);
+  --hero-radial-2: rgba(99, 102, 241, 0.16);
+  --hero-radial-3: rgba(255, 90, 54, 0.08);
 }
 
 /* Extra-time grant affordance */
