@@ -13,17 +13,17 @@ function HouseIcon() {
       aria-hidden="true"
     >
       <path
-        d="M8 2.1L2 7.1V13.8C2 14.2 2.3 14.5 2.7 14.5H13.3C13.7 14.5 14 14.2 14 13.8V7.1L8 2.1Z"
-        fill="#22c55e"
-        stroke="rgba(255,255,255,0.85)"
-        strokeWidth="1.15"
+        d="M8 2L1.8 7.2V14C1.8 14.4 2.1 14.7 2.5 14.7H13.5C13.9 14.7 14.2 14.4 14.2 14V7.2L8 2Z"
+        fill="#111111"
+        stroke="#ffffff"
+        strokeWidth="1.2"
         strokeLinejoin="round"
       />
-      <rect x="6.5" y="9.3" width="3" height="5.2" rx="0.6" fill="#052e16" />
+      <rect x="6.4" y="9.2" width="3.2" height="4.8" rx="0.6" fill="#ffffff" />
       <path
-        d="M1.4 7.4L8 1.8L14.6 7.4"
-        stroke="#bbf7d0"
-        strokeWidth="1.35"
+        d="M1.2 7.5L8 1.7L14.8 7.5"
+        stroke="#111111"
+        strokeWidth="1.6"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -40,27 +40,27 @@ function HotelIcon() {
       aria-hidden="true"
     >
       <rect
-        x="2"
+        x="1.8"
         y="3"
-        width="16"
+        width="16.4"
         height="11.8"
         rx="1.8"
-        fill="#f43f5e"
-        stroke="rgba(255,255,255,0.9)"
-        strokeWidth="1.1"
+        fill="#111111"
+        stroke="#ffffff"
+        strokeWidth="1.2"
       />
       <path
         d="M5.5 3V1.7C5.5 1.3 5.8 1 6.2 1H13.8C14.2 1 14.5 1.3 14.5 1.7V3"
-        fill="#fbbf24"
-        stroke="rgba(255,255,255,0.85)"
-        strokeWidth="0.9"
+        fill="#111111"
+        stroke="#ffffff"
+        strokeWidth="1"
       />
-      <rect x="4.6" y="5.4" width="2.2" height="2" rx="0.4" fill="#fef08a" />
-      <rect x="8.9" y="5.4" width="2.2" height="2" rx="0.4" fill="#fef08a" />
-      <rect x="13.2" y="5.4" width="2.2" height="2" rx="0.4" fill="#fef08a" />
-      <rect x="4.6" y="8.8" width="2.2" height="2" rx="0.4" fill="#fef08a" />
-      <rect x="13.2" y="8.8" width="2.2" height="2" rx="0.4" fill="#fef08a" />
-      <rect x="8.5" y="9.2" width="3" height="5.6" rx="0.6" fill="#4c0519" />
+      <rect x="4.5" y="5.3" width="2.3" height="2.1" rx="0.4" fill="#ffffff" />
+      <rect x="8.85" y="5.3" width="2.3" height="2.1" rx="0.4" fill="#ffffff" />
+      <rect x="13.2" y="5.3" width="2.3" height="2.1" rx="0.4" fill="#ffffff" />
+      <rect x="4.5" y="8.8" width="2.3" height="2.1" rx="0.4" fill="#ffffff" />
+      <rect x="13.2" y="8.8" width="2.3" height="2.1" rx="0.4" fill="#ffffff" />
+      <rect x="8.5" y="9.2" width="3" height="5" rx="0.6" fill="#ffffff" />
     </svg>
   );
 }
