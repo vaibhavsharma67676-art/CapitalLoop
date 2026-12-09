@@ -1,5 +1,14 @@
 import type { PlayerGameState } from '@capitalloop/shared';
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { EmojiPlayerToken } from '../assets/tokenShapes';
 
 interface PlayerTokenLayerProps {
@@ -9,14 +18,13 @@ interface PlayerTokenLayerProps {
 }
 
 interface TileCenterMetric {
-  x: number;
-  y: number;
   width: number;
   height: number;
-  /** Y offset (px, relative to tile top) of the safe-zone center for tokens. */
-  safeZoneY: number;
-  /** X offset (px, relative to tile top) of the safe-zone center. */
   safeZoneX: number;
+  safeZoneY: number;
+  safeWidth: number;
+  safeHeight: number;
+  edge: string | null;
 }
 
 const CORNER_UNITS = 1.38;
@@ -46,81 +54,73 @@ export function getTileGridCoords(tileId: number): { colIndex: number; rowIndex:
 }
 
 /**
- * Section 5 — Token Safe Zone.
- *
- * The safe zone is the lower-middle area of every property tile, positioned
- * BELOW the property name and ABOVE the bottom price/ownership bar.
- *
- * Geometry (in unrotated tile-local coordinates, before edge rotation):
- *   - The tile is divided into 3 vertical bands: top 28% footer (rotated
- *     to inner edge), middle ~50% name+icon area, lower-middle 22% safe zone.
- *   - Actually the footer is anchored to the INNER edge (toward board center)
- *     via the rotation, and the flag is anchored to the OUTER edge.
- *   - The safe zone sits between them, centered horizontally.
- *
- * For each edge, the safe zone is offset from the tile center toward the
- * INNER edge (board-center side) so it sits in the lower-middle of the
- * rotated content (between name and footer).
+ * Fallback calculation used only for corner tiles or if the DOM gap
+ * element has not painted yet. For all property tiles, measureTiles()
+ * directly reads the exact [data-token-safe-zone="true"] gap box so tokens
+ * always stay between the property name and the 20% outer ownership bar.
  */
-function computeSafeZone(
+function computeFallbackSafeZone(
   rect: { left: number; top: number; width: number; height: number },
   edgeAttr: string | null,
-): { x: number; y: number } {
+): { x: number; y: number; safeWidth: number; safeHeight: number } {
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
-  if (!edgeAttr) return { x: cx, y: cy };
+  if (!edgeAttr) {
+    return { x: cx, y: cy, safeWidth: rect.width * 0.72, safeHeight: rect.height * 0.72 };
+  }
 
-  // Offset toward the inner edge (board-center side). 18% of the tile's
-  // short dimension — keeps tokens visually inside the lower-middle band
-  // without covering the flag (outer edge) or the footer (inner edge).
-  const shortDim = Math.min(rect.width, rect.height);
-  const offset = shortDim * 0.18;
+  const offsetX = rect.width * 0.14;
+  const offsetY = rect.height * 0.14;
 
   switch (edgeAttr) {
     case 'top':
-      // Inner edge is bottom → offset Y downward
-      return { x: cx, y: cy + offset };
+      return { x: cx, y: cy - offsetY, safeWidth: rect.width * 0.85, safeHeight: rect.height * 0.34 };
     case 'bottom':
-      // Inner edge is top → offset Y upward
-      return { x: cx, y: cy - offset };
+      return { x: cx, y: cy + offsetY, safeWidth: rect.width * 0.85, safeHeight: rect.height * 0.34 };
     case 'left':
-      // Inner edge is right → offset X rightward
-      return { x: cx + offset, y: cy };
+      return { x: cx - offsetX, y: cy, safeWidth: rect.width * 0.34, safeHeight: rect.height * 0.85 };
     case 'right':
-      // Inner edge is left → offset X leftward
-      return { x: cx - offset, y: cy };
+      return { x: cx + offsetX, y: cy, safeWidth: rect.width * 0.34, safeHeight: rect.height * 0.85 };
     default:
-      return { x: cx, y: cy };
+      return { x: cx, y: cy, safeWidth: rect.width * 0.7, safeHeight: rect.height * 0.7 };
   }
 }
 
 function getFormationOffsetPx(
   peerIndex: number,
   peerCount: number,
-  tileWidth: number,
-  tileHeight: number,
+  metric: TileCenterMetric,
 ): [number, number] {
   if (peerCount <= 1) {
     return [0, 0];
   }
 
-  // Section 5: tokens arrange in a neat horizontal row or compact cluster.
-  // The row is oriented along the LONG axis of the tile so 2–4 tokens fit
-  // comfortably inside the safe zone without climbing into the name area.
-  const maxRadius = Math.max(5, Math.min(tileWidth, tileHeight) * 0.18);
+  const isHorizontalGap =
+    metric.edge === 'top' || metric.edge === 'bottom' || metric.safeWidth >= metric.safeHeight;
+
   if (peerCount === 2) {
-    const spread = Math.min(maxRadius, Math.max(tileWidth, tileHeight) * 0.18);
-    // Use the long axis (whichever is larger).
-    if (tileWidth >= tileHeight) {
+    if (isHorizontalGap) {
+      const spread = Math.min(metric.safeWidth * 0.24, 14);
       return peerIndex === 0 ? [-spread, 0] : [spread, 0];
     }
+    const spread = Math.min(metric.safeHeight * 0.24, 14);
     return peerIndex === 0 ? [0, -spread] : [0, spread];
   }
 
-  // 3+ peers: compact staggered cluster, kept inside the safe zone.
+  // 3+ players: keep tightly inside the safe gap along its primary axis
+  // so no token ever climbs onto the property name.
+  if (metric.edge) {
+    const primarySpan = isHorizontalGap ? metric.safeWidth : metric.safeHeight;
+    const secondarySpan = isHorizontalGap ? metric.safeHeight : metric.safeWidth;
+    const step = (peerIndex / (peerCount - 1) - 0.5) * Math.min(primarySpan * 0.58, 28);
+    const stagger = (peerIndex % 2 === 0 ? -1 : 1) * Math.min(secondarySpan * 0.14, 4);
+    return isHorizontalGap ? [step, stagger] : [stagger, step];
+  }
+
+  // Corner tiles: balanced radial cluster
   const angle = -Math.PI / 2 + (2 * Math.PI * peerIndex) / peerCount;
-  const rx = Math.min(maxRadius, tileWidth * 0.20);
-  const ry = Math.min(maxRadius, tileHeight * 0.20);
+  const rx = Math.min(metric.safeWidth * 0.24, 14);
+  const ry = Math.min(metric.safeHeight * 0.24, 14);
   return [Math.cos(angle) * rx, Math.sin(angle) * ry];
 }
 
@@ -149,19 +149,42 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
 
       const edgeAttr = tileEl.getAttribute('data-tile-edge');
       const rect = tileEl.getBoundingClientRect();
+      const safeZoneEl = tileEl.querySelector<HTMLElement>('[data-token-safe-zone="true"]');
 
-      const safe = computeSafeZone(
-        { left: rect.left - gridRect.left, top: rect.top - gridRect.top, width: rect.width, height: rect.height },
+      if (safeZoneEl) {
+        const safeRect = safeZoneEl.getBoundingClientRect();
+        if (safeRect.width > 2 && safeRect.height > 2) {
+          nextMetrics[tileId] = {
+            width: rect.width,
+            height: rect.height,
+            safeZoneX: safeRect.left - gridRect.left + safeRect.width / 2,
+            safeZoneY: safeRect.top - gridRect.top + safeRect.height / 2,
+            safeWidth: safeRect.width,
+            safeHeight: safeRect.height,
+            edge: edgeAttr,
+          };
+          return;
+        }
+      }
+
+      const fallback = computeFallbackSafeZone(
+        {
+          left: rect.left - gridRect.left,
+          top: rect.top - gridRect.top,
+          width: rect.width,
+          height: rect.height,
+        },
         edgeAttr,
       );
 
       nextMetrics[tileId] = {
-        x: safe.x,
-        y: safe.y,
         width: rect.width,
         height: rect.height,
-        safeZoneX: safe.x,
-        safeZoneY: safe.y,
+        safeZoneX: fallback.x,
+        safeZoneY: fallback.y,
+        safeWidth: fallback.safeWidth,
+        safeHeight: fallback.safeHeight,
+        edge: edgeAttr,
       };
     });
 
@@ -187,7 +210,15 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     window.addEventListener('resize', scheduleMeasure);
     window.addEventListener('orientationchange', scheduleMeasure);
 
+    let cancelled = false;
+    if (typeof document !== 'undefined' && 'fonts' in document && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) scheduleMeasure();
+      });
+    }
+
     return () => {
+      cancelled = true;
       window.cancelAnimationFrame(rafId);
       observer.disconnect();
       window.removeEventListener('resize', scheduleMeasure);
@@ -195,7 +226,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     };
   }, [boardGridRef, measureTiles]);
 
-  // ---- Step-by-step token walking animation --------------------------------
+  // Step-by-step token walking animation
   const [displayPositions, setDisplayPositions] = useState<Record<string, number>>({});
   const targetsRef = useRef<Record<string, number>>({});
   const reducedMotionRef = useRef(
@@ -260,21 +291,16 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         const isCurrent = player.id === currentPlayerId;
         const metric = tileCenters[renderPos];
 
-        // Section 5 — token sizing kept compact so multiple tokens fit inside
-        // the safe zone. Tokens never scale up enough to climb into the
-        // flag/name area.
-        const tileSpan = metric ? Math.min(metric.width, metric.height) : 30;
-        const scaleFactor = tileSpan >= 62 ? 0.50 : tileSpan >= 42 ? 0.42 : 0.34;
-        const baseSize = Math.max(14, tileSpan * scaleFactor);
-        const tokenSize = peers.length > 2 ? Math.round(baseSize * 0.82) : Math.round(baseSize);
-
         if (metric) {
-          const [dx, dy] = getFormationOffsetPx(
-            peerIndex,
-            peers.length,
-            metric.width,
-            metric.height,
-          );
+          const gapShortAxis = Math.min(metric.safeWidth, metric.safeHeight);
+          const tileShortAxis = Math.min(metric.width, metric.height);
+          const maxFitSize = metric.edge
+            ? Math.min(gapShortAxis * 0.92, tileShortAxis * 0.44)
+            : tileShortAxis * 0.44;
+          const baseSize = Math.max(13, Math.min(28, maxFitSize));
+          const tokenSize = peers.length > 2 ? Math.round(baseSize * 0.82) : Math.round(baseSize);
+
+          const [dx, dy] = getFormationOffsetPx(peerIndex, peers.length, metric);
 
           return (
             <div
@@ -310,13 +336,18 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
             style={{
               left: `${baseLeft}%`,
               top: `${baseTop}%`,
-              width: 26,
-              height: 26,
+              width: 24,
+              height: 24,
             }}
             title={`${player.nickname}${player.inJail ? ' (In Prison)' : ''}`}
             aria-label={`${player.nickname} token${player.inJail ? ' in prison' : ''}`}
           >
-            <EmojiPlayerToken emoji={player.tokenEmoji} color={player.color} size={26} isCurrent={isCurrent} />
+            <EmojiPlayerToken
+              emoji={player.tokenEmoji}
+              color={player.color}
+              size={24}
+              isCurrent={isCurrent}
+            />
           </div>
         );
       })}
