@@ -13,9 +13,9 @@ interface HomeBoardShowcaseProps {
 }
 
 /**
- * Premium SVG preview illustration for a single board.
- * Each board gets a unique stylized miniature board perimeter + center emblem
- * matching its visual style (Global World / Corporate Empire / Luxury Empire).
+ * Beige Glassmorphism SVG preview illustration for each board.
+ * Mirrors the live board design: uniform frosted beige tiles, center-border
+ * circular badges, and clean outer-edge accent strips.
  */
 function BoardPreviewArt({ map }: { map: BoardMapDefinition }) {
   const accent = map.accentHex;
@@ -24,70 +24,97 @@ function BoardPreviewArt({ map }: { map: BoardMapDefinition }) {
   return (
     <svg viewBox="0 0 240 140" fill="none" role="img" aria-label={`${map.name} preview`}>
       <defs>
-        <linearGradient id={`bp-${map.id}`} x1="0" y1="0" x2="240" y2="140" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={accent} stopOpacity="0.40" />
-          <stop offset="55%" stopColor={secondary} stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#3B82F6" stopOpacity="0.32" />
+        <linearGradient id={`bp-bg-${map.id}`} x1="20" y1="14" x2="220" y2="126" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#EFE6D5" />
+          <stop offset="55%" stopColor="#E2D4BC" />
+          <stop offset="100%" stopColor="#D6C4A5" />
         </linearGradient>
-        <linearGradient id={`bp-frame-${map.id}`} x1="20" y1="14" x2="220" y2="126" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#60A5FA" stopOpacity="0.55" />
-          <stop offset="100%" stopColor="#3B82F6" stopOpacity="0.45" />
+        <linearGradient id={`bp-tile-${map.id}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#FCF8EF" stopOpacity="0.86" />
+          <stop offset="100%" stopColor="#EADEC8" stopOpacity="0.68" />
         </linearGradient>
       </defs>
 
-      {/* Outer premium board frame */}
+      {/* Outer beige glassmorphism board frame */}
       <rect
         x="20"
-        y="14"
+        y="12"
         width="200"
-        height="112"
+        height="116"
         rx="14"
-        fill={`url(#bp-${map.id})`}
-        stroke={`url(#bp-frame-${map.id})`}
+        fill={`url(#bp-bg-${map.id})`}
+        stroke="rgba(255, 252, 245, 0.85)"
         strokeWidth="1.6"
       />
 
-      {/* Corner tiles */}
-      <rect x="26" y="20" width="26" height="20" rx="3" fill={accent} fillOpacity="0.75" />
-      <rect x="188" y="20" width="26" height="20" rx="3" fill={secondary} fillOpacity="0.65" />
-      <rect x="26" y="100" width="26" height="20" rx="3" fill={secondary} fillOpacity="0.65" />
-      <rect x="188" y="100" width="26" height="20" rx="3" fill={accent} fillOpacity="0.75" />
+      {/* Frosted center canvas */}
+      <rect
+        x="48"
+        y="36"
+        width="144"
+        height="68"
+        rx="8"
+        fill="rgba(252, 247, 238, 0.56)"
+        stroke="rgba(255, 252, 245, 0.72)"
+        strokeWidth="1"
+      />
 
-      {/* Top & bottom edge tiles */}
-      {[60, 88, 116, 144, 172].map((x) => (
-        <g key={`top-${x}`}>
-          <rect x={x} y="20" width="20" height="14" rx="2.5" fill="rgba(248, 250, 252, 0.20)" />
-          <rect x={x} y="106" width="20" height="14" rx="2.5" fill="rgba(248, 250, 252, 0.20)" />
+      {/* Corner beige glass tiles */}
+      <rect x="25" y="17" width="20" height="17" rx="3" fill={`url(#bp-tile-${map.id})`} stroke="rgba(255,252,245,0.8)" strokeWidth="0.9" />
+      <rect x="195" y="17" width="20" height="17" rx="3" fill={`url(#bp-tile-${map.id})`} stroke="rgba(255,252,245,0.8)" strokeWidth="0.9" />
+      <rect x="25" y="106" width="20" height="17" rx="3" fill={`url(#bp-tile-${map.id})`} stroke="rgba(255,252,245,0.8)" strokeWidth="0.9" />
+      <rect x="195" y="106" width="20" height="17" rx="3" fill={`url(#bp-tile-${map.id})`} stroke="rgba(255,252,245,0.8)" strokeWidth="0.9" />
+
+      {/* Top & bottom uniform beige glass tiles + outer 20% strip + center-border round badge */}
+      {[49, 73, 97, 121, 145, 169].map((x, idx) => (
+        <g key={`tb-${x}`}>
+          {/* Top tile */}
+          <rect x={x} y="17" width="20" height="16" rx="2.8" fill={`url(#bp-tile-${map.id})`} stroke="rgba(255,252,245,0.78)" strokeWidth="0.8" />
+          <rect x={x} y="17" width="20" height="3.2" rx="1.2" fill={idx === 1 || idx === 4 ? accent : 'rgba(176, 154, 120, 0.42)'} />
+          <circle cx={x + 10} cy="33" r="2.8" fill="#FFFDF8" stroke="rgba(140,116,84,0.45)" strokeWidth="0.8" />
+
+          {/* Bottom tile */}
+          <rect x={x} y="107" width="20" height="16" rx="2.8" fill={`url(#bp-tile-${map.id})`} stroke="rgba(255,252,245,0.78)" strokeWidth="0.8" />
+          <rect x={x} y="119.8" width="20" height="3.2" rx="1.2" fill={idx === 2 ? secondary : 'rgba(176, 154, 120, 0.42)'} />
+          <circle cx={x + 10} cy="107" r="2.8" fill="#FFFDF8" stroke="rgba(140,116,84,0.45)" strokeWidth="0.8" />
         </g>
       ))}
-      {/* Left & right edge tiles */}
-      {[50, 70, 90, 110].map((y) => (
-        <g key={`side-${y}`}>
-          <rect x="26" y={y} width="14" height="16" rx="2.5" fill="rgba(248, 250, 252, 0.18)" />
-          <rect x="200" y={y} width="14" height="16" rx="2.5" fill="rgba(248, 250, 252, 0.18)" />
+
+      {/* Left & right uniform beige glass tiles + outer 20% strip + center-border round badge */}
+      {[38, 55, 72, 89].map((y, idx) => (
+        <g key={`lr-${y}`}>
+          {/* Left tile */}
+          <rect x="25" y={y} width="19" height="14" rx="2.6" fill={`url(#bp-tile-${map.id})`} stroke="rgba(255,252,245,0.78)" strokeWidth="0.8" />
+          <rect x="25" y={y} width="3.8" height="14" rx="1.2" fill={idx === 1 ? accent : 'rgba(176, 154, 120, 0.42)'} />
+          <circle cx="44" cy={y + 7} r="2.6" fill="#FFFDF8" stroke="rgba(140,116,84,0.45)" strokeWidth="0.8" />
+
+          {/* Right tile */}
+          <rect x="196" y={y} width="19" height="14" rx="2.6" fill={`url(#bp-tile-${map.id})`} stroke="rgba(255,252,245,0.78)" strokeWidth="0.8" />
+          <rect x="211.2" y={y} width="3.8" height="14" rx="1.2" fill={idx === 2 ? secondary : 'rgba(176, 154, 120, 0.42)'} />
+          <circle cx="196" cy={y + 7} r="2.6" fill="#FFFDF8" stroke="rgba(140,116,84,0.45)" strokeWidth="0.8" />
         </g>
       ))}
 
       {/* Center emblem — unique per board */}
       {map.visualStyle === 'GLOBAL_WORLD' && (
-        <g stroke={accent} strokeWidth="2.4" fill="none">
-          <circle cx="120" cy="70" r="22" fill={`${accent}22`} />
-          <path d="M96 70h48" />
-          <path d="M120 48a22 22 0 0 1 0 44" />
-          <path d="M120 48a22 22 0 0 0 0 44" />
-          <circle cx="120" cy="70" r="3.4" fill={accent} stroke="none" />
+        <g stroke="#5C4630" strokeWidth="2.1" fill="none">
+          <circle cx="120" cy="70" r="20" fill="rgba(255, 252, 245, 0.55)" />
+          <path d="M100 70h40" />
+          <path d="M120 50a20 20 0 0 1 0 40" />
+          <path d="M120 50a20 20 0 0 0 0 40" />
+          <circle cx="120" cy="70" r="3.2" fill="#9A5B13" stroke="none" />
         </g>
       )}
 
       {map.visualStyle === 'CORPORATE_EMPIRE' && (
         <g>
-          <rect x="96" y="64" width="11" height="22" rx="2.5" fill={secondary} />
-          <rect x="112" y="48" width="13" height="38" rx="2.5" fill={accent} />
-          <rect x="130" y="56" width="12" height="30" rx="2.5" fill="#38bdf8" />
+          <rect x="98" y="64" width="10" height="20" rx="2.5" fill="#8C6D46" />
+          <rect x="113" y="50" width="12" height="34" rx="2.5" fill="#5C4630" />
+          <rect x="129" y="57" width="11" height="27" rx="2.5" fill="#B87324" />
           <path
-            d="M92 56l18-10 16 6 20-14"
-            stroke="#fbbf24"
-            strokeWidth="3.2"
+            d="M94 56l17-9 15 5 19-12"
+            stroke="#9A5B13"
+            strokeWidth="2.8"
             strokeLinecap="round"
             strokeLinejoin="round"
             fill="none"
@@ -98,16 +125,16 @@ function BoardPreviewArt({ map }: { map: BoardMapDefinition }) {
       {map.visualStyle === 'LUXURY_EMPIRE' && (
         <g>
           <path
-            d="M94 86h52l-6-26-12 10-8-16-8 16-12-10-6 26Z"
-            fill={`${accent}40`}
-            stroke={accent}
-            strokeWidth="2.6"
+            d="M96 84h48l-5-24-11 9-8-15-8 15-11-9-5 24Z"
+            fill="rgba(184, 115, 36, 0.28)"
+            stroke="#7A5220"
+            strokeWidth="2.2"
             strokeLinejoin="round"
           />
-          <circle cx="120" cy="48" r="3.2" fill="#fbbf24" />
-          <circle cx="100" cy="52" r="2.6" fill={secondary} />
-          <circle cx="140" cy="52" r="2.6" fill={secondary} />
-          <path d="M120 60 L120 80" stroke={accent} strokeWidth="1.4" strokeOpacity="0.5" />
+          <circle cx="120" cy="50" r="2.8" fill="#B87324" />
+          <circle cx="101" cy="54" r="2.3" fill="#8C6D46" />
+          <circle cx="139" cy="54" r="2.3" fill="#8C6D46" />
+          <path d="M120 60 L120 79" stroke="#7A5220" strokeWidth="1.4" strokeOpacity="0.55" />
         </g>
       )}
     </svg>
@@ -116,15 +143,6 @@ function BoardPreviewArt({ map }: { map: BoardMapDefinition }) {
 
 /**
  * Three premium board preview cards displayed prominently on the homepage.
- *
- * Implemented as a native CSS scroll-snap carousel (no heavy carousel library):
- *   - Desktop (>= 861px): the three cards fit side-by-side in a row; the row
- *     only scrolls if the viewport is too narrow, and prev/next arrows + dot
- *     pagination are provided.
- *   - Mobile/tablet (<= 860px): cards are ~86% wide and the row scrolls
- *     horizontally with mandatory snap, supporting natural touch swiping on
- *     Android & iOS without blocking vertical page scroll.
- *   - Respects prefers-reduced-motion (disables smooth scrolling).
  */
 export function HomeBoardShowcase({ activeMapId, onSelectBoard }: HomeBoardShowcaseProps) {
   const maps = getAllBoardMaps();
@@ -142,7 +160,6 @@ export function HomeBoardShowcase({ activeMapId, onSelectBoard }: HomeBoardShowc
   const updateNavState = useCallback(() => {
     const el = scrollerRef.current;
     if (!el) return;
-    // Determine the card closest to the scroller's start.
     let closest = 0;
     let closestDist = Infinity;
     const children = Array.from(el.querySelectorAll<HTMLElement>('[data-board-card]'));
@@ -179,16 +196,13 @@ export function HomeBoardShowcase({ activeMapId, onSelectBoard }: HomeBoardShowc
     };
   }, [updateNavState]);
 
-  const scrollToIndex = useCallback(
-    (index: number) => {
-      const el = scrollerRef.current;
-      const target = cardRefs.current[index];
-      if (!el || !target) return;
-      const behavior: ScrollBehavior = reducedMotionRef.current ? 'auto' : 'smooth';
-      el.scrollTo({ left: target.offsetLeft - el.offsetLeft, behavior });
-    },
-    [],
-  );
+  const scrollToIndex = useCallback((index: number) => {
+    const el = scrollerRef.current;
+    const target = cardRefs.current[index];
+    if (!el || !target) return;
+    const behavior: ScrollBehavior = reducedMotionRef.current ? 'auto' : 'smooth';
+    el.scrollTo({ left: target.offsetLeft - el.offsetLeft, behavior });
+  }, []);
 
   const handlePrev = useCallback(() => {
     scrollToIndex(Math.max(0, activeIndex - 1));
@@ -233,8 +247,9 @@ export function HomeBoardShowcase({ activeMapId, onSelectBoard }: HomeBoardShowc
               style={
                 isActive
                   ? {
-                      borderColor: map.accentHex,
-                      boxShadow: `0 18px 42px rgba(37, 99, 235, 0.42), 0 0 0 1.5px ${map.accentHex}88, 0 0 26px rgba(59, 130, 246, 0.32)`,
+                      borderColor: '#C9A875',
+                      boxShadow:
+                        '0 18px 42px rgba(138, 106, 62, 0.32), 0 0 0 1.5px rgba(201, 168, 117, 0.85)',
                     }
                   : undefined
               }
