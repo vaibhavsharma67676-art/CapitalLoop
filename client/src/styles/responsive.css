@@ -15,7 +15,7 @@ body,
     padding: 12px 18px;
   }
 
-  .board-square-wrapper {
+  .board-zoom-viewport .board-square-wrapper.board-square-wrapper {
     max-width: 1020px;
     max-height: 1020px;
   }
@@ -51,7 +51,7 @@ body,
     padding: 8px;
   }
 
-  .board-square-wrapper {
+  .board-zoom-viewport .board-square-wrapper.board-square-wrapper {
     width: min(100cqw, 100cqh);
     height: min(100cqw, 100cqh);
   }
@@ -316,7 +316,7 @@ body,
     padding: 2px;
   }
 
-  .board-square-wrapper {
+  .board-zoom-viewport .board-square-wrapper.board-square-wrapper {
     width: min(100cqw, 100cqh);
     height: min(100cqw, 100cqh);
     min-width: 0;
@@ -324,7 +324,7 @@ body,
     border-radius: 12px;
   }
 
-  .board-square-wrapper.board-zoomed {
+  .board-zoom-viewport .board-square-wrapper.board-square-wrapper.board-zoomed {
     width: 580px;
     height: 580px;
     max-width: none;
@@ -336,89 +336,64 @@ body,
     padding: 2.5px;
   }
 
-  .board-tile {
+  .board-tile,
+  .corner-tile {
     border-radius: 5px;
-    padding: 0;
   }
 
-  .tile-meta-bar {
-    min-height: 11px;
-    height: 24%;
-    max-height: 14px;
-    padding: 0 1px;
-  }
-
-  .tile-price {
+  /* Beige Glassmorphism Tile Scaling for Mobile Portrait */
+  .tile-center-badge {
+    width: 12px;
+    height: 12px;
+    border-width: 1.5px;
     font-size: 0.44rem;
   }
 
-  .tile-body {
-    padding: 1px 1.5px 1.5px;
-    gap: 1.5px;
+  .tile-flag-spacer {
+    flex: 0 0 6px;
   }
 
-  .tile-edge-left .tile-body,
-  .tile-edge-right .tile-body {
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    padding: 0.5px 2px;
-  }
-
-  .tile-edge-left .tile-street-content,
-  .tile-edge-right .tile-street-content {
-    flex-direction: row;
-    gap: 2px;
-  }
-
-  .tile-edge-left .tile-name,
-  .tile-edge-right .tile-name {
-    text-align: left;
-    -webkit-line-clamp: 2;
-  }
-
-  .tile-edge-left .tile-flag,
-  .tile-edge-right .tile-flag {
-    width: 9.5px;
-  }
-
-  .tile-edge-left .tile-brand-logo,
-  .tile-edge-right .tile-brand-logo {
-    width: 11.5px;
-    height: 11.5px;
-  }
-
-  .tile-edge-left .tile-flag-title-row .tile-glass-icon-badge,
-  .tile-edge-right .tile-flag-title-row .tile-glass-icon-badge {
-    display: none;
-  }
-
-  .tile-flag {
-    width: 11.5px;
-  }
-
-  .tile-brand-logo {
-    width: 13px;
-    height: 13px;
-  }
-
-  .tile-category-pill {
-    width: 13px;
-    height: 13px;
+  .tile-name-zone {
+    padding: 0.5px 1px 0;
   }
 
   .tile-name {
-    font-size: 0.46rem;
-    line-height: 1.06;
-    -webkit-line-clamp: 3;
+    font-size: 0.36rem;
+    line-height: 1.02;
+    text-align: center;
+    overflow: visible;
   }
 
-  .tile-owner-indicator {
-    height: 26%;
-    min-height: 8px;
-    border-bottom-left-radius: 4px;
-    border-bottom-right-radius: 4px;
+  .tile-name.tile-name-long {
+    font-size: 0.31rem;
+    line-height: 1;
+  }
+
+  .tile-name.tile-name-xlong {
+    font-size: 0.27rem;
+    line-height: 0.98;
+  }
+
+  .tile-token-gap {
+    min-height: 9px;
+  }
+
+  .tile-outer-strip {
+    flex: 0 0 20%;
+    height: 20%;
+    padding: 0 1px;
+  }
+
+  .tile-outer-price {
+    font-size: 0.36rem;
+  }
+
+  .tile-mortgage-lock {
+    font-size: 0.38rem;
+  }
+
+  .tile-mortgage-label {
+    display: none;
   }
 
   .house-indicators {
@@ -426,60 +401,74 @@ body,
   }
 
   .house-svg {
-    width: 6px;
-    height: 6px;
+    width: 5.5px;
+    height: 5.5px;
   }
 
   .hotel-svg {
-    width: 10.5px;
-    height: 8.5px;
+    width: 9px;
+    height: 7.5px;
   }
 
-  /* Zoomed Tile Clarity */
-  .board-square-wrapper.board-zoomed .tile-meta-bar {
-    min-height: 16px;
-    max-height: 20px;
+  /* Zoomed Tile Clarity (580x580 Mobile Zoom Mode) */
+  .board-square-wrapper.board-zoomed .tile-center-badge {
+    width: 19px;
+    height: 19px;
+    border-width: 2px;
+    font-size: 0.66rem;
   }
 
-  .board-square-wrapper.board-zoomed .tile-price {
-    font-size: 0.6rem;
+  .board-square-wrapper.board-zoomed .tile-flag-spacer {
+    flex: 0 0 10px;
   }
 
-  .board-square-wrapper.board-zoomed .tile-flag,
-  .board-square-wrapper.board-zoomed .tile-edge-left .tile-flag,
-  .board-square-wrapper.board-zoomed .tile-edge-right .tile-flag {
-    width: 15px;
-  }
-
-  .board-square-wrapper.board-zoomed .tile-brand-logo,
-  .board-square-wrapper.board-zoomed .tile-edge-left .tile-brand-logo,
-  .board-square-wrapper.board-zoomed .tile-edge-right .tile-brand-logo {
-    width: 18px;
-    height: 18px;
+  .board-square-wrapper.board-zoomed .tile-name-zone {
+    padding: 1px 2px 0;
   }
 
   .board-square-wrapper.board-zoomed .tile-name {
-    font-size: 0.7rem;
-    -webkit-line-clamp: 3;
-    line-height: 1.12;
+    font-size: 0.56rem;
+    line-height: 1.06;
   }
 
-  .board-square-wrapper.board-zoomed .tile-owner-indicator {
-    height: 28%;
-    min-height: 16px;
+  .board-square-wrapper.board-zoomed .tile-name.tile-name-long {
+    font-size: 0.49rem;
+    line-height: 1.04;
+  }
+
+  .board-square-wrapper.board-zoomed .tile-name.tile-name-xlong {
+    font-size: 0.43rem;
+    line-height: 1.02;
+  }
+
+  .board-square-wrapper.board-zoomed .tile-token-gap {
+    min-height: 18px;
+  }
+
+  .board-square-wrapper.board-zoomed .tile-outer-price {
+    font-size: 0.54rem;
+  }
+
+  .board-square-wrapper.board-zoomed .tile-mortgage-lock {
+    font-size: 0.54rem;
+  }
+
+  .board-square-wrapper.board-zoomed .tile-mortgage-label {
+    display: inline;
+    font-size: 0.44rem;
   }
 
   .board-square-wrapper.board-zoomed .house-svg {
-    width: 11px;
-    height: 11px;
+    width: 9px;
+    height: 9px;
   }
 
   .board-square-wrapper.board-zoomed .hotel-svg {
-    width: 16px;
-    height: 13px;
+    width: 14px;
+    height: 11px;
   }
 
-  /* Clean Mobile Center: Dice + Full Auto-Scrolling Activity Log */
+  /* Clean Mobile Center: extra padding keeps center-border flags clear of dice & log */
   .desktop-center-actions,
   .desktop-event-slot,
   .center-turn-header,
@@ -487,10 +476,15 @@ body,
     display: none;
   }
 
-  .board-center {
-    padding: 5px;
+  .board-center,
+  [data-theme='light'] .board-center {
+    padding: 9px 8px 8px;
     gap: 5px;
     justify-content: flex-start;
+  }
+
+  .board-square-wrapper.board-zoomed .board-center {
+    padding: 14px 12px 10px;
   }
 
   .center-dice-stage {
@@ -641,39 +635,45 @@ body,
 
 /* Small Portrait Phones (<= 375px width) */
 @media (max-width: 375px) {
-  .tile-meta-bar {
-    min-height: 9.5px;
-    max-height: 12px;
+  .tile-center-badge {
+    width: 10.5px;
+    height: 10.5px;
+    border-width: 1px;
+  }
+
+  .tile-flag-spacer {
+    flex: 0 0 5px;
   }
 
   .tile-name {
-    font-size: 0.42rem;
-    line-height: 1.06;
-    -webkit-line-clamp: 3;
+    font-size: 0.32rem;
+    line-height: 1;
   }
 
-  .tile-flag {
-    width: 10px;
+  .tile-name.tile-name-long {
+    font-size: 0.28rem;
   }
 
-  .tile-brand-logo {
-    width: 11px;
-    height: 11px;
+  .tile-name.tile-name-xlong {
+    font-size: 0.25rem;
   }
 
-  .tile-edge-left .tile-flag,
-  .tile-edge-right .tile-flag {
-    width: 8.5px;
+  .tile-token-gap {
+    min-height: 7px;
+  }
+
+  .tile-outer-price {
+    font-size: 0.32rem;
   }
 
   .house-svg {
-    width: 5.5px;
-    height: 5.5px;
+    width: 5px;
+    height: 5px;
   }
 
   .hotel-svg {
-    width: 9.5px;
-    height: 7.5px;
+    width: 8px;
+    height: 6.5px;
   }
 
   .mobile-action-dock .btn {
@@ -718,7 +718,7 @@ body,
     display: flex;
   }
 
-  .board-square-wrapper {
+  .board-zoom-viewport .board-square-wrapper.board-square-wrapper {
     width: min(100cqw, 100cqh);
     height: min(100cqw, 100cqh);
   }
