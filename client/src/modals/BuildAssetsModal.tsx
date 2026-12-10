@@ -1,4 +1,5 @@
 import {
+  areTeammates,
   getBoardMap,
   getColorGroupTiles,
   getDirectHotelUpgradeCost,
@@ -6,6 +7,7 @@ import {
   getTileById,
   HOTEL_LEVEL,
   MAX_HOUSES_BEFORE_HOTEL,
+  ownsFullColorSet,
   type ClientGameState,
   type GameAction,
   type StreetTile,
@@ -33,6 +35,7 @@ export function BuildAssetsModal({
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const map = getBoardMap(gameState.settings.mapId);
   const me = gameState.players[myPlayerId];
+  const isTeamMode = gameState.settings.gameMode === 'TEAM';
   const currentPlayerId = gameState.turnOrder[gameState.currentPlayerIndex] ?? '';
   const isMyTurn = currentPlayerId === myPlayerId;
   const canBuildPhase =
@@ -106,12 +109,26 @@ export function BuildAssetsModal({
             const directHotelCost = getDirectHotelUpgradeCost(tile, prop.houses);
 
             const groupTiles = getColorGroupTiles(gameState.settings.mapId, tile.colorGroup);
-            const ownedInSet = groupTiles.filter(
-              (t) => gameState.properties[t.id]?.ownerId === myPlayerId,
-            ).length;
-            const ownsAll = ownedInSet === groupTiles.length;
+            const ownedInSet = groupTiles.filter((t) => {
+              const ownerId = gameState.properties[t.id]?.ownerId;
+              return ownerId === myPlayerId || areTeammates(gameState, myPlayerId, ownerId);
+            }).length;
+            const ownsAll = ownsFullColorSet(gameState, myPlayerId, tile.colorGroup);
+            const isSharedTeamSet =
+              isTeamMode &&
+              ownsAll &&
+              groupTiles.some((t) => gameState.properties[t.id]?.ownerId !== myPlayerId);
             const anyMort = groupTiles.some((t) => gameState.properties[t.id]?.mortgaged === true);
-            const minH = Math.min(...groupTiles.map((t) => gameState.properties[t.id]?.houses ?? 0));
+
+            const evenBuildingTiles = isTeamMode
+              ? groupTiles.filter((t) => gameState.properties[t.id]?.ownerId === myPlayerId)
+              : groupTiles;
+            const minH = Math.min(
+              ...evenBuildingTiles.map((t) => gameState.properties[t.id]?.houses ?? 0),
+            );
+            const maxH = Math.max(
+              ...evenBuildingTiles.map((t) => gameState.properties[t.id]?.houses ?? 0),
+            );
 
             let blockedHouse = false;
             let blockedHotel = false;
@@ -124,7 +141,9 @@ export function BuildAssetsModal({
             } else if (!ownsAll) {
               blockedHouse = true;
               blockedHotel = true;
-              blockedReason = `Own full set (${ownedInSet}/${groupTiles.length}) to build houses & hotels`;
+              blockedReason = isTeamMode
+                ? `Your team needs full set (${ownedInSet}/${groupTiles.length}) to build houses & hotels`
+                : `Own full set (${ownedInSet}/${groupTiles.length}) to build houses & hotels`;
             } else if (anyMort) {
               blockedHouse = true;
               blockedHotel = true;
@@ -156,10 +175,8 @@ export function BuildAssetsModal({
               (me?.cash ?? 0) >= directHotelCost;
 
             let canSell = canSellPhase && prop.houses > 0;
-            if (canSell && gameState.settings.evenBuilding) {
-              const groupTiles = getColorGroupTiles(gameState.settings.mapId, tile.colorGroup);
-              const maxH = Math.max(...groupTiles.map((t) => gameState.properties[t.id]?.houses ?? 0));
-              if (prop.houses < maxH) canSell = false;
+            if (canSell && gameState.settings.evenBuilding && prop.houses < maxH) {
+              canSell = false;
             }
             if (
               canSell &&
@@ -195,6 +212,20 @@ export function BuildAssetsModal({
                   <div style={{ minWidth: 0 }}>
                     <div className="build-asset-title">
                       <span>{tile.name}</span>
+                      {isSharedTeamSet && (
+                        <span
+                          style={{
+                            fontSize: '0.62rem',
+                            fontWeight: 800,
+                            padding: '1px 5px',
+                            borderRadius: 4,
+                            background: 'rgba(16, 185, 129, 0.16)',
+                            color: '#10b981',
+                          }}
+                        >
+                          Team Set
+                        </span>
+                      )}
                       {prop.houses > 0 && <HouseIndicators houses={prop.houses} />}
                     </div>
                     <div className="build-asset-meta">
