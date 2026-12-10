@@ -1,11 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-
 /*
- * CAPITALLOOP — Dual Studio Design System
+ * CAPITALLOOP — Dual Studio Design System (Fast Zero-Block CSS)
  *   Light Mode (Crisp Alabaster 60-30-10):
  *     60% #F8F9FA | 30% #FFFFFF + #E5E7EB | 10% #FF5A36 & #4F46E5 | Text #18181B
  *   Dark Mode (Midnight Obsidian Studio):
- *     60% #0B0F17 | 30% #131926 + #242E42 | 10% #FF5A36 & #6366F1 | Text #F8FAFC
+ *     60% #0B0F17 | 30% #131926 + #242E42 | 10% #FF5A36 & #818CF8 | Text #F8FAFC
  */
 :root,
 [data-theme='light'] {
@@ -22,21 +20,21 @@
   --bg-tile: #F8F9FA;
   --bg-tile-hover: #F1F3F5;
   --bg-input: #FFFFFF;
-  --bg-header: rgba(255, 255, 255, 0.90);
+  --bg-header: rgba(255, 255, 255, 0.94);
   --bg-footer: #FFFFFF;
   --bg-segment: #F3F4F6;
   --bg-table-head: #F8F9FA;
 
-  /* Glass & Elevation Tokens */
+  /* Lightweight Frosted Tokens (no heavy blur chains) */
   --glass-tile-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 249, 250, 0.92) 100%);
   --glass-tile-bg-hover: #FFFFFF;
   --glass-tile-border: #E5E7EB;
   --glass-tile-border-hover: #D1D5DB;
-  --glass-tile-shadow: 0 2px 8px rgba(24, 24, 27, 0.05);
+  --glass-tile-shadow: 0 2px 6px rgba(24, 24, 27, 0.05);
   --glass-meta-bg: #F8F9FA;
   --glass-meta-border: #E5E7EB;
-  --glass-banner-bg: rgba(255, 255, 255, 0.96);
-  --glass-blur: blur(12px);
+  --glass-banner-bg: rgba(255, 255, 255, 0.98);
+  --glass-blur: none;
 
   /* Borders */
   --border-subtle: #E5E7EB;
@@ -84,10 +82,10 @@
   --radius-pill: 999px;
 
   /* Shadows */
-  --shadow-panel: 0 2px 10px rgba(24, 24, 27, 0.045), 0 1px 2px rgba(24, 24, 27, 0.04);
-  --shadow-card-hover: 0 12px 28px rgba(24, 24, 27, 0.08), 0 2px 6px rgba(24, 24, 27, 0.04);
-  --shadow-modal: 0 24px 56px rgba(24, 24, 27, 0.18);
-  --shadow-glow: 0 6px 18px rgba(255, 90, 54, 0.26);
+  --shadow-panel: 0 2px 8px rgba(24, 24, 27, 0.045), 0 1px 2px rgba(24, 24, 27, 0.04);
+  --shadow-card-hover: 0 10px 24px rgba(24, 24, 27, 0.08);
+  --shadow-modal: 0 20px 44px rgba(24, 24, 27, 0.18);
+  --shadow-glow: 0 6px 16px rgba(255, 90, 54, 0.24);
 
   /* Ambient Hero Washes */
   --hero-radial-1: rgba(255, 90, 54, 0.075);
@@ -108,20 +106,20 @@
   --bg-tile: #1A2234;
   --bg-tile-hover: #232D42;
   --bg-input: #0F1522;
-  --bg-header: rgba(11, 15, 23, 0.88);
+  --bg-header: rgba(11, 15, 23, 0.94);
   --bg-footer: #0F141F;
   --bg-segment: #0F1522;
   --bg-table-head: #182032;
 
-  --glass-tile-bg: linear-gradient(165deg, rgba(28, 36, 54, 0.92) 0%, rgba(19, 25, 38, 0.86) 100%);
-  --glass-tile-bg-hover: rgba(34, 44, 66, 0.96);
+  --glass-tile-bg: linear-gradient(165deg, rgba(28, 36, 54, 0.94) 0%, rgba(19, 25, 38, 0.90) 100%);
+  --glass-tile-bg-hover: rgba(34, 44, 66, 0.98);
   --glass-tile-border: #263147;
   --glass-tile-border-hover: #3B4B6B;
-  --glass-tile-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+  --glass-tile-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
   --glass-meta-bg: #1A2234;
   --glass-meta-border: #263147;
-  --glass-banner-bg: rgba(19, 25, 38, 0.96);
-  --glass-blur: blur(14px);
+  --glass-banner-bg: rgba(19, 25, 38, 0.98);
+  --glass-blur: none;
 
   --border-subtle: #242E42;
   --border-strong: #35435E;
@@ -149,10 +147,10 @@
   --btn-success: #10B981;
   --btn-warning: #F59E0B;
 
-  --shadow-panel: 0 8px 26px rgba(0, 0, 0, 0.38);
-  --shadow-card-hover: 0 16px 36px rgba(0, 0, 0, 0.52);
-  --shadow-modal: 0 28px 64px rgba(0, 0, 0, 0.65);
-  --shadow-glow: 0 8px 24px rgba(255, 90, 54, 0.34);
+  --shadow-panel: 0 6px 20px rgba(0, 0, 0, 0.34);
+  --shadow-card-hover: 0 12px 28px rgba(0, 0, 0, 0.48);
+  --shadow-modal: 0 24px 52px rgba(0, 0, 0, 0.62);
+  --shadow-glow: 0 6px 20px rgba(255, 90, 54, 0.30);
 
   --hero-radial-1: rgba(255, 90, 54, 0.14);
   --hero-radial-2: rgba(99, 102, 241, 0.16);
