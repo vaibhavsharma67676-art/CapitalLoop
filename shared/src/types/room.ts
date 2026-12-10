@@ -4,6 +4,7 @@ import type { GameSettings, GameSpeed } from './settings';
 
 export type RoomStatus = 'LOBBY' | 'MATCH_SETUP' | 'IN_GAME' | 'FINISHED';
 export type RoomVisibility = 'PRIVATE' | 'PUBLIC_MATCH';
+export type ChatChannel = 'ALL' | 'TEAM';
 
 export const BOT_DIFFICULTIES = ['EASY', 'MEDIUM', 'HARD', 'EXPERT'] as const;
 export type BotDifficulty = (typeof BOT_DIFFICULTIES)[number];
@@ -33,6 +34,9 @@ export interface ChatMessage {
   text: string;
   timestamp: number;
   isSystem?: boolean;
+  /** 'TEAM' messages are filtered server-side and delivered only to teammates. */
+  channel?: ChatChannel;
+  teamId?: string | null;
 }
 
 export interface PrivateRoomSnapshot {
