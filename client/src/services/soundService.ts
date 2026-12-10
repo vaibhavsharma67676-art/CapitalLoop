@@ -11,10 +11,16 @@ import {
 } from './sessionStorage';
 
 export type SoundCue =
+  | 'gameStart'
+  | 'yourTurn'
+  | 'passStart'
   | 'diceRoll'
   | 'diceLand'
   | 'buy'
   | 'rent'
+  | 'rentPay'
+  | 'rentReceive'
+  | 'taxPay'
   | 'moneyReceive'
   | 'moneyDeduct'
   | 'tradePropose'
@@ -24,12 +30,16 @@ export type SoundCue =
   | 'auctionWin'
   | 'houseBuild'
   | 'hotelBuild'
+  | 'buildingSell'
   | 'mortgage'
   | 'unmortgage'
   | 'surpriseCard'
   | 'treasuryCard'
+  | 'vacation'
   | 'jailEnter'
+  | 'jailBail'
   | 'jailExit'
+  | 'debtEnter'
   | 'bankrupt'
   | 'victory'
   | 'error'
@@ -46,9 +56,9 @@ export interface AudioStateSnapshot {
 
 type SoundListener = (state: AudioStateSnapshot) => void;
 
-const MIN_CUE_INTERVAL_MS = 100;
+const MIN_CUE_INTERVAL_MS = 85;
 
-// Subtle, warm ambient strategy chord progression (Cmaj9 -> Am9 -> Fmaj7 -> G6)
+// Soft, warm ambient strategy chord progression (Cmaj9 -> Am9 -> Fmaj7 -> G6)
 const AMBIENT_CHORDS: readonly (readonly number[])[] = [
   [130.81, 196.0, 246.94, 293.66],
   [110.0, 164.81, 220.0, 246.94],
@@ -57,14 +67,16 @@ const AMBIENT_CHORDS: readonly (readonly number[])[] = [
 ];
 
 /**
- * Lightweight, zero-dependency Web Audio engine with independent SFX and Ambient Music controls.
- * - Live real-time gain updates with zero restart required.
- * - Persists all preferences in localStorage and restores on reopen.
- * - Automatically pauses background music when tab is hidden to save CPU & battery.
+ * Lightweight, zero-dependency Web Audio engine with distinct, clean SFX per game event
+ * and independent Ambient Music controls.
+ * - Soft attack envelopes prevent clicks/pops on mobile & wired speakers.
+ * - Reuses a single tiny noise buffer for crisp percussive dice & lock textures (zero lag).
+ * - Automatically pauses background music when tab is hidden.
  */
 class SoundService {
   private ctx: AudioContext | null = null;
   private musicGainNode: GainNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
   private musicTimerId: number | null = null;
   private chordIndex = 0;
 
@@ -213,113 +225,240 @@ class SoundService {
       }
 
       switch (cue) {
+        // ---- Match & Turn Flow ----
+        case 'gameStart':
+          // Crisp upbeat 4-note welcome chime (C5 -> E5 -> G5 -> C6)
+          this.tone(523.25, 0.11, 'triangle', 0.12, 0);
+          this.tone(659.25, 0.11, 'triangle', 0.12, 0.085);
+          this.tone(783.99, 0.12, 'triangle', 0.13, 0.17);
+          this.tone(1046.5, 0.28, 'sine', 0.14, 0.26);
+          break;
+
+        case 'yourTurn':
+          // Gentle double bell nudge
+          this.tone(587.33, 0.07, 'sine', 0.075, 0);
+          this.tone(880.0, 0.12, 'sine', 0.08, 0.07);
+          break;
+
+        case 'passStart':
+          // Bright salary-collected lift (G5 -> C6)
+          this.tone(783.99, 0.08, 'sine', 0.11, 0);
+          this.tone(1046.5, 0.16, 'sine', 0.12, 0.075);
+          break;
+
+        // ---- Dice ----
         case 'diceRoll':
-          this.tone(240, 0.045, 'triangle', 0.09, 0);
-          this.tone(310, 0.045, 'triangle', 0.09, 0.055);
-          this.tone(390, 0.05, 'triangle', 0.09, 0.11);
-          this.tone(280, 0.045, 'triangle', 0.08, 0.165);
+          // Soft wooden dice tumble (filtered taps + subtle pitch bounce)
+          this.noiseClick(0.032, 1600, 0.09, 0);
+          this.tone(260, 0.035, 'triangle', 0.055, 0);
+          this.noiseClick(0.03, 2100, 0.085, 0.065);
+          this.tone(330, 0.035, 'triangle', 0.055, 0.065);
+          this.noiseClick(0.032, 1850, 0.09, 0.135);
+          this.tone(295, 0.04, 'triangle', 0.055, 0.135);
+          this.noiseClick(0.028, 2300, 0.075, 0.20);
           break;
+
         case 'diceLand':
-          this.tone(460, 0.06, 'sine', 0.1, 0);
-          this.tone(580, 0.08, 'sine', 0.09, 0.05);
+          // Clean settle thud on board
+          this.noiseClick(0.03, 950, 0.08, 0);
+          this.glide(210, 145, 0.075, 'sine', 0.09, 0);
           break;
+
+        // ---- Property & Buildings ----
         case 'buy':
-          this.tone(523.25, 0.08, 'sine', 0.12, 0);
-          this.tone(659.25, 0.09, 'sine', 0.12, 0.07);
-          this.tone(783.99, 0.14, 'sine', 0.12, 0.14);
+          // Crisp stamp + confident 2-note chord (E5 -> B5)
+          this.noiseClick(0.025, 1300, 0.06, 0);
+          this.tone(523.25, 0.09, 'triangle', 0.12, 0.01);
+          this.tone(783.99, 0.17, 'sine', 0.13, 0.085);
           break;
-        case 'rent':
-          this.tone(415, 0.08, 'sine', 0.1, 0);
-          this.tone(330, 0.12, 'sine', 0.1, 0.08);
-          break;
-        case 'moneyReceive':
-          this.tone(587.33, 0.07, 'sine', 0.11, 0);
-          this.tone(880, 0.12, 'sine', 0.11, 0.065);
-          break;
-        case 'moneyDeduct':
-          this.tone(349.23, 0.07, 'triangle', 0.09, 0);
-          this.tone(277.18, 0.11, 'triangle', 0.09, 0.07);
-          break;
-        case 'tradePropose':
-          this.tone(440, 0.06, 'sine', 0.09, 0);
-          this.tone(554.37, 0.09, 'sine', 0.09, 0.06);
-          break;
-        case 'tradeAccept':
-          this.tone(523.25, 0.07, 'triangle', 0.11, 0);
-          this.tone(659.25, 0.07, 'triangle', 0.11, 0.07);
-          this.tone(1046.5, 0.16, 'triangle', 0.12, 0.14);
-          break;
-        case 'tradeReject':
-          this.tone(311.13, 0.08, 'sawtooth', 0.06, 0);
-          this.tone(233.08, 0.13, 'sawtooth', 0.06, 0.08);
-          break;
-        case 'auctionBid':
-          this.tone(622.25, 0.065, 'sine', 0.095, 0);
-          break;
-        case 'auctionWin':
-          this.tone(523.25, 0.08, 'triangle', 0.11, 0);
-          this.tone(659.25, 0.08, 'triangle', 0.11, 0.08);
-          this.tone(783.99, 0.16, 'triangle', 0.12, 0.16);
-          break;
+
         case 'houseBuild':
-          this.tone(392, 0.06, 'triangle', 0.1, 0);
-          this.tone(523.25, 0.09, 'triangle', 0.11, 0.06);
+          // Light wood tap + upward construction pop
+          this.noiseClick(0.025, 1100, 0.07, 0);
+          this.tone(440.0, 0.065, 'triangle', 0.10, 0.01);
+          this.tone(659.25, 0.12, 'triangle', 0.11, 0.075);
           break;
+
         case 'hotelBuild':
-          this.tone(392, 0.07, 'triangle', 0.11, 0);
-          this.tone(523.25, 0.07, 'triangle', 0.11, 0.07);
-          this.tone(659.25, 0.08, 'triangle', 0.12, 0.14);
-          this.tone(783.99, 0.18, 'triangle', 0.13, 0.21);
+          // Grand 3-step upgrade chord
+          this.noiseClick(0.025, 1200, 0.065, 0);
+          this.tone(440.0, 0.075, 'triangle', 0.11, 0);
+          this.tone(554.37, 0.075, 'triangle', 0.11, 0.075);
+          this.tone(659.25, 0.09, 'triangle', 0.12, 0.15);
+          this.tone(880.0, 0.22, 'sine', 0.13, 0.225);
           break;
-        case 'mortgage':
-          this.tone(440, 0.07, 'sine', 0.09, 0);
-          this.tone(349.23, 0.09, 'sine', 0.09, 0.07);
-          this.tone(293.66, 0.12, 'sine', 0.08, 0.14);
+
+        case 'buildingSell':
+          // Soft downward deconstruct tap
+          this.tone(523.25, 0.065, 'triangle', 0.09, 0);
+          this.tone(392.0, 0.11, 'triangle', 0.09, 0.065);
           break;
-        case 'unmortgage':
-          this.tone(349.23, 0.07, 'sine', 0.09, 0);
-          this.tone(440, 0.08, 'sine', 0.09, 0.07);
-          this.tone(587.33, 0.12, 'sine', 0.1, 0.14);
+
+        // ---- Money, Rent & Tax ----
+        case 'rentReceive':
+          // Bright crisp cash-in coin sparkle (A5 -> E6)
+          this.tone(880.0, 0.08, 'sine', 0.11, 0);
+          this.tone(1318.51, 0.18, 'sine', 0.12, 0.07);
           break;
+
+        case 'rentPay':
+        case 'rent':
+          // Polite soft downward coin-out (D4 -> A3)
+          this.tone(293.66, 0.09, 'triangle', 0.10, 0);
+          this.tone(220.0, 0.16, 'sine', 0.10, 0.085);
+          break;
+
+        case 'taxPay':
+          // Crisp official downward double-note (E4 -> C4)
+          this.tone(329.63, 0.08, 'triangle', 0.095, 0);
+          this.tone(261.63, 0.14, 'triangle', 0.095, 0.09);
+          break;
+
+        case 'moneyReceive':
+          // Quick positive coin chime
+          this.tone(659.25, 0.075, 'sine', 0.105, 0);
+          this.tone(987.77, 0.14, 'sine', 0.11, 0.065);
+          break;
+
+        case 'moneyDeduct':
+          // Soft muted expense step
+          this.tone(349.23, 0.075, 'sine', 0.09, 0);
+          this.tone(261.63, 0.12, 'sine', 0.09, 0.07);
+          break;
+
+        // ---- Special Board Tiles ----
         case 'surpriseCard':
-          this.tone(493.88, 0.06, 'sine', 0.1, 0);
-          this.tone(659.25, 0.07, 'sine', 0.1, 0.06);
-          this.tone(739.99, 0.11, 'sine', 0.1, 0.12);
+          // Playful rising sparkle arpeggio (B4 -> E5 -> G#5 -> B5)
+          this.tone(493.88, 0.06, 'sine', 0.095, 0);
+          this.tone(659.25, 0.065, 'sine', 0.10, 0.055);
+          this.tone(830.61, 0.075, 'sine', 0.105, 0.11);
+          this.tone(987.77, 0.16, 'sine', 0.105, 0.17);
           break;
+
         case 'treasuryCard':
-          this.tone(440, 0.07, 'triangle', 0.1, 0);
-          this.tone(554.37, 0.07, 'triangle', 0.1, 0.07);
-          this.tone(659.25, 0.12, 'triangle', 0.1, 0.14);
+          // Warm golden chest open triad
+          this.tone(440.0, 0.09, 'triangle', 0.10, 0);
+          this.tone(554.37, 0.09, 'triangle', 0.10, 0.07);
+          this.tone(659.25, 0.18, 'sine', 0.11, 0.14);
           break;
+
+        case 'vacation':
+          // Light, breezy relaxing major-7 shimmer (C5 -> E5 -> B5 -> G5)
+          this.tone(523.25, 0.14, 'sine', 0.095, 0);
+          this.tone(659.25, 0.15, 'sine', 0.095, 0.085);
+          this.tone(987.77, 0.17, 'sine', 0.09, 0.17);
+          this.tone(783.99, 0.24, 'sine', 0.095, 0.255);
+          break;
+
+        // ---- Jail & Bail ----
         case 'jailEnter':
-          this.tone(200, 0.16, 'sawtooth', 0.075, 0);
-          this.tone(145, 0.24, 'sawtooth', 0.075, 0.15);
+          // Distinct dull metallic cell-door shut (no harsh buzz)
+          this.noiseClick(0.055, 780, 0.11, 0);
+          this.tone(185.0, 0.16, 'triangle', 0.11, 0);
+          this.tone(130.81, 0.26, 'triangle', 0.12, 0.11);
+          this.noiseClick(0.04, 620, 0.09, 0.12);
           break;
+
+        case 'jailBail':
         case 'jailExit':
-          this.tone(392, 0.07, 'sine', 0.1, 0);
-          this.tone(587.33, 0.14, 'sine', 0.11, 0.07);
+          // Clean unlock click + bright upward freedom lift
+          this.noiseClick(0.025, 2200, 0.07, 0);
+          this.tone(392.0, 0.075, 'sine', 0.10, 0.02);
+          this.tone(493.88, 0.08, 'sine', 0.105, 0.09);
+          this.tone(587.33, 0.17, 'sine', 0.115, 0.165);
           break;
+
+        // ---- Mortgage, Debt & Bankruptcy ----
+        case 'mortgage':
+          // Muted low lock-down cadence (A4 -> F4 -> D4)
+          this.noiseClick(0.022, 900, 0.055, 0);
+          this.tone(440.0, 0.075, 'sine', 0.09, 0);
+          this.tone(349.23, 0.085, 'sine', 0.09, 0.075);
+          this.tone(293.66, 0.15, 'triangle', 0.09, 0.15);
+          break;
+
+        case 'unmortgage':
+          // Clean upward restore cadence (D4 -> F4 -> A4)
+          this.tone(293.66, 0.07, 'sine', 0.09, 0);
+          this.tone(349.23, 0.08, 'sine', 0.095, 0.07);
+          this.tone(440.0, 0.15, 'sine', 0.105, 0.14);
+          break;
+
+        case 'debtEnter':
+          // Clear gentle double warning pulse (Bb3 -> A3)
+          this.tone(233.08, 0.11, 'triangle', 0.11, 0);
+          this.tone(220.0, 0.18, 'triangle', 0.115, 0.14);
+          break;
+
         case 'bankrupt':
-          this.tone(293.66, 0.12, 'sawtooth', 0.075, 0);
-          this.tone(246.94, 0.12, 'sawtooth', 0.075, 0.12);
-          this.tone(196, 0.26, 'sawtooth', 0.08, 0.24);
+          // Clear, somber 4-step defeat cadence (D4 -> C4 -> A3 -> F3)
+          this.tone(293.66, 0.13, 'triangle', 0.11, 0);
+          this.tone(261.63, 0.13, 'triangle', 0.11, 0.13);
+          this.tone(220.0, 0.15, 'triangle', 0.11, 0.26);
+          this.glide(185.0, 146.83, 0.34, 'triangle', 0.115, 0.40);
           break;
+
+        // ---- Trades & Auctions ----
+        case 'tradePropose':
+          // Friendly inviting ping
+          this.tone(493.88, 0.07, 'sine', 0.09, 0);
+          this.tone(659.25, 0.12, 'sine', 0.095, 0.065);
+          break;
+
+        case 'tradeAccept':
+          // Happy crisp handshake confirmation (C5 -> E5 -> G5 -> C6)
+          this.tone(523.25, 0.07, 'sine', 0.11, 0);
+          this.tone(659.25, 0.075, 'sine', 0.11, 0.065);
+          this.tone(783.99, 0.085, 'sine', 0.115, 0.13);
+          this.tone(1046.5, 0.19, 'sine', 0.12, 0.195);
+          break;
+
+        case 'tradeReject':
+          // Polite low muted decline (G3 -> Eb3)
+          this.tone(246.94, 0.09, 'sine', 0.095, 0);
+          this.tone(196.0, 0.16, 'sine', 0.095, 0.095);
+          break;
+
+        case 'auctionBid':
+          // Quick crisp gavel tick
+          this.noiseClick(0.018, 2000, 0.055, 0);
+          this.tone(659.25, 0.065, 'sine', 0.095, 0);
+          break;
+
+        case 'auctionWin':
+          // Gavel double-tap + winning triad
+          this.noiseClick(0.024, 1500, 0.075, 0);
+          this.noiseClick(0.024, 1500, 0.075, 0.075);
+          this.tone(523.25, 0.08, 'triangle', 0.11, 0.09);
+          this.tone(659.25, 0.09, 'triangle', 0.115, 0.165);
+          this.tone(783.99, 0.20, 'sine', 0.12, 0.24);
+          break;
+
+        // ---- Victory, Room & Error ----
         case 'victory':
-          this.tone(523.25, 0.1, 'triangle', 0.12, 0);
-          this.tone(659.25, 0.1, 'triangle', 0.12, 0.1);
-          this.tone(783.99, 0.12, 'triangle', 0.13, 0.2);
-          this.tone(1046.5, 0.3, 'triangle', 0.14, 0.32);
+          // Celebratory warm fanfare
+          this.tone(523.25, 0.10, 'triangle', 0.12, 0);
+          this.tone(659.25, 0.10, 'triangle', 0.12, 0.095);
+          this.tone(783.99, 0.11, 'triangle', 0.13, 0.19);
+          this.tone(1046.5, 0.32, 'sine', 0.14, 0.295);
+          this.tone(1318.51, 0.34, 'sine', 0.10, 0.32);
           break;
+
         case 'error':
-          this.tone(195, 0.11, 'sawtooth', 0.07, 0);
+          // Soft low muted bonk
+          this.glide(190, 145, 0.12, 'sine', 0.095, 0);
           break;
+
         case 'playerJoin':
-          this.tone(523.25, 0.055, 'sine', 0.08, 0);
-          this.tone(659.25, 0.08, 'sine', 0.08, 0.055);
+          // Light pop-in
+          this.tone(523.25, 0.055, 'sine', 0.075, 0);
+          this.tone(659.25, 0.085, 'sine', 0.08, 0.055);
           break;
+
         case 'playerLeave':
-          this.tone(440, 0.06, 'sine', 0.07, 0);
-          this.tone(330, 0.09, 'sine', 0.07, 0.06);
+          // Light pop-out
+          this.tone(440.0, 0.06, 'sine', 0.07, 0);
+          this.tone(329.63, 0.095, 'sine', 0.07, 0.06);
           break;
       }
     } catch {
@@ -362,6 +501,20 @@ class SoundService {
       this.ctx = new AudioCtx();
     }
     return this.ctx;
+  }
+
+  private ensureNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (!this.noiseBuffer) {
+      const sampleRate = ctx.sampleRate;
+      const length = Math.max(1, Math.floor(sampleRate * 0.12));
+      const buffer = ctx.createBuffer(1, length, sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i += 1) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      this.noiseBuffer = buffer;
+    }
+    return this.noiseBuffer;
   }
 
   private ensureMusicBus(ctx: AudioContext): GainNode {
@@ -456,6 +609,7 @@ class SoundService {
     }
   }
 
+  /** Click-free musical tone with soft 5ms attack and smooth exponential decay. */
   private tone(
     freq: number,
     durationSec: number,
@@ -465,17 +619,86 @@ class SoundService {
   ): void {
     if (!this.ctx) return;
     const gainLevel = Math.max(0.0001, baseVolume * this.sfxVolume);
-    const now = this.ctx.currentTime + delaySec;
+    const start = this.ctx.currentTime + delaySec;
+    const attackEnd = start + Math.min(0.006, durationSec * 0.2);
+    const stopAt = start + durationSec;
+
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(gainLevel, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+    osc.frequency.setValueAtTime(freq, start);
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(gainLevel, attackEnd);
+    gain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
     osc.connect(gain);
     gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + durationSec);
+    osc.start(start);
+    osc.stop(stopAt + 0.01);
+  }
+
+  /** Smooth pitch-glide tone (used for settle thuds, errors & bankruptcy). */
+  private glide(
+    startFreq: number,
+    endFreq: number,
+    durationSec: number,
+    type: OscillatorType,
+    baseVolume: number,
+    delaySec: number,
+  ): void {
+    if (!this.ctx) return;
+    const gainLevel = Math.max(0.0001, baseVolume * this.sfxVolume);
+    const start = this.ctx.currentTime + delaySec;
+    const attackEnd = start + Math.min(0.006, durationSec * 0.2);
+    const stopAt = start + durationSec;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(startFreq, start);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), stopAt);
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(gainLevel, attackEnd);
+    gain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(start);
+    osc.stop(stopAt + 0.01);
+  }
+
+  /** Short bandpass-filtered noise burst for realistic dice taps, stamps & lock clicks. */
+  private noiseClick(
+    durationSec: number,
+    centerFreq: number,
+    baseVolume: number,
+    delaySec: number,
+  ): void {
+    if (!this.ctx) return;
+    const gainLevel = Math.max(0.0001, baseVolume * this.sfxVolume);
+    const start = this.ctx.currentTime + delaySec;
+    const stopAt = start + durationSec;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.ensureNoiseBuffer(this.ctx);
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(centerFreq, start);
+    filter.Q.setValueAtTime(2.2, start);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(gainLevel, start + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.0001, stopAt);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    src.start(start);
+    src.stop(stopAt + 0.01);
   }
 }
 
