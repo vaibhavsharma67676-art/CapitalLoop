@@ -1374,15 +1374,6 @@ input[type='radio'] {
    ========================================================================== */
 
 @media (max-width: 900px) {
-  .tile-flag-spacer {
-    flex: 0 0 8px !important;
-  }
-
-  .tile-edge-left .tile-flag-spacer,
-  .tile-edge-right .tile-flag-spacer {
-    width: 8px !important;
-  }
-
   .tile-name-zone {
     flex: 0 0 auto !important;
     height: auto !important;
