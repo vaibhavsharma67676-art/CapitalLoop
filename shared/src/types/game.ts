@@ -170,6 +170,8 @@ export interface PlayerRanking {
   isBankrupt: boolean;
   isBot?: boolean;
   propertiesOwned: number;
+  /** Team ID in TEAM mode so the winning team roster can be highlighted together. */
+  teamId?: string | null;
 }
 
 export interface GameState {
@@ -196,6 +198,8 @@ export interface GameState {
   decks: DeckState;
   log: GameLogEntry[];
   winnerId: string | null;
+  /** Winning team ID when gameMode === 'TEAM' (entire team wins together). */
+  winnerTeamId?: string | null;
   rankings: PlayerRanking[];
   turnStartedAt: number;
   turnDeadlineAt: number | null;
