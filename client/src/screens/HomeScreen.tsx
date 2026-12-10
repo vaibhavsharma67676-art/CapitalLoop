@@ -229,10 +229,6 @@ function IconLogout({ size = 14 }: { size?: number }) {
   );
 }
 
-/* ==========================================================================
-   TOP-RIGHT FROSTED GLASS CARD (LEADERBOARD OR LIVE ARENA OVERVIEW)
-   ========================================================================== */
-
 function HeroGlassCard({
   onOpenLeaderboard,
   isConnected,
@@ -304,10 +300,6 @@ function HeroGlassCard({
     </aside>
   );
 }
-
-/* ==========================================================================
-   MAIN HOMESCREEN COMPONENT
-   ========================================================================== */
 
 export function HomeScreen({
   initialJoinCode = '',
@@ -581,62 +573,59 @@ export function HomeScreen({
             <IconDevices />
             <div>
               <strong>Built for every screen</strong>
-              Fluid on iPhone, Android, tablet, Mac &amp; desktop.
+              Fluid on desktop, tablet, Android, iPhone &amp; Mac.
             </div>
           </div>
         </div>
       </section>
 
-      {/* BELOW THE FOLD — CLEAN PLAY STUDIO & BOARDS SHOWCASE */}
+      {/* BELOW THE FOLD — CLEAN STACKED PLAY STUDIO */}
       <main className="tw-main-container">
         <section id="play-studio" className="home-mode-section" aria-label="Choose your play mode">
-          <div className="tw-play-grid">
-            <div className="tw-play-aside">
-              <div>
-                <span className="tw-section-kicker">Start a Match</span>
-                <h2 className="tw-section-title">Choose how you play.</h2>
-              </div>
+          <div className="tw-play-stack">
+            <div className="tw-section-header tw-section-header--center">
+              <span className="tw-section-kicker">Start a Match</span>
+              <h2 className="tw-section-title">Choose how you play.</h2>
               <p className="tw-section-desc">
-                Jump into live matchmaking, host a private room with a 5-character invite code, or
-                sharpen your strategy against fair AI opponents.
+                Jump into live matchmaking, host a private room with a 5-character code, or play
+                against fair AI opponents.
               </p>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <label className="setting-label" htmlFor="home-nickname">
-                  Your Nickname
-                </label>
-                <input
-                  id="home-nickname"
-                  type="text"
-                  className="input-field"
-                  placeholder="Enter nickname (2–18 chars)"
-                  maxLength={NICKNAME_MAX_LENGTH}
-                  value={nickname}
-                  onChange={(e) => setNickname(e.target.value)}
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-                <span className="tw-helper-note">
-                  {authUser
-                    ? `Signed in as ${authUser.username} — wins & XP are saved automatically.`
-                    : 'Playing as guest. Sign in anytime to save stats & leaderboard rank.'}
-                </span>
-              </div>
-
-              {savedReconnectCreds && (
-                <button
-                  type="button"
-                  className="tw-reconnect-btn"
-                  disabled={isBusy || !isConnected}
-                  onClick={() => void onReconnect(savedReconnectCreds)}
-                >
-                  <IconArrowRight size={15} />
-                  <span>Reconnect to Room {savedReconnectCreds.roomCode}</span>
-                </button>
-              )}
             </div>
 
             <div className="panel-card tw-play-card">
+              {/* Nickname + Optional Reconnect */}
+              <div className={`tw-identity-row ${savedReconnectCreds ? '' : 'tw-identity-row--single'}`}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <label className="setting-label" htmlFor="home-nickname">
+                    Your Nickname
+                  </label>
+                  <input
+                    id="home-nickname"
+                    type="text"
+                    className="input-field"
+                    placeholder="Enter nickname (2–18 chars)"
+                    maxLength={NICKNAME_MAX_LENGTH}
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                </div>
+
+                {savedReconnectCreds && (
+                  <button
+                    type="button"
+                    className="tw-reconnect-btn"
+                    disabled={isBusy || !isConnected}
+                    onClick={() => void onReconnect(savedReconnectCreds)}
+                  >
+                    <IconArrowRight size={15} />
+                    <span>Reconnect Room {savedReconnectCreds.roomCode}</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Spacious 3-Mode Segmented Tabs */}
               <div className="tw-tabs" role="tablist" aria-label="Play modes">
                 <button
                   type="button"
@@ -646,7 +635,7 @@ export function HomeScreen({
                   onClick={() => setMode('match')}
                 >
                   <IconGlobe size={15} />
-                  <span>Online</span>
+                  <span>Play Online</span>
                 </button>
                 <button
                   type="button"
@@ -700,7 +689,9 @@ export function HomeScreen({
                   ) : (
                     <>
                       <div>
-                        <span className="setting-label">Select Board</span>
+                        <span className="setting-label" style={{ display: 'block', marginBottom: 8 }}>
+                          Select Board
+                        </span>
                         <BoardSelectorCards
                           selectedMapId={matchMapId}
                           compact
@@ -710,7 +701,7 @@ export function HomeScreen({
 
                       <div className="tw-two-col">
                         <div>
-                          <label className="setting-label" htmlFor="mm-players">
+                          <label className="setting-label" htmlFor="mm-players" style={{ display: 'block', marginBottom: 6 }}>
                             Players
                           </label>
                           <select
@@ -725,7 +716,7 @@ export function HomeScreen({
                           </select>
                         </div>
                         <div>
-                          <label className="setting-label" htmlFor="mm-speed">
+                          <label className="setting-label" htmlFor="mm-speed" style={{ display: 'block', marginBottom: 6 }}>
                             Game Speed
                           </label>
                           <select
@@ -740,15 +731,10 @@ export function HomeScreen({
                         </div>
                       </div>
 
-                      <p className="tw-helper-note">
-                        Review and fine-tune match rules in the confirmation modal once players are
-                        matched.
-                      </p>
-
                       <button
                         type="button"
                         className="tw-btn-coral"
-                        style={{ width: '100%', padding: '14px 22px', fontSize: '0.95rem' }}
+                        style={{ width: '100%', padding: '14px 22px', fontSize: '0.96rem' }}
                         disabled={!validNickname || isBusy || !isConnected}
                         onClick={() => void handleStartMatch()}
                       >
@@ -766,7 +752,7 @@ export function HomeScreen({
                   <button
                     type="button"
                     className="tw-btn-coral"
-                    style={{ width: '100%', padding: '14px 22px', fontSize: '0.95rem' }}
+                    style={{ width: '100%', padding: '14px 22px', fontSize: '0.96rem' }}
                     disabled={!validNickname || isBusy || !isConnected}
                     onClick={() => void handleCreatePrivate()}
                   >
@@ -791,7 +777,7 @@ export function HomeScreen({
                     <button
                       type="submit"
                       className="tw-btn-ghost-pill"
-                      style={{ padding: '0 22px', whiteSpace: 'nowrap' }}
+                      style={{ padding: '0 24px', whiteSpace: 'nowrap' }}
                       disabled={!validNickname || !validCode || isBusy || !isConnected}
                     >
                       Join Room
@@ -805,7 +791,7 @@ export function HomeScreen({
                 <div className="tw-mode-panel">
                   <div className="tw-two-col">
                     <div>
-                      <label className="setting-label" htmlFor="bot-count">
+                      <label className="setting-label" htmlFor="bot-count" style={{ display: 'block', marginBottom: 6 }}>
                         AI Opponents
                       </label>
                       <select
@@ -823,7 +809,7 @@ export function HomeScreen({
                     </div>
 
                     <div>
-                      <label className="setting-label" htmlFor="bot-diff">
+                      <label className="setting-label" htmlFor="bot-diff" style={{ display: 'block', marginBottom: 6 }}>
                         Difficulty
                       </label>
                       <select
@@ -841,15 +827,10 @@ export function HomeScreen({
                     </div>
                   </div>
 
-                  <p className="tw-helper-note">
-                    AI opponents follow identical server-authoritative rules and dice. Customize
-                    all game settings in the lobby before starting.
-                  </p>
-
                   <button
                     type="button"
                     className="tw-btn-coral"
-                    style={{ width: '100%', padding: '14px 22px', fontSize: '0.95rem' }}
+                    style={{ width: '100%', padding: '14px 22px', fontSize: '0.96rem' }}
                     disabled={!validNickname || isBusy || !isConnected}
                     onClick={() => void handleCreateWithBots()}
                   >
