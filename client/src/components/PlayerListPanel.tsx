@@ -5,6 +5,7 @@ import {
 } from '@capitalloop/shared';
 import { memo, useMemo, useRef, type CSSProperties } from 'react';
 import { CrownIcon, RobotIcon, TradeArrowsIcon } from '../assets/icons';
+import { TokenEmojiGlyph } from '../assets/tokenShapes';
 
 interface PlayerListPanelProps {
   gameState: ClientGameState;
@@ -127,7 +128,7 @@ export const PlayerListPanel = memo(function PlayerListPanel({
                 className="player-avatar-dot player-avatar-emoji"
                 style={{ '--token-color': player.color } as CSSProperties}
               >
-                <span style={{ fontSize: 16 }}>{player.tokenEmoji}</span>
+                <TokenEmojiGlyph emoji={player.tokenEmoji} size={18} />
               </span>
               <div style={{ minWidth: 0 }}>
                 <div
