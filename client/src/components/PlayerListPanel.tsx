@@ -1,4 +1,8 @@
-import type { ClientGameState } from '@capitalloop/shared';
+import {
+  getTeamPreset,
+  TEAM_COLOR_PRESETS,
+  type ClientGameState,
+} from '@capitalloop/shared';
 import { memo, useMemo, useRef, type CSSProperties } from 'react';
 import { CrownIcon, RobotIcon, TradeArrowsIcon } from '../assets/icons';
 
@@ -11,6 +15,16 @@ interface PlayerListPanelProps {
   onKickPlayer?: (targetPlayerId: string) => void;
 }
 
+function resolveTeamInfo(gameState: ClientGameState, teamId: string | null | undefined) {
+  if (!teamId) return null;
+  const fromState = gameState.teams?.find((t) => t.id === teamId);
+  if (fromState) return { id: fromState.id, name: fromState.name, color: fromState.color };
+  const fromPreset = TEAM_COLOR_PRESETS.find((t) => t.id === teamId);
+  if (fromPreset) return { id: fromPreset.id, name: fromPreset.name, color: fromPreset.color };
+  const fallback = getTeamPreset(teamId);
+  return { id: fallback.id, name: fallback.name, color: fallback.color };
+}
+
 export const PlayerListPanel = memo(function PlayerListPanel({
   gameState,
   hostId,
@@ -18,7 +32,6 @@ export const PlayerListPanel = memo(function PlayerListPanel({
   onQuickTrade,
   onKickPlayer,
 }: PlayerListPanelProps) {
-  // Track cash deltas so balances flash green/red when money moves
   const prevCashRef = useRef<Record<string, number>>({});
   const cashDelta = useMemo(() => {
     const deltas: Record<string, 'up' | 'down'> = {};
@@ -32,14 +45,16 @@ export const PlayerListPanel = memo(function PlayerListPanel({
       prevCashRef.current[playerId] = player.cash;
     }
     return deltas;
-    // Recompute only when player cash values actually change
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     gameState.turnOrder
       .map((id) => `${id}:${gameState.players[id]?.cash ?? -1}`)
       .join('|'),
   ]);
+
   const currentPlayerId = gameState.turnOrder[gameState.currentPlayerIndex];
+  const isTeamMode = gameState.settings.gameMode === 'TEAM';
+  const myTeamId = gameState.players[myPlayerId]?.teamId ?? null;
 
   const { tradeInitiators, tradeRecipients } = useMemo(() => {
     const initiators = new Set<string>();
@@ -57,6 +72,11 @@ export const PlayerListPanel = memo(function PlayerListPanel({
     <div className="panel-card players-panel">
       <div className="section-heading" style={{ marginBottom: 2 }}>
         <span>Players ({gameState.turnOrder.length})</span>
+        {isTeamMode && (
+          <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--accent)' }}>
+            Team Mode
+          </span>
+        )}
       </div>
 
       {gameState.turnOrder.map((playerId) => {
@@ -65,6 +85,10 @@ export const PlayerListPanel = memo(function PlayerListPanel({
 
         const isCurrent = playerId === currentPlayerId && gameState.phase !== 'GAME_OVER';
         const isMe = playerId === myPlayerId;
+        const teamInfo = isTeamMode ? resolveTeamInfo(gameState, player.teamId) : null;
+        const isTeammate = Boolean(
+          isTeamMode && !isMe && myTeamId && player.teamId && player.teamId === myTeamId,
+        );
         const isOfferingTrade = tradeInitiators.has(playerId);
         const isReceivingTrade = tradeRecipients.has(playerId);
         const canTradeWith =
@@ -73,8 +97,6 @@ export const PlayerListPanel = memo(function PlayerListPanel({
           gameState.settings.tradingEnabled &&
           !gameState.players[myPlayerId]?.isBankrupt &&
           gameState.phase !== 'GAME_OVER';
-        // Section 14 — host can kick offline (or any non-host human) players
-        // during an active game.
         const amHost = myPlayerId === hostId;
         const canKick =
           amHost &&
@@ -94,6 +116,11 @@ export const PlayerListPanel = memo(function PlayerListPanel({
           <div
             key={player.id}
             className={`player-card-row ${isCurrent ? 'active-turn' : ''} ${tradeHighlightClass} ${player.isBankrupt ? 'bankrupt' : ''}`}
+            style={
+              teamInfo
+                ? { borderLeft: `3px solid ${teamInfo.color}` }
+                : undefined
+            }
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
               <span
@@ -110,6 +137,7 @@ export const PlayerListPanel = memo(function PlayerListPanel({
                     gap: 4,
                     fontWeight: 700,
                     fontSize: '0.82rem',
+                    flexWrap: 'wrap',
                   }}
                 >
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -136,6 +164,18 @@ export const PlayerListPanel = memo(function PlayerListPanel({
                     alignItems: 'center',
                   }}
                 >
+                  {teamInfo && (
+                    <span
+                      style={{
+                        color: teamInfo.color,
+                        fontWeight: 800,
+                      }}
+                      title={isTeammate ? 'Teammate — $0 rent & shared color sets' : teamInfo.name}
+                    >
+                      ● {teamInfo.name}
+                      {isTeammate ? ' (Ally)' : ''}
+                    </span>
+                  )}
                   {player.isBankrupt ? (
                     <span style={{ color: '#fb7185' }}>Bankrupt</span>
                   ) : (
@@ -173,12 +213,11 @@ export const PlayerListPanel = memo(function PlayerListPanel({
                   type="button"
                   className="btn btn-secondary btn-xs"
                   onClick={() => onQuickTrade(player.id)}
-                  title={`Trade with ${player.nickname}`}
+                  title={isTeammate ? `Trade with teammate ${player.nickname}` : `Trade with ${player.nickname}`}
                 >
                   Trade
                 </button>
               )}
-              {/* Section 14 — host kick offline player during active game */}
               {canKick && (
                 <button
                   type="button"
