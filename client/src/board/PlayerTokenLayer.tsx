@@ -71,7 +71,7 @@ function getFormationOffsetPx(
   if (metric.edge) {
     const isHorizontalEdge = metric.edge === 'top' || metric.edge === 'bottom';
     const parallelSpan = isHorizontalEdge ? metric.width : metric.height;
-    const maxSpread = Math.max(0, (parallelSpan - tokenSize) * 0.48);
+    const maxSpread = Math.max(0, (parallelSpan - tokenSize) * 0.46);
 
     if (peerCount === 2) {
       const spread = Math.min(maxSpread, Math.max(5, tokenSize * 0.44));
@@ -84,7 +84,7 @@ function getFormationOffsetPx(
           : [0, spread];
     }
 
-    const totalSpan = Math.min(parallelSpan * 0.68, tokenSize * 1.15);
+    const totalSpan = Math.min(parallelSpan * 0.66, tokenSize * 1.15);
     const step = (peerIndex / (peerCount - 1) - 0.5) * totalSpan;
     return isHorizontalEdge ? [step, 0] : [0, step];
   }
@@ -96,10 +96,10 @@ function getFormationOffsetPx(
 }
 
 /**
- * Keeps tokens strictly centered inside the tile's safe zone — never overlapping
- * the property name on one side or the outer price/ownership strip on the other.
+ * Locks tokens strictly in the exact midpoint band between the property name
+ * and the 30% outer ownership color strip — never overlapping either.
  */
-function clampTokenInsideSafeZone(
+function clampTokenBetweenNameAndStrip(
   x: number,
   y: number,
   tokenSize: number,
@@ -121,14 +121,12 @@ function clampTokenInsideSafeZone(
   if (metric.edge === 'top' || metric.edge === 'bottom') {
     const minX = metric.tileLeft + half + 1;
     const maxX = metric.tileLeft + metric.width - half - 1;
-    const clampedX = minX <= maxX ? Math.max(minX, Math.min(maxX, x)) : metric.tileLeft + metric.width / 2;
+    const clampedX =
+      minX <= maxX ? Math.max(minX, Math.min(maxX, x)) : metric.tileLeft + metric.width / 2;
 
     if (metric.minBound !== null && metric.maxBound !== null) {
       const bandCenter = (metric.minBound + metric.maxBound) / 2;
-      const minY = metric.minBound + half + 0.5;
-      const maxY = metric.maxBound - half - 0.5;
-      const clampedY = minY <= maxY ? Math.max(minY, Math.min(maxY, y)) : bandCenter;
-      return [clampedX, clampedY];
+      return [clampedX, bandCenter];
     }
 
     return [clampedX, y];
@@ -137,14 +135,12 @@ function clampTokenInsideSafeZone(
   // Left & Right vertical edges
   const minY = metric.tileTop + half + 1;
   const maxY = metric.tileTop + metric.height - half - 1;
-  const clampedY = minY <= maxY ? Math.max(minY, Math.min(maxY, y)) : metric.tileTop + metric.height / 2;
+  const clampedY =
+    minY <= maxY ? Math.max(minY, Math.min(maxY, y)) : metric.tileTop + metric.height / 2;
 
   if (metric.minBound !== null && metric.maxBound !== null) {
     const bandCenter = (metric.minBound + metric.maxBound) / 2;
-    const minX = metric.minBound + half + 0.5;
-    const maxX = metric.maxBound - half - 0.5;
-    const clampedX = minX <= maxX ? Math.max(minX, Math.min(maxX, x)) : bandCenter;
-    return [clampedX, clampedY];
+    return [bandCenter, clampedY];
   }
 
   return [x, clampedY];
@@ -191,22 +187,43 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
 
         if (edgeAttr === 'bottom') {
           minBound = nameRect ? nameRect.bottom - gridRect.top : tileTop + rect.height * 0.34;
-          maxBound = stripRect ? stripRect.top - gridRect.top : tileTop + rect.height - 3;
+          maxBound = stripRect ? stripRect.top - gridRect.top : tileTop + rect.height * 0.7;
         } else if (edgeAttr === 'top') {
-          minBound = stripRect ? stripRect.bottom - gridRect.top : tileTop + 3;
+          minBound = stripRect ? stripRect.bottom - gridRect.top : tileTop + rect.height * 0.3;
           maxBound = nameRect ? nameRect.top - gridRect.top : tileTop + rect.height * 0.66;
         } else if (edgeAttr === 'right') {
           minBound = nameRect ? nameRect.right - gridRect.left : tileLeft + rect.width * 0.34;
-          maxBound = stripRect ? stripRect.left - gridRect.left : tileLeft + rect.width - 3;
+          maxBound = stripRect ? stripRect.left - gridRect.left : tileLeft + rect.width * 0.7;
         } else if (edgeAttr === 'left') {
-          minBound = stripRect ? stripRect.right - gridRect.left : tileLeft + 3;
+          minBound = stripRect ? stripRect.right - gridRect.left : tileLeft + rect.width * 0.3;
           maxBound = nameRect ? nameRect.left - gridRect.left : tileLeft + rect.width * 0.66;
         }
       }
 
+      const cx = tileLeft + rect.width / 2;
+      const cy = tileTop + rect.height / 2;
+
+      if (edgeAttr && minBound !== null && maxBound !== null && maxBound > minBound) {
+        const isHorizontal = edgeAttr === 'top' || edgeAttr === 'bottom';
+        nextMetrics[tileId] = {
+          tileLeft,
+          tileTop,
+          width: rect.width,
+          height: rect.height,
+          safeZoneX: isHorizontal ? cx : (minBound + maxBound) / 2,
+          safeZoneY: isHorizontal ? (minBound + maxBound) / 2 : cy,
+          safeWidth: isHorizontal ? rect.width * 0.88 : maxBound - minBound,
+          safeHeight: isHorizontal ? maxBound - minBound : rect.height * 0.88,
+          minBound,
+          maxBound,
+          edge: edgeAttr,
+        };
+        return;
+      }
+
       if (safeZoneEl) {
         const safeRect = safeZoneEl.getBoundingClientRect();
-        if (safeRect.width > 4 && safeRect.height > 4) {
+        if (safeRect.width > 2 && safeRect.height > 2) {
           nextMetrics[tileId] = {
             tileLeft,
             tileTop,
@@ -224,24 +241,13 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         }
       }
 
-      const cx = tileLeft + rect.width / 2;
-      const cy = tileTop + rect.height / 2;
-      const resolvedX =
-        (edgeAttr === 'left' || edgeAttr === 'right') && minBound !== null && maxBound !== null
-          ? (minBound + maxBound) / 2
-          : cx;
-      const resolvedY =
-        (edgeAttr === 'top' || edgeAttr === 'bottom') && minBound !== null && maxBound !== null
-          ? (minBound + maxBound) / 2
-          : cy;
-
       nextMetrics[tileId] = {
         tileLeft,
         tileTop,
         width: rect.width,
         height: rect.height,
-        safeZoneX: resolvedX,
-        safeZoneY: resolvedY,
+        safeZoneX: cx,
+        safeZoneY: cy,
         safeWidth: rect.width * 0.72,
         safeHeight: rect.height * 0.72,
         minBound,
@@ -419,30 +425,30 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
 
         if (metric) {
           const tileShortAxis = Math.min(metric.width, metric.height);
-          const safeDepth =
-            metric.minBound !== null && metric.maxBound !== null
-              ? Math.max(16, metric.maxBound - metric.minBound)
+          const bandDepth =
+            metric.minBound !== null && metric.maxBound !== null && metric.maxBound > metric.minBound
+              ? metric.maxBound - metric.minBound
               : Math.min(metric.safeWidth, metric.safeHeight);
 
           const baseSize = metric.edge
-            ? Math.max(17, Math.min(26, tileShortAxis * 0.52, safeDepth * 0.92))
-            : Math.max(20, Math.min(30, tileShortAxis * 0.44));
+            ? Math.max(13, Math.min(23, tileShortAxis * 0.44, bandDepth * 0.92))
+            : Math.max(19, Math.min(28, tileShortAxis * 0.42));
 
           const tokenSize =
             peers.length > 2
-              ? Math.max(14, Math.round(baseSize * 0.8))
+              ? Math.max(12, Math.round(baseSize * 0.8))
               : peers.length === 2
-                ? Math.max(16, Math.round(baseSize * 0.9))
+                ? Math.max(13, Math.round(baseSize * 0.9))
                 : Math.round(baseSize);
 
           const [dx, dy] = getFormationOffsetPx(peerIndex, peers.length, metric, tokenSize);
-          const [finalX, finalY] = clampTokenInsideSafeZone(
+          const [finalX, finalY] = clampTokenBetweenNameAndStrip(
             metric.safeZoneX + dx,
             metric.safeZoneY + dy,
             tokenSize,
             metric,
           );
-          const useCompactStyle = peers.length > 2 || tokenSize <= 18;
+          const useCompactStyle = peers.length > 2 || tokenSize <= 17;
 
           return (
             <div
@@ -479,8 +485,8 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
             style={{
               left: `${baseLeft}%`,
               top: `${baseTop}%`,
-              width: 22,
-              height: 22,
+              width: 20,
+              height: 20,
               transitionDuration: isDirectJump ? '260ms' : undefined,
             }}
             title={`${player.nickname}${player.inJail ? ' (In Prison)' : ''}`}
@@ -489,7 +495,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
             <EmojiPlayerToken
               emoji={player.tokenEmoji}
               color={player.color}
-              size={22}
+              size={20}
               isCurrent={isCurrent}
             />
           </div>
