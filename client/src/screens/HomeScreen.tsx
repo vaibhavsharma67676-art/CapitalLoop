@@ -66,6 +66,349 @@ interface PublicAppConfig {
   matchmakingEnabled: boolean;
 }
 
+/**
+ * Option 2 — 60 / 30 / 10 Color Rule
+ * Navy (#14213D) • Cream (#F4EDE3) • Coral (#FF6B5B)
+ */
+const HOME_THEME_STYLES = `
+/* DARK / DEFAULT: 60% Navy | 30% Cream | 10% Coral */
+.home-screen.theme-navy-cream-coral {
+  --hl-base: #14213d;
+  --hl-base-deep: #0e182e;
+  --hl-surface: #1b2a4a;
+  --hl-surface-elevated: #22345a;
+  --hl-surface-soft: rgba(244, 237, 227, 0.06);
+  --hl-border: rgba(244, 237, 227, 0.14);
+  --hl-border-strong: rgba(244, 237, 227, 0.28);
+
+  --hl-text: #f4ede3;
+  --hl-text-secondary: rgba(244, 237, 227, 0.78);
+  --hl-text-muted: rgba(244, 237, 227, 0.58);
+
+  --hl-coral: #ff6b5b;
+  --hl-coral-hover: #f25746;
+  --hl-coral-soft: rgba(255, 107, 91, 0.14);
+  --hl-coral-glow: rgba(255, 107, 91, 0.34);
+
+  /* Child components & global token sync */
+  --text-primary: var(--hl-text);
+  --text-secondary: var(--hl-text-secondary);
+  --text-muted: var(--hl-text-muted);
+  --bg-primary: var(--hl-base);
+  --bg-secondary: var(--hl-base-deep);
+  --bg-card: var(--hl-surface);
+  --bg-surface: var(--hl-surface);
+  --border-color: var(--hl-border);
+  --accent-color: var(--hl-coral);
+  --primary: var(--hl-coral);
+
+  background:
+    radial-gradient(circle at 82% 8%, rgba(255, 107, 91, 0.08), transparent 36%),
+    radial-gradient(circle at 12% 24%, rgba(244, 237, 227, 0.05), transparent 42%),
+    linear-gradient(180deg, var(--hl-base) 0%, var(--hl-base-deep) 100%);
+  color: var(--hl-text);
+}
+
+/* LIGHT MODE FLIP: 60% Cream | 30% Navy | 10% Coral */
+.home-screen.theme-navy-cream-coral--light {
+  --hl-base: #f4ede3;
+  --hl-base-deep: #ece3d5;
+  --hl-surface: #faf6f0;
+  --hl-surface-elevated: #ffffff;
+  --hl-surface-soft: rgba(20, 33, 61, 0.05);
+  --hl-border: rgba(20, 33, 61, 0.12);
+  --hl-border-strong: rgba(20, 33, 61, 0.24);
+
+  --hl-text: #14213d;
+  --hl-text-secondary: #374563;
+  --hl-text-muted: #5d6a85;
+
+  --hl-coral: #ff6b5b;
+  --hl-coral-hover: #eb5545;
+  --hl-coral-soft: rgba(255, 107, 91, 0.12);
+  --hl-coral-glow: rgba(255, 107, 91, 0.28);
+
+  --text-primary: var(--hl-text);
+  --text-secondary: var(--hl-text-secondary);
+  --text-muted: var(--hl-text-muted);
+  --bg-primary: var(--hl-base);
+  --bg-secondary: var(--hl-base-deep);
+  --bg-card: var(--hl-surface);
+  --bg-surface: var(--hl-surface);
+  --border-color: var(--hl-border);
+  --accent-color: var(--hl-coral);
+  --primary: var(--hl-coral);
+
+  background:
+    radial-gradient(circle at 85% 6%, rgba(255, 107, 91, 0.08), transparent 34%),
+    linear-gradient(180deg, var(--hl-base) 0%, var(--hl-base-deep) 100%);
+  color: var(--hl-text);
+}
+
+/* HEADER (30% Secondary Balance) */
+.theme-navy-cream-coral .site-header {
+  background: color-mix(in srgb, var(--hl-base) 86%, transparent);
+  border-bottom: 1px solid var(--hl-border);
+  backdrop-filter: blur(12px);
+}
+
+.theme-navy-cream-coral .site-header-nav button {
+  color: var(--hl-text-secondary);
+  transition: color 0.18s ease;
+}
+
+.theme-navy-cream-coral .site-header-nav button:hover {
+  color: var(--hl-text);
+}
+
+.theme-navy-cream-coral .header-account-chip,
+.theme-navy-cream-coral .icon-btn {
+  background: var(--hl-surface-soft);
+  border: 1px solid var(--hl-border);
+  color: var(--hl-text);
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.theme-navy-cream-coral .header-account-chip:hover,
+.theme-navy-cream-coral .icon-btn:hover {
+  background: var(--hl-surface-elevated);
+  border-color: var(--hl-border-strong);
+}
+
+.theme-navy-cream-coral .header-account-level {
+  background: var(--hl-coral-soft);
+  color: var(--hl-coral);
+}
+
+/* HERO SECTION */
+.theme-navy-cream-coral .home-hero-eyebrow {
+  background: var(--hl-surface-soft);
+  border: 1px solid var(--hl-border);
+  color: var(--hl-text-secondary);
+}
+
+.theme-navy-cream-coral .home-hero-eyebrow svg {
+  color: var(--hl-coral);
+}
+
+.theme-navy-cream-coral .home-hero-title {
+  color: var(--hl-text);
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  letter-spacing: 0.02em;
+}
+
+.theme-navy-cream-coral .home-hero-subtitle,
+.theme-navy-cream-coral .home-section-subtitle,
+.theme-navy-cream-coral .home-mode-note {
+  color: var(--hl-text-secondary);
+}
+
+.theme-navy-cream-coral .home-hero-guest-note {
+  color: var(--hl-text-muted);
+}
+
+.theme-navy-cream-coral .home-hero-guest-note strong,
+.theme-navy-cream-coral .home-section-title {
+  color: var(--hl-text);
+}
+
+.theme-navy-cream-coral .home-connecting-badge {
+  background: var(--hl-coral-soft);
+  color: var(--hl-coral);
+  border: 1px solid rgba(255, 107, 91, 0.35);
+  margin-top: 4px;
+}
+
+/* 10% ACCENT: ONLY PRIMARY CTA BUTTONS */
+.theme-navy-cream-coral .btn-play-online,
+.theme-navy-cream-coral .btn-primary {
+  background: linear-gradient(180deg, var(--hl-coral) 0%, #f25746 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 22px var(--hl-coral-glow);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.theme-navy-cream-coral .btn-play-online:hover:not(:disabled),
+.theme-navy-cream-coral .btn-primary:hover:not(:disabled) {
+  background: var(--hl-coral-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px var(--hl-coral-glow);
+}
+
+.theme-navy-cream-coral .btn-play-online:disabled,
+.theme-navy-cream-coral .btn-primary:disabled {
+  opacity: 0.5;
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}
+
+/* SECONDARY & GHOST BUTTONS (30% Neutral Balance) */
+.theme-navy-cream-coral .home-hero-cta-secondary,
+.theme-navy-cream-coral .btn-secondary {
+  background: var(--hl-surface-soft);
+  color: var(--hl-text);
+  border: 1px solid var(--hl-border-strong);
+  box-shadow: none;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.theme-navy-cream-coral .home-hero-cta-secondary:hover:not(:disabled),
+.theme-navy-cream-coral .btn-secondary:hover:not(:disabled) {
+  background: var(--hl-surface-elevated);
+  border-color: var(--hl-text);
+}
+
+.theme-navy-cream-coral .btn-ghost {
+  color: var(--hl-text-secondary);
+  border: 1px solid transparent;
+}
+
+.theme-navy-cream-coral .btn-ghost:hover {
+  color: var(--hl-text);
+  background: var(--hl-surface-soft);
+  border-color: var(--hl-border);
+}
+
+/* CARDS, LEADERBOARD & PANELS */
+.theme-navy-cream-coral .panel-card.home-card,
+.theme-navy-cream-coral .home-leaderboard-preview,
+.theme-navy-cream-coral .home-feature-card,
+.theme-navy-cream-coral .home-howto-link,
+.theme-navy-cream-coral .matchmaking-status-card {
+  background: var(--hl-surface);
+  border: 1px solid var(--hl-border);
+  color: var(--hl-text);
+  box-shadow: 0 10px 30px rgba(8, 14, 28, 0.18);
+}
+
+.theme-navy-cream-coral--light .panel-card.home-card,
+.theme-navy-cream-coral--light .home-leaderboard-preview,
+.theme-navy-cream-coral--light .home-feature-card,
+.theme-navy-cream-coral--light .home-howto-link,
+.theme-navy-cream-coral--light .matchmaking-status-card {
+  box-shadow: 0 8px 24px rgba(20, 33, 61, 0.06);
+}
+
+.theme-navy-cream-coral .home-howto-link:hover,
+.theme-navy-cream-coral .home-feature-card:hover {
+  border-color: var(--hl-border-strong);
+}
+
+.theme-navy-cream-coral .home-feature-card h4,
+.theme-navy-cream-coral .howto-link-title {
+  color: var(--hl-text);
+}
+
+.theme-navy-cream-coral .home-feature-card p,
+.theme-navy-cream-coral .howto-link-sub {
+  color: var(--hl-text-secondary);
+}
+
+/* LEADERBOARD PREVIEW */
+.theme-navy-cream-coral .home-lb-head {
+  color: var(--hl-text);
+  border-bottom: 1px solid var(--hl-border);
+}
+
+.theme-navy-cream-coral .home-lb-more {
+  color: var(--hl-coral);
+}
+
+.theme-navy-cream-coral .home-lb-row {
+  border-bottom: 1px solid var(--hl-border);
+}
+
+.theme-navy-cream-coral .home-lb-row.rank-1 .home-lb-rank {
+  color: var(--hl-coral);
+}
+
+.theme-navy-cream-coral .home-lb-wins {
+  color: var(--hl-text-muted);
+}
+
+/* MODE TABS & FORM FIELDS */
+.theme-navy-cream-coral .home-mode-tabs {
+  background: var(--hl-base-deep);
+  border: 1px solid var(--hl-border);
+}
+
+.theme-navy-cream-coral .home-mode-tab {
+  color: var(--hl-text-secondary);
+  background: transparent;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.theme-navy-cream-coral .home-mode-tab:hover {
+  color: var(--hl-text);
+}
+
+.theme-navy-cream-coral .home-mode-tab.active {
+  background: var(--hl-surface-elevated);
+  color: var(--hl-text);
+  border: 1px solid var(--hl-border-strong);
+  box-shadow: inset 0 -2px 0 var(--hl-coral);
+}
+
+.theme-navy-cream-coral .setting-label {
+  color: var(--hl-text-secondary);
+}
+
+.theme-navy-cream-coral .input-field,
+.theme-navy-cream-coral .select-field {
+  background: var(--hl-base-deep);
+  color: var(--hl-text);
+  border: 1px solid var(--hl-border);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.theme-navy-cream-coral .input-field::placeholder {
+  color: var(--hl-text-muted);
+}
+
+.theme-navy-cream-coral .input-field:focus,
+.theme-navy-cream-coral .select-field:focus {
+  outline: none;
+  border-color: var(--hl-coral);
+  box-shadow: 0 0 0 3px rgba(255, 107, 91, 0.22);
+}
+
+.theme-navy-cream-coral .select-field option {
+  background-color: var(--hl-surface);
+  color: var(--hl-text);
+}
+
+.theme-navy-cream-coral .home-divider {
+  color: var(--hl-text-muted);
+}
+
+.theme-navy-cream-coral .home-private-banner {
+  background: var(--hl-surface-soft);
+  border: 1px solid var(--hl-border);
+  color: var(--hl-text-secondary);
+}
+
+.theme-navy-cream-coral .matchmaking-spinner {
+  border-color: var(--hl-border);
+  border-top-color: var(--hl-coral);
+}
+
+/* FLOATING BACKGROUND ICONS */
+.theme-navy-cream-coral .home-floating-icons {
+  opacity: 0.08;
+}
+
+.theme-navy-cream-coral .home-float-accent {
+  color: var(--hl-coral);
+}
+
+.theme-navy-cream-coral .home-float-secondary {
+  color: var(--hl-text);
+}
+`;
+
 /** Lazy leaderboard preview shown in the hero (fetches once, fails silently). */
 function LeaderboardPreview({ onOpen }: { onOpen: () => void }) {
   const [rows, setRows] = useState<LeaderboardRow[]>([]);
@@ -188,7 +531,9 @@ export function HomeScreen({
   };
 
   return (
-    <div className="home-screen">
+    <div className={`home-screen theme-navy-cream-coral theme-navy-cream-coral--${themeMode}`}>
+      <style>{HOME_THEME_STYLES}</style>
+
       {/* CRISP STUDIO HEADER */}
       <header className="site-header" role="banner">
         <button
@@ -330,14 +675,7 @@ export function HomeScreen({
           </div>
 
           {!isConnected && (
-            <span
-              className="badge-pill"
-              style={{
-                background: 'rgba(255, 90, 54, 0.12)',
-                color: '#FF5A36',
-                marginTop: 4,
-              }}
-            >
+            <span className="badge-pill home-connecting-badge">
               Connecting to server...
             </span>
           )}
@@ -678,9 +1016,9 @@ export function HomeScreen({
 
       <div className="home-floating-icons" aria-hidden="true">
         <ChestIcon size={44} />
-        <span style={{ fontSize: '2.6rem', fontWeight: 900, color: '#FF5A36' }}>?</span>
+        <span className="home-float-accent" style={{ fontSize: '2.6rem', fontWeight: 900 }}>?</span>
         <BrandDiceIcon size={44} />
-        <span style={{ fontSize: '2.4rem', fontWeight: 900, color: '#4F46E5' }}>$</span>
+        <span className="home-float-secondary" style={{ fontSize: '2.4rem', fontWeight: 900 }}>$</span>
       </div>
     </div>
   );
