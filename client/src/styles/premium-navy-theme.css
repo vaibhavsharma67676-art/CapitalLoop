@@ -354,6 +354,162 @@ input[type='radio'] {
   transform: none;
 }
 
+/* ==========================================================================
+   SEMANTIC ACTION BUTTONS (DISTINCT EDITORIAL PALETTE — DARK & LIGHT)
+   ========================================================================== */
+
+.btn.btn-start-game,
+.btn.btn-ready-idle,
+.btn.btn-ready-confirmed,
+.btn.btn-copy,
+.btn.btn-roll-dice,
+.btn.btn-end-turn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition:
+    transform 0.18s var(--tw-ease),
+    background 0.18s ease,
+    box-shadow 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.btn.btn-start-game:active:not(:disabled),
+.btn.btn-ready-idle:active:not(:disabled),
+.btn.btn-ready-confirmed:active:not(:disabled),
+.btn.btn-copy:active:not(:disabled),
+.btn.btn-roll-dice:active:not(:disabled),
+.btn.btn-end-turn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn.btn-start-game:disabled,
+.btn.btn-ready-idle:disabled,
+.btn.btn-ready-confirmed:disabled,
+.btn.btn-copy:disabled,
+.btn.btn-roll-dice:disabled,
+.btn.btn-end-turn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* 1. Start Game — Royal Indigo */
+.btn.btn-start-game {
+  background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%);
+  color: #ffffff;
+  border: 1px solid rgba(199, 210, 254, 0.32);
+  box-shadow: 0 8px 20px rgba(79, 70, 229, 0.36);
+}
+
+.btn.btn-start-game:hover:not(:disabled) {
+  background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(79, 70, 229, 0.46);
+}
+
+/* 2. Ready — Warm Amber Gold (Click Ready) -> Lush Emerald (Ready!) */
+.btn.btn-ready-idle {
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+  color: #0f172a;
+  border: 1px solid rgba(254, 243, 199, 0.55);
+  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.32);
+}
+
+.btn.btn-ready-idle:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: #090d16;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(245, 158, 11, 0.42);
+}
+
+.btn.btn-ready-confirmed {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  border: 1px solid rgba(167, 243, 208, 0.35);
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.34);
+}
+
+.btn.btn-ready-confirmed:hover:not(:disabled) {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(16, 185, 129, 0.44);
+}
+
+/* 3. Copy Invite Link — Crisp Sky Cerulean (Emerald when Copied) */
+.btn.btn-copy {
+  background: rgba(14, 165, 233, 0.18);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  box-shadow: none;
+}
+
+.btn.btn-copy:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+  color: #ffffff;
+  border-color: rgba(186, 230, 253, 0.4);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(14, 165, 233, 0.35);
+}
+
+[data-theme='light'] .btn.btn-copy,
+.tw-mode-light .btn.btn-copy {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #7dd3fc;
+}
+
+[data-theme='light'] .btn.btn-copy:hover:not(:disabled),
+.tw-mode-light .btn.btn-copy:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+  color: #ffffff;
+  border-color: #0284c7;
+}
+
+.btn.btn-copy.is-copied,
+[data-theme='light'] .btn.btn-copy.is-copied,
+.tw-mode-light .btn.btn-copy.is-copied {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  border-color: rgba(167, 243, 208, 0.4);
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.34);
+}
+
+/* 4. Roll Dice — Signature Vibrant Coral */
+.btn.btn-roll-dice {
+  background: linear-gradient(135deg, #ff6b5b 0%, #e94b3c 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 8px 22px rgba(255, 107, 91, 0.4);
+}
+
+.btn.btn-roll-dice:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f85a49 0%, #dc3e2f 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 11px 26px rgba(255, 107, 91, 0.48);
+}
+
+/* 5. End Turn — Deep Ocean Teal */
+.btn.btn-end-turn {
+  background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+  color: #ffffff;
+  border: 1px solid rgba(153, 246, 228, 0.28);
+  box-shadow: 0 8px 20px rgba(13, 148, 136, 0.34);
+}
+
+.btn.btn-end-turn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(13, 148, 136, 0.44);
+}
+
 /* Global 30% Neutral Secondary & Ghost Buttons */
 .btn-secondary,
 .tw-btn-ghost-pill {
