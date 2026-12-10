@@ -18,12 +18,18 @@ interface PlayerTokenLayerProps {
 }
 
 interface TileCenterMetric {
+  tileLeft: number;
+  tileTop: number;
   width: number;
   height: number;
   safeZoneX: number;
   safeZoneY: number;
   safeWidth: number;
   safeHeight: number;
+  /** Exact boundary of .tile-name-zone facing the token area (relative to gridRect). */
+  nameEdgeBound: number | null;
+  /** Space available from the name edge to the outer edge of the tile (px). */
+  availableDepth: number;
   edge: string | null;
 }
 
@@ -63,59 +69,119 @@ function computeFallbackSafeZone(
     return { x: cx, y: cy, safeWidth: rect.width * 0.72, safeHeight: rect.height * 0.72 };
   }
 
-  const offsetX = rect.width * 0.12;
-  const offsetY = rect.height * 0.12;
+  const offsetX = rect.width * 0.14;
+  const offsetY = rect.height * 0.14;
 
   switch (edgeAttr) {
     case 'top':
-      return { x: cx, y: cy - offsetY, safeWidth: rect.width * 0.85, safeHeight: rect.height * 0.36 };
+      return { x: cx, y: cy - offsetY, safeWidth: rect.width * 0.85, safeHeight: rect.height * 0.34 };
     case 'bottom':
-      return { x: cx, y: cy + offsetY, safeWidth: rect.width * 0.85, safeHeight: rect.height * 0.36 };
+      return { x: cx, y: cy + offsetY, safeWidth: rect.width * 0.85, safeHeight: rect.height * 0.34 };
     case 'left':
-      return { x: cx - offsetX, y: cy, safeWidth: rect.width * 0.36, safeHeight: rect.height * 0.85 };
+      return { x: cx - offsetX, y: cy, safeWidth: rect.width * 0.34, safeHeight: rect.height * 0.85 };
     case 'right':
-      return { x: cx + offsetX, y: cy, safeWidth: rect.width * 0.36, safeHeight: rect.height * 0.85 };
+      return { x: cx + offsetX, y: cy, safeWidth: rect.width * 0.34, safeHeight: rect.height * 0.85 };
     default:
       return { x: cx, y: cy, safeWidth: rect.width * 0.7, safeHeight: rect.height * 0.7 };
   }
 }
 
+/**
+ * Arranges multiple tokens strictly parallel to the property name so peers
+ * never push each other into the text zone.
+ */
 function getFormationOffsetPx(
   peerIndex: number,
   peerCount: number,
   metric: TileCenterMetric,
+  tokenSize: number,
 ): [number, number] {
   if (peerCount <= 1) {
     return [0, 0];
   }
 
-  const isHorizontalGap =
-    metric.edge === 'top' || metric.edge === 'bottom' || metric.safeWidth >= metric.safeHeight;
-
-  if (peerCount === 2) {
-    const span = isHorizontalGap ? metric.width : metric.height;
-    const spread = Math.max(7, Math.min(span * 0.24, 15));
-    return isHorizontalGap
-      ? peerIndex === 0
-        ? [-spread, 0]
-        : [spread, 0]
-      : peerIndex === 0
-        ? [0, -spread]
-        : [0, spread];
-  }
-
   if (metric.edge) {
-    const primarySpan = isHorizontalGap ? metric.width : metric.height;
-    const step = (peerIndex / (peerCount - 1) - 0.5) * Math.min(primarySpan * 0.62, 30);
-    const stagger = (peerIndex % 2 === 0 ? -1 : 1) * 4;
-    return isHorizontalGap ? [step, stagger] : [stagger, step];
+    const isHorizontalEdge = metric.edge === 'top' || metric.edge === 'bottom';
+    const parallelSpan = isHorizontalEdge ? metric.width : metric.height;
+    const maxSpread = Math.max(0, (parallelSpan - tokenSize) * 0.5);
+
+    if (peerCount === 2) {
+      const spread = Math.min(maxSpread, Math.max(5, tokenSize * 0.42));
+      return isHorizontalEdge
+        ? peerIndex === 0
+          ? [-spread, 0]
+          : [spread, 0]
+        : peerIndex === 0
+          ? [0, -spread]
+          : [0, spread];
+    }
+
+    const totalSpan = Math.min(parallelSpan * 0.64, tokenSize * 1.15);
+    const step = (peerIndex / (peerCount - 1) - 0.5) * totalSpan;
+    return isHorizontalEdge ? [step, 0] : [0, step];
   }
 
   // Corner tiles: balanced radial cluster
   const angle = -Math.PI / 2 + (2 * Math.PI * peerIndex) / peerCount;
-  const rx = Math.max(8, Math.min(metric.safeWidth * 0.26, 16));
-  const ry = Math.max(8, Math.min(metric.safeHeight * 0.26, 16));
+  const rx = Math.max(7, Math.min(metric.safeWidth * 0.24, 14));
+  const ry = Math.max(7, Math.min(metric.safeHeight * 0.24, 14));
   return [Math.cos(angle) * rx, Math.sin(angle) * ry];
+}
+
+/**
+ * Clamps the token's center coordinate so its inner edge NEVER overlaps the
+ * property name while staying cleanly inside the tile's outer edge.
+ */
+function clampTokenOutsideName(
+  x: number,
+  y: number,
+  tokenSize: number,
+  metric: TileCenterMetric,
+): [number, number] {
+  if (!metric.edge || metric.nameEdgeBound === null) {
+    return [x, y];
+  }
+
+  const half = tokenSize / 2;
+  const clearance = 1;
+  const edgePad = 0.5;
+
+  switch (metric.edge) {
+    case 'bottom': {
+      // Name is above the token gap; outer strip is below
+      const minY = metric.nameEdgeBound + half + clearance;
+      const maxY = metric.tileTop + metric.height - half - edgePad;
+      const clampedY =
+        minY <= maxY ? Math.max(minY, Math.min(maxY, y)) : Math.min(minY, maxY + 1.5);
+      return [x, clampedY];
+    }
+    case 'top': {
+      // Name is below the token gap; outer strip is above
+      const minY = metric.tileTop + half + edgePad;
+      const maxY = metric.nameEdgeBound - half - clearance;
+      const clampedY =
+        minY <= maxY ? Math.max(minY, Math.min(maxY, y)) : Math.max(maxY, minY - 1.5);
+      return [x, clampedY];
+    }
+    case 'right': {
+      // Name is to the left of the token gap; outer strip is to the right
+      const minX = metric.nameEdgeBound + half + clearance;
+      const maxX = metric.tileLeft + metric.width - half - edgePad;
+      const clampedX =
+        minX <= maxX ? Math.max(minX, Math.min(maxX, x)) : Math.min(minX, maxX + 1.5);
+      return [clampedX, y];
+    }
+    case 'left': {
+      // Name is to the right of the token gap; outer strip is to the left
+      const minX = metric.tileLeft + half + edgePad;
+      const maxX = metric.nameEdgeBound - half - clearance;
+      const clampedX =
+        minX <= maxX ? Math.max(minX, Math.min(maxX, x)) : Math.max(maxX, minX - 1.5);
+      return [clampedX, y];
+    }
+    default:
+      return [x, y];
+  }
 }
 
 export const PlayerTokenLayer = memo(function PlayerTokenLayer({
@@ -143,18 +209,46 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
 
       const edgeAttr = tileEl.getAttribute('data-tile-edge');
       const rect = tileEl.getBoundingClientRect();
+      const tileLeft = rect.left - gridRect.left;
+      const tileTop = rect.top - gridRect.top;
       const safeZoneEl = tileEl.querySelector<HTMLElement>('[data-token-safe-zone="true"]');
+      const nameZoneEl = tileEl.querySelector<HTMLElement>('.tile-name-zone');
+
+      // Compute exact boundary of the property name & remaining depth toward outer edge
+      let nameEdgeBound: number | null = null;
+      let availableDepth = Math.max(rect.width, rect.height) * 0.52;
+
+      if (edgeAttr && nameZoneEl) {
+        const nameRect = nameZoneEl.getBoundingClientRect();
+        if (edgeAttr === 'bottom') {
+          nameEdgeBound = nameRect.bottom - gridRect.top;
+          availableDepth = Math.max(0, tileTop + rect.height - nameEdgeBound);
+        } else if (edgeAttr === 'top') {
+          nameEdgeBound = nameRect.top - gridRect.top;
+          availableDepth = Math.max(0, nameEdgeBound - tileTop);
+        } else if (edgeAttr === 'right') {
+          nameEdgeBound = nameRect.right - gridRect.left;
+          availableDepth = Math.max(0, tileLeft + rect.width - nameEdgeBound);
+        } else if (edgeAttr === 'left') {
+          nameEdgeBound = nameRect.left - gridRect.left;
+          availableDepth = Math.max(0, nameEdgeBound - tileLeft);
+        }
+      }
 
       if (safeZoneEl) {
         const safeRect = safeZoneEl.getBoundingClientRect();
         if (safeRect.width > 2 && safeRect.height > 2) {
           nextMetrics[tileId] = {
+            tileLeft,
+            tileTop,
             width: rect.width,
             height: rect.height,
             safeZoneX: safeRect.left - gridRect.left + safeRect.width / 2,
             safeZoneY: safeRect.top - gridRect.top + safeRect.height / 2,
             safeWidth: safeRect.width,
             safeHeight: safeRect.height,
+            nameEdgeBound,
+            availableDepth,
             edge: edgeAttr,
           };
           return;
@@ -163,8 +257,8 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
 
       const fallback = computeFallbackSafeZone(
         {
-          left: rect.left - gridRect.left,
-          top: rect.top - gridRect.top,
+          left: tileLeft,
+          top: tileTop,
           width: rect.width,
           height: rect.height,
         },
@@ -172,12 +266,16 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
       );
 
       nextMetrics[tileId] = {
+        tileLeft,
+        tileTop,
         width: rect.width,
         height: rect.height,
         safeZoneX: fallback.x,
         safeZoneY: fallback.y,
         safeWidth: fallback.safeWidth,
         safeHeight: fallback.safeHeight,
+        nameEdgeBound,
+        availableDepth,
         edge: edgeAttr,
       };
     });
@@ -286,25 +384,42 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         const metric = tileCenters[renderPos];
 
         if (metric) {
-          // Generous, readable token sizing on both mobile portrait and desktop
           const tileShortAxis = Math.min(metric.width, metric.height);
-          const desiredSize = metric.edge ? tileShortAxis * 0.72 : tileShortAxis * 0.56;
-          const baseSize = Math.max(21, Math.min(36, desiredSize));
+          let baseSize: number;
+
+          if (metric.edge) {
+            // Balanced sweet spot: ~15-16px on mobile portrait, ~22-28px on zoom/desktop,
+            // strictly capped so it never grows wider than the space clear of the property name.
+            const proportionalSize = tileShortAxis * 0.50;
+            const maxClearSize = Math.max(13, metric.availableDepth - 2);
+            baseSize = Math.max(13.5, Math.min(28, proportionalSize, maxClearSize));
+          } else {
+            // Corner tiles have plenty of room
+            baseSize = Math.max(18, Math.min(30, tileShortAxis * 0.46));
+          }
+
           const tokenSize =
             peers.length > 2
-              ? Math.max(17, Math.round(baseSize * 0.78))
+              ? Math.max(12, Math.round(baseSize * 0.80))
               : peers.length === 2
-                ? Math.max(19, Math.round(baseSize * 0.88))
+                ? Math.max(13, Math.round(baseSize * 0.90))
                 : Math.round(baseSize);
 
-          const [dx, dy] = getFormationOffsetPx(peerIndex, peers.length, metric);
+          const [dx, dy] = getFormationOffsetPx(peerIndex, peers.length, metric, tokenSize);
+          const [finalX, finalY] = clampTokenOutsideName(
+            metric.safeZoneX + dx,
+            metric.safeZoneY + dy,
+            tokenSize,
+            metric,
+          );
+          const useCompactStyle = peers.length > 2 || tokenSize <= 18;
 
           return (
             <div
               key={player.id}
-              className={`board-player-token emoji-token-wrap ${isCurrent ? 'active-mover' : ''} ${peers.length > 2 ? 'compact-token' : ''} ${isMoving ? 'is-moving' : ''}`}
+              className={`board-player-token emoji-token-wrap ${isCurrent ? 'active-mover' : ''} ${useCompactStyle ? 'compact-token' : ''} ${isMoving ? 'is-moving' : ''}`}
               style={{
-                transform: `translate3d(${metric.safeZoneX + dx}px, ${metric.safeZoneY + dy}px, 0) translate(-50%, -50%)`,
+                transform: `translate3d(${finalX}px, ${finalY}px, 0) translate(-50%, -50%)`,
                 width: tokenSize,
                 height: tokenSize,
               }}
@@ -316,7 +431,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
                 color={player.color}
                 size={tokenSize}
                 isCurrent={isCurrent}
-                compact={peers.length > 2}
+                compact={useCompactStyle}
               />
             </div>
           );
@@ -333,8 +448,8 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
             style={{
               left: `${baseLeft}%`,
               top: `${baseTop}%`,
-              width: 28,
-              height: 28,
+              width: 20,
+              height: 20,
             }}
             title={`${player.nickname}${player.inJail ? ' (In Prison)' : ''}`}
             aria-label={`${player.nickname} token${player.inJail ? ' in prison' : ''}`}
@@ -342,7 +457,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
             <EmojiPlayerToken
               emoji={player.tokenEmoji}
               color={player.color}
-              size={28}
+              size={20}
               isCurrent={isCurrent}
             />
           </div>
