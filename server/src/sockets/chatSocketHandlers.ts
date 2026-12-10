@@ -33,6 +33,7 @@ export function registerChatSocketHandlers(
       parsed.data.playerId,
       parsed.data.sessionToken,
       parsed.data.text,
+      parsed.data.channel ?? 'ALL',
     );
 
     if (!result.ok) {
@@ -40,7 +41,19 @@ export function registerChatSocketHandlers(
       return;
     }
 
-    io.to(parsed.data.roomCode).emit('chat:message', result.data);
+    // Team-only private chat: deliver exclusively to teammate sockets (never to opponents)
+    if (result.data.channel === 'TEAM' && result.data.teamId) {
+      const targetSocketIds = new Set(
+        roomManager.getTeamSocketIds(parsed.data.roomCode, result.data.teamId),
+      );
+      targetSocketIds.add(socket.id);
+      for (const sid of targetSocketIds) {
+        io.sockets.sockets.get(sid)?.emit('chat:message', result.data);
+      }
+    } else {
+      io.to(parsed.data.roomCode).emit('chat:message', result.data);
+    }
+
     ack({ ok: true, data: { messageId: result.data.id } });
   });
 }
