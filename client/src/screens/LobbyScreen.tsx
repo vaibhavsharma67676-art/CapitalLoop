@@ -292,7 +292,7 @@ export function LobbyScreen({
           {isHost ? (
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              className="btn btn-start-game btn-sm"
               disabled={!canStart}
               title={
                 invalidSingleTeam
@@ -306,7 +306,7 @@ export function LobbyScreen({
           ) : (
             <button
               type="button"
-              className={`btn btn-sm ${me?.isReady ? 'btn-success' : 'btn-primary'}`}
+              className={`btn btn-sm ${me?.isReady ? 'btn-ready-confirmed' : 'btn-ready-idle'}`}
               onClick={() => void onSetReady(!me?.isReady)}
             >
               <CheckIcon size={15} />
@@ -335,7 +335,11 @@ export function LobbyScreen({
                 <span className="invite-url-text" title={inviteUrl}>
                   {inviteUrl}
                 </span>
-                <button type="button" className="btn btn-primary btn-xs" onClick={() => void copyInvite()}>
+                <button
+                  type="button"
+                  className={`btn btn-copy btn-xs ${copied ? 'is-copied' : ''}`}
+                  onClick={() => void copyInvite()}
+                >
                   {copied ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
                   {copied ? 'Copied' : 'Copy'}
                 </button>
