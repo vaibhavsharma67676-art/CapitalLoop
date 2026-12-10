@@ -8,24 +8,24 @@ import {
   type ThemeMode,
 } from '../types/theme';
 
-/** Option 2 (60 / 30 / 10): 60% Navy (#14213D) | 30% Cream (#F4EDE3) | 10% Coral (#FF6B5B) */
+/** Default Dark: 60% Navy (#14213D) | 30% Cream (#F4EDE3) | 10% Coral (#FF6B5B) */
 const STUDIO_DARK_PRESET: ThemeConfig = {
   ...DARK_THEME_PRESET,
   mode: 'dark',
   mainBg: '#14213D',
-  surfaceBg: '#192746',
+  surfaceBg: '#152340',
   boardBg: '#121E38',
   accentColor: '#FF6B5B',
   buttonColor: '#FF6B5B',
 };
 
-/** Optional Light Flip: 60% Cream (#F4EDE3) | 30% Navy (#14213D) | 10% Coral (#FF6B5B) */
+/** Light Theme: Pure White Board (#FFFFFF) + Crisp Dark Black Ink */
 const STUDIO_LIGHT_PRESET: ThemeConfig = {
   ...LIGHT_THEME_PRESET,
   mode: 'light',
   mainBg: '#F4EDE3',
-  surfaceBg: '#FAF6F0',
-  boardBg: '#FAF6F0',
+  surfaceBg: '#FFFFFF',
+  boardBg: '#FFFFFF',
   accentColor: '#FF6B5B',
   buttonColor: '#FF6B5B',
 };
@@ -41,6 +41,7 @@ const LEGACY_COLORS = new Set([
   '#111827',
   '#131926',
   '#131b2e',
+  '#192746',
   '#1e293b',
   '#2563eb',
   '#3b82f6',
@@ -51,9 +52,9 @@ const LEGACY_COLORS = new Set([
   '#f1ead9',
   '#f2f4f9',
   '#f8f9fa',
+  '#faf6f0',
   '#fbf7ef',
   '#ff5a36',
-  '#ffffff',
 ]);
 
 function normalizeHex(hex?: string): string {
@@ -93,7 +94,7 @@ function applyThemeToDocument(theme: ThemeConfig): void {
   }
 
   if (normalizeHex(theme.surfaceBg) !== normalizeHex(preset.surfaceBg)) {
-    const glassAlpha = theme.mode === 'light' ? 0.94 : 0.88;
+    const glassAlpha = theme.mode === 'light' ? 0.96 : 0.92;
     const translucentSurface = hexToRgba(theme.surfaceBg, glassAlpha);
     root.style.setProperty('--bg-surface', translucentSurface ?? theme.surfaceBg);
     root.style.setProperty('--bg-surface-solid', theme.surfaceBg);
@@ -138,21 +139,22 @@ function resolveInitialTheme(): ThemeConfig {
   const saved = loadThemeConfig();
   if (!saved) return STUDIO_DARK_PRESET;
 
+  const mode: ThemeMode = saved.mode === 'light' ? 'light' : 'dark';
+  const preset = getPresetForMode(mode);
+
   const isLegacyCached =
     LEGACY_COLORS.has(normalizeHex(saved.mainBg)) ||
+    LEGACY_COLORS.has(normalizeHex(saved.surfaceBg)) ||
+    LEGACY_COLORS.has(normalizeHex(saved.boardBg)) ||
     LEGACY_COLORS.has(normalizeHex(saved.buttonColor)) ||
     LEGACY_COLORS.has(normalizeHex(saved.accentColor));
 
-  // Auto-upgrade returning visitors from old preset straight into Navy + Cream + Coral
   if (isLegacyCached) {
     return {
-      ...STUDIO_DARK_PRESET,
-      groupColors: { ...STUDIO_DARK_PRESET.groupColors, ...(saved.groupColors ?? {}) },
+      ...preset,
+      groupColors: { ...preset.groupColors, ...(saved.groupColors ?? {}) },
     };
   }
-
-  const mode: ThemeMode = saved.mode === 'light' ? 'light' : 'dark';
-  const preset = getPresetForMode(mode);
 
   return {
     ...preset,
