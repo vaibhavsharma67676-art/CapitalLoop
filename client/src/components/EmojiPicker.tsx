@@ -8,17 +8,16 @@ interface EmojiPickerProps {
 }
 
 /**
- * Clean 5x2 grid for CapitalLoop's 10 curated token emojis.
- * No search bar, zero horizontal overflow, crisp corner checkmark badge.
+ * Clean 10-option emoji token grid (5x2 on desktop & mobile).
+ * Search bar removed for a distraction-free, overflow-safe lobby picker.
  */
 export function EmojiPicker({ selected, onSelect, takenEmojis }: EmojiPickerProps) {
   return (
     <div className="emoji-picker" role="group" aria-label="Choose your emoji token">
       <div className="emoji-quick-row emoji-master-grid" aria-label="CapitalLoop token options">
         {QUICK_PICK_EMOJIS.map((emoji) => {
-          const taken = Boolean(takenEmojis?.has(emoji));
+          const taken = takenEmojis?.has(emoji);
           const isSelected = selected === emoji;
-
           return (
             <button
               key={`token-${emoji}`}
