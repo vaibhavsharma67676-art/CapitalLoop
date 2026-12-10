@@ -17,7 +17,12 @@ import type {
   PropertyState,
 } from '../types/game';
 import type { BotDifficulty } from '../types/room';
-import type { GameSettings } from '../types/settings';
+import {
+  getTeamPreset,
+  TEAM_PRESETS,
+  type GameSettings,
+  type TeamDefinition,
+} from '../types/settings';
 import { createDefaultRng, type RngProvider, shuffleArray } from './rng';
 
 export interface InitialPlayerSeed {
@@ -70,6 +75,94 @@ export function computeTurnDeadline(settings: GameSettings, now: number): number
   return now + effectiveSeconds * 1000;
 }
 
+/**
+ * Resolves final team assignments & builds the authoritative TeamDefinition roster.
+ * - Preserves host assignments in TEAM mode.
+ * - Auto-balances any unassigned players into Team Alpha / Team Bravo.
+ * - Guarantees at least 2 distinct teams whenever >= 2 players start in TEAM mode.
+ */
+function buildInitialTeams(
+  seeds: InitialPlayerSeed[],
+  gameMode: GameSettings['gameMode'],
+): { teamByPlayerId: Record<string, string | null>; teams: TeamDefinition[] } {
+  const teamByPlayerId: Record<string, string | null> = {};
+  if (gameMode !== 'TEAM') {
+    for (const s of seeds) teamByPlayerId[s.id] = null;
+    return { teamByPlayerId, teams: [] };
+  }
+
+  const defaultTeamIds = [TEAM_PRESETS[0]!.id, TEAM_PRESETS[1]!.id];
+  const counts = new Map<string, number>();
+
+  for (const s of seeds) {
+    if (s.teamId) {
+      teamByPlayerId[s.id] = s.teamId;
+      counts.set(s.teamId, (counts.get(s.teamId) ?? 0) + 1);
+    } else {
+      teamByPlayerId[s.id] = null;
+    }
+  }
+
+  // Candidate pool for auto-assigning unassigned players
+  const pool =
+    counts.size >= 2
+      ? Array.from(counts.keys())
+      : Array.from(new Set([...counts.keys(), ...defaultTeamIds])).slice(0, 2);
+
+  for (const s of seeds) {
+    if (!teamByPlayerId[s.id]) {
+      let bestTeam = pool[0]!;
+      let bestCount = counts.get(bestTeam) ?? 0;
+      for (const candidate of pool) {
+        const c = counts.get(candidate) ?? 0;
+        if (c < bestCount) {
+          bestTeam = candidate;
+          bestCount = c;
+        }
+      }
+      teamByPlayerId[s.id] = bestTeam;
+      counts.set(bestTeam, bestCount + 1);
+    }
+  }
+
+  // Safeguard: never start a TEAM match with everyone on a single team
+  const distinctTeams = new Set(Object.values(teamByPlayerId).filter(Boolean));
+  if (distinctTeams.size < 2 && seeds.length >= 2) {
+    seeds.forEach((s, idx) => {
+      teamByPlayerId[s.id] = defaultTeamIds[idx % 2]!;
+    });
+  }
+
+  const membersByTeam = new Map<string, string[]>();
+  for (const s of seeds) {
+    const tid = teamByPlayerId[s.id];
+    if (!tid) continue;
+    const list = membersByTeam.get(tid) ?? [];
+    list.push(s.id);
+    membersByTeam.set(tid, list);
+  }
+
+  const orderedTeamIds: string[] = [];
+  for (const preset of TEAM_PRESETS) {
+    if (membersByTeam.has(preset.id)) orderedTeamIds.push(preset.id);
+  }
+  for (const tid of membersByTeam.keys()) {
+    if (!orderedTeamIds.includes(tid)) orderedTeamIds.push(tid);
+  }
+
+  const teams: TeamDefinition[] = orderedTeamIds.map((tid) => {
+    const preset = getTeamPreset(tid);
+    return {
+      id: tid,
+      name: preset.name,
+      color: preset.color,
+      memberIds: membersByTeam.get(tid) ?? [],
+    };
+  });
+
+  return { teamByPlayerId, teams };
+}
+
 export function createInitialGameState(input: CreateGameStateInput): GameState {
   const rng = input.rng ?? createDefaultRng();
   const now = rng.now();
@@ -79,6 +172,8 @@ export function createInitialGameState(input: CreateGameStateInput): GameState {
     vacationBaseReward: Math.max(0, Math.floor(input.settings.vacationBaseReward ?? 200)),
   };
   const map = getBoardMap(normalizedSettings.mapId);
+
+  const { teamByPlayerId, teams } = buildInitialTeams(input.players, normalizedSettings.gameMode);
 
   const shuffledOrder = shuffleArray(
     input.players.map((p) => p.id),
@@ -117,7 +212,7 @@ export function createInitialGameState(input: CreateGameStateInput): GameState {
       },
       consecutiveMissedTurns: 0,
       autoRemoved: false,
-      teamId: seed.teamId ?? null,
+      teamId: teamByPlayerId[seed.id] ?? null,
     };
   }
 
@@ -178,6 +273,7 @@ export function createInitialGameState(input: CreateGameStateInput): GameState {
     },
     log: [],
     winnerId: null,
+    winnerTeamId: null,
     rankings: [],
     turnStartedAt: now,
     turnDeadlineAt: computeTurnDeadline(normalizedSettings, now),
@@ -185,16 +281,26 @@ export function createInitialGameState(input: CreateGameStateInput): GameState {
     startedAt: now,
     finishedAt: null,
     version: 1,
-    teams: [],
+    teams,
   };
 
   reconcileBankSupply(state);
+
+  const teamSummary =
+    teams.length > 0
+      ? ` Team Mode: ${teams
+          .map(
+            (t) =>
+              `${t.name} (${t.memberIds.map((id) => players[id]?.nickname ?? 'Player').join(', ')})`,
+          )
+          .join(' vs ')}.`
+      : '';
 
   appendLog(
     state,
     rng,
     'SYSTEM',
-    `Game started on ${map.name}. ${firstPlayer?.nickname ?? 'Player 1'} rolls first.`,
+    `Game started on ${map.name}.${teamSummary} ${firstPlayer?.nickname ?? 'Player 1'} rolls first.`,
     firstPlayer ? { actorId: firstPlayer.id } : undefined,
   );
 
