@@ -7,7 +7,6 @@ import { useState, type CSSProperties } from 'react';
 import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import { CheckIcon, CrownIcon, GlobeIcon } from '../assets/icons';
 import { SettingsPanel } from '../components/SettingsPanel';
-import { useCountdownSeconds } from '../hooks/useTurnTimer';
 
 interface QuickMatchSetupModalProps {
   room: PrivateRoomSnapshot;
@@ -31,7 +30,6 @@ export function QuickMatchSetupModal({
   const me = room.players.find((p) => p.id === myPlayerId);
   const host = room.players.find((p) => p.id === room.hostId);
   const isHost = room.hostId === myPlayerId;
-  const secondsLeft = useCountdownSeconds(room.setupDeadlineAt ?? null, room.serverNow);
 
   const allGuestsReady = room.players
     .filter((p) => !p.isHost && !p.isBot)
@@ -67,12 +65,6 @@ export function QuickMatchSetupModal({
               </p>
             </div>
           </div>
-
-          {secondsLeft !== null && (
-            <div className={`timer-pill quick-setup-timer ${secondsLeft <= 10 ? 'urgent' : ''}`}>
-              Auto-start {secondsLeft}s
-            </div>
-          )}
         </header>
 
         {/* Matched Players Ready Roster */}
@@ -107,7 +99,7 @@ export function QuickMatchSetupModal({
                     style={{
                       fontSize: '0.7rem',
                       fontWeight: 700,
-                      color: player.isHost || player.isReady ? '#34d399' : '#fbbf24',
+                      color: player.isHost || player.isReady ? '#10b981' : '#f59e0b',
                     }}
                   >
                     {player.isHost ? 'Host • Configuring' : player.isReady ? 'Ready' : 'Waiting...'}
