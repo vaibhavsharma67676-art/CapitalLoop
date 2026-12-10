@@ -243,7 +243,6 @@ export const ActionBar = memo(function ActionBar({
           <span>{me.inJail ? 'Roll Doubles' : 'Roll Dice'}</span>
         </button>
 
-
         {me.inJail && (
           <>
             <button
@@ -331,7 +330,7 @@ export const ActionBar = memo(function ActionBar({
     primaryContent = (
       <button
         type="button"
-        className="btn btn-primary"
+        className="btn btn-end-turn"
         disabled={submitting}
         onClick={() => void dispatch({ type: 'END_TURN' })}
       >
