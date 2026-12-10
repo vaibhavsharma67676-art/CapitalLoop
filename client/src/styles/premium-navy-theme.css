@@ -1369,3 +1369,13 @@ input[type='radio'] {
     animation: none !important;
   }
 }
+
+/* Lobby Header Chat Unread Notification Highlight */
+.lobby-chat-jump-btn.has-unread {
+  background: #ff6b5b !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+  color: #ffffff !important;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(255, 107, 91, 0.38);
+}
+
