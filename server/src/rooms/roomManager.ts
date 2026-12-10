@@ -1,5 +1,7 @@
 import {
   BOT_TOKEN_EMOJIS,
+  checkVictoryCondition,
+  computeRankings,
   DEFAULT_GAME_SETTINGS,
   DEFAULT_TOKEN_EMOJI,
   FALLBACK_TOKEN_EMOJIS,
@@ -9,9 +11,11 @@ import {
   PLAYER_COLOR_PRESETS,
   reconcileBankSupply,
   resolveTokenEmoji,
-  sanitizeTokenEmoji,
   sanitizeGameState,
+  sanitizeTokenEmoji,
+  TEAM_PRESETS,
   type BotDifficulty,
+  type ChatChannel,
   type ChatMessage,
   type GameState,
   type LobbyPlayer,
@@ -100,21 +104,19 @@ export class RoomManager {
         continue;
       }
 
-      // Backfill newly introduced settings & normalize legacy map IDs safely
       record.settings = {
         ...DEFAULT_GAME_SETTINGS,
         ...record.settings,
         mapId: normalizeMapId(record.settings.mapId),
       };
 
-      // Backfill the universal emoji token system onto legacy persisted seats
       record.players = record.players.map((seat, index) => ({
         ...seat,
         tokenEmoji: resolveTokenEmoji(seat.tokenEmoji, index),
         userId: seat.userId ?? null,
+        teamId: seat.teamId ?? null,
       }));
 
-      // After a server restart, mark human seats disconnected so clients reconnect with their tokens
       for (const seat of record.players) {
         if (seat.isBot) {
           seat.isConnected = true;
@@ -132,6 +134,7 @@ export class RoomManager {
           mapId: normalizeMapId(record.gameState.settings.mapId),
         };
         record.gameState.turnTimeExtensions ??= { grantedBy: [], totalSeconds: 0 };
+        record.gameState.teams ??= [];
         reconcileBankSupply(record.gameState);
         for (const p of Object.values(record.gameState.players)) {
           p.isConnected = Boolean(p.isBot);
@@ -171,6 +174,23 @@ export class RoomManager {
 
   isSocketInRoom(socketId: string): boolean {
     return this.socketToSeat.has(socketId);
+  }
+
+  /** Returns active socket IDs of all human players currently on the given team. */
+  getTeamSocketIds(roomCode: string, teamId: string): string[] {
+    const record = this.rooms.get(roomCode.toUpperCase());
+    if (!record) return [];
+
+    const sockets: string[] = [];
+    for (const seat of record.players) {
+      if (seat.isBot || !seat.socketId) continue;
+      const effectiveTeamId =
+        record.gameState?.players[seat.id]?.teamId ?? seat.teamId ?? null;
+      if (effectiveTeamId === teamId) {
+        sockets.push(seat.socketId);
+      }
+    }
+    return sockets;
   }
 
   validateInviteCode(roomCode: string): {
@@ -226,6 +246,7 @@ export class RoomManager {
       isConnected: true,
       isBot: false,
       botDifficulty: null,
+      teamId: null,
       joinedAt: now,
       lastSeenAt: now,
       tokenHash: hashSessionToken(sessionToken),
@@ -252,6 +273,7 @@ export class RoomManager {
           text: `${hostSeat.nickname} created private room ${roomCode}. Share the invite link or add AI bots to begin!`,
           timestamp: now,
           isSystem: true,
+          channel: 'ALL',
         },
       ],
       gameState: null,
@@ -283,7 +305,7 @@ export class RoomManager {
           sessionToken,
           invitePath: `/join/${roomCode}`,
         },
-        snapshot: this.toSnapshot(record),
+        snapshot: this.toSnapshot(record, playerId),
       },
     };
   }
@@ -356,6 +378,7 @@ export class RoomManager {
         isConnected: true,
         isBot: false,
         botDifficulty: null,
+        teamId: null,
         joinedAt: now,
         lastSeenAt: now,
         tokenHash: hashSessionToken(sessionToken),
@@ -401,6 +424,7 @@ export class RoomManager {
           text: `Quick Match found with ${players.length} players! ${players[0]!.nickname} is configuring match settings — click Ready to start.`,
           timestamp: now,
           isSystem: true,
+          channel: 'ALL',
         },
       ],
       gameState: null,
@@ -500,6 +524,8 @@ export class RoomManager {
     const playerId = generateSecureId('plr');
     const sessionToken = generateSessionToken();
     const now = Date.now();
+    const assignedTeamId =
+      record.settings.gameMode === 'TEAM' ? this.pickBalancedTeamId(record) : null;
 
     const seat: ServerPlayerSeat = {
       id: playerId,
@@ -512,6 +538,7 @@ export class RoomManager {
       isConnected: true,
       isBot: false,
       botDifficulty: null,
+      teamId: assignedTeamId,
       joinedAt: now,
       lastSeenAt: now,
       tokenHash: hashSessionToken(sessionToken),
@@ -645,7 +672,11 @@ export class RoomManager {
     playerId: string;
     sessionToken: string;
     socketId: string;
-  }): RoomOperationResult<{ snapshot: PrivateRoomSnapshot; previousSocketId: string | null }> {
+  }): RoomOperationResult<{
+    snapshot: PrivateRoomSnapshot;
+    viewerSnapshot: PrivateRoomSnapshot;
+    previousSocketId: string | null;
+  }> {
     const auth = this.authenticateSeat(input.roomCode, input.playerId, input.sessionToken);
     if (!auth.ok) {
       return auth;
@@ -677,6 +708,7 @@ export class RoomManager {
       ok: true,
       data: {
         snapshot: this.toSnapshot(record),
+        viewerSnapshot: this.toSnapshot(record, seat.id),
         previousSocketId,
       },
     };
@@ -833,6 +865,7 @@ export class RoomManager {
       };
     }
 
+    const prevMode = record.settings.gameMode;
     const normalizedPatch: PartialGameSettings = {
       ...patch,
       ...(patch.mapId ? { mapId: normalizeMapId(patch.mapId) } : {}),
@@ -842,6 +875,20 @@ export class RoomManager {
       ...record.settings,
       ...normalizedPatch,
     };
+
+    // Auto-balance seats when toggling into TEAM mode; clear when returning to INDIVIDUAL
+    if (prevMode !== 'TEAM' && record.settings.gameMode === 'TEAM') {
+      for (const p of record.players) {
+        if (!p.teamId) {
+          p.teamId = this.pickBalancedTeamId(record);
+        }
+      }
+    } else if (prevMode === 'TEAM' && record.settings.gameMode === 'INDIVIDUAL') {
+      for (const p of record.players) {
+        p.teamId = null;
+      }
+    }
+
     record.updatedAt = Date.now();
     this.persistence.saveRoom(record);
     return { ok: true, data: this.toSnapshot(record) };
@@ -925,6 +972,7 @@ export class RoomManager {
             trade.status = 'CANCELLED';
           }
         }
+        reconcileBankSupply(record.gameState);
         record.gameState.log.push({
           id: generateSecureId('log'),
           timestamp: Date.now(),
@@ -932,6 +980,18 @@ export class RoomManager {
           message: `${target.nickname} was removed by the host (offline / disconnected).`,
           actorId: target.id,
         });
+
+        const victory = checkVictoryCondition(record.gameState);
+        if (victory.isGameOver) {
+          record.gameState.phase = 'GAME_OVER';
+          record.gameState.winnerId = victory.winnerId;
+          record.gameState.winnerTeamId = victory.winnerTeamId;
+          record.gameState.finishedAt = Date.now();
+          record.gameState.turnDeadlineAt = null;
+          record.gameState.rankings = computeRankings(record.gameState);
+          record.status = 'FINISHED';
+          this.hooks.onMatchConcluded?.(record.roomCode, record, record.gameState);
+        }
       }
       target.isConnected = false;
       if (target.socketId) {
@@ -1025,7 +1085,6 @@ export class RoomManager {
       return { ok: true, data: { roomDeleted: false, snapshot: this.toSnapshot(record) } };
     }
 
-    // In-game or finished: preserve seat for secure reconnection
     seat.isConnected = false;
     seat.socketId = null;
     if (record.gameState && record.gameState.players[seat.id]) {
@@ -1093,11 +1152,36 @@ export class RoomManager {
     playerId: string,
     sessionToken: string,
     text: string,
+    channel: ChatChannel = 'ALL',
   ): RoomOperationResult<ChatMessage> {
     const auth = this.authenticateSeat(roomCode, playerId, sessionToken);
     if (!auth.ok) return auth;
 
     const { record, seat } = auth.data;
+    let resolvedChannel: ChatChannel = 'ALL';
+    let resolvedTeamId: string | null = null;
+
+    if (channel === 'TEAM') {
+      if (record.settings.gameMode !== 'TEAM') {
+        return {
+          ok: false,
+          code: 'INVALID_MODE',
+          error: 'Team Chat is only available in Team Mode.',
+        };
+      }
+      const effectiveTeamId =
+        record.gameState?.players[seat.id]?.teamId ?? seat.teamId ?? null;
+      if (!effectiveTeamId) {
+        return {
+          ok: false,
+          code: 'NO_TEAM_ASSIGNED',
+          error: 'You must be assigned to a team to use Team Chat.',
+        };
+      }
+      resolvedChannel = 'TEAM';
+      resolvedTeamId = effectiveTeamId;
+    }
+
     const message: ChatMessage = {
       id: generateSecureId('msg'),
       roomCode: record.roomCode,
@@ -1106,6 +1190,8 @@ export class RoomManager {
       senderColor: seat.color,
       text: text.trim(),
       timestamp: Date.now(),
+      channel: resolvedChannel,
+      teamId: resolvedTeamId,
     };
 
     record.chat.push(message);
@@ -1173,6 +1259,20 @@ export class RoomManager {
       };
     }
 
+    if (record.settings.gameMode === 'TEAM') {
+      const unassignedCount = record.players.filter((p) => !p.teamId).length;
+      if (unassignedCount === 0) {
+        const distinctTeams = new Set(record.players.map((p) => p.teamId).filter(Boolean));
+        if (distinctTeams.size < 2) {
+          return {
+            ok: false,
+            code: 'INVALID_TEAMS',
+            error: 'Assign players to at least 2 different teams before starting Team Mode.',
+          };
+        }
+      }
+    }
+
     return { ok: true, data: record };
   }
 
@@ -1232,7 +1332,12 @@ export class RoomManager {
     return { roomCode: record.roomCode, roomDeleted: false, snapshot: this.toSnapshot(record) };
   }
 
-  toSnapshot(record: ServerRoomRecord): PrivateRoomSnapshot {
+  /**
+   * Builds a client-safe room snapshot.
+   * When `viewerPlayerId` is provided, includes private TEAM chat belonging to that player's team.
+   * When omitted (room-wide broadcasts), private TEAM messages are stripped so opponents never receive them.
+   */
+  toSnapshot(record: ServerRoomRecord, viewerPlayerId?: string): PrivateRoomSnapshot {
     const serverNow = Date.now();
     const players: LobbyPlayer[] = record.players.map((seat) => ({
       id: seat.id,
@@ -1244,8 +1349,22 @@ export class RoomManager {
       isConnected: seat.isConnected,
       isBot: Boolean(seat.isBot),
       botDifficulty: seat.isBot ? (seat.botDifficulty ?? 'MEDIUM') : null,
+      teamId: record.gameState?.players[seat.id]?.teamId ?? seat.teamId ?? null,
       joinedAt: seat.joinedAt,
     }));
+
+    const viewerSeat = viewerPlayerId
+      ? record.players.find((p) => p.id === viewerPlayerId)
+      : undefined;
+    const viewerTeamId =
+      (viewerPlayerId ? record.gameState?.players[viewerPlayerId]?.teamId : null) ??
+      viewerSeat?.teamId ??
+      null;
+
+    const visibleChat = record.chat.filter((msg) => {
+      if (msg.channel !== 'TEAM') return true;
+      return Boolean(viewerTeamId && msg.teamId === viewerTeamId);
+    });
 
     return {
       roomCode: record.roomCode,
@@ -1255,12 +1374,32 @@ export class RoomManager {
       hostId: record.hostId,
       settings: { ...record.settings },
       players,
-      chat: [...record.chat],
+      chat: visibleChat,
       gameState: record.gameState ? sanitizeGameState(record.gameState, serverNow) : null,
       setupDeadlineAt: record.setupDeadlineAt ?? null,
       serverNow,
       createdAt: record.createdAt,
     };
+  }
+
+  private pickBalancedTeamId(record: ServerRoomRecord): string {
+    const defaultPool = [TEAM_PRESETS[0]!.id, TEAM_PRESETS[1]!.id];
+    const counts = new Map<string, number>();
+    for (const id of defaultPool) counts.set(id, 0);
+    for (const p of record.players) {
+      if (p.teamId) {
+        counts.set(p.teamId, (counts.get(p.teamId) ?? 0) + 1);
+      }
+    }
+    let bestTeam = defaultPool[0]!;
+    let bestCount = counts.get(bestTeam) ?? 0;
+    for (const [tid, count] of counts.entries()) {
+      if (count < bestCount) {
+        bestTeam = tid;
+        bestCount = count;
+      }
+    }
+    return bestTeam;
   }
 
   private buildBotSeat(
@@ -1298,6 +1437,7 @@ export class RoomManager {
       isConnected: true,
       isBot: true,
       botDifficulty: difficulty,
+      teamId: record.settings.gameMode === 'TEAM' ? this.pickBalancedTeamId(record) : null,
       joinedAt: now,
       lastSeenAt: now,
       tokenHash: '',
@@ -1391,6 +1531,7 @@ export class RoomManager {
       text,
       timestamp: Date.now(),
       isSystem: true,
+      channel: 'ALL',
     });
     if (record.chat.length > MAX_CHAT_HISTORY) {
       record.chat.splice(0, record.chat.length - MAX_CHAT_HISTORY);
