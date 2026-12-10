@@ -8,7 +8,16 @@ import {
   type GameAction,
   type PrivateRoomSnapshot,
 } from '@capitalloop/shared';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { BrandLogo } from '../assets/BrandLogo';
 import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import { CountryFlag } from '../assets/countryFlags';
@@ -39,6 +48,7 @@ import { CardDrawModal } from '../modals/CardDrawModal';
 import { JailModal } from '../modals/JailModal';
 import { ModalShell } from '../modals/ModalShell';
 import { TaxModal } from '../modals/TaxModal';
+import { soundService } from '../services/soundService';
 import type { ThemeMode } from '../types/theme';
 import type {
   ActiveModalState,
@@ -116,6 +126,45 @@ export function GameScreen({
   const [copied, setCopied] = useState(false);
   const [dismissedJailTurn, setDismissedJailTurn] = useState<number>(-1);
   const [dismissedDebtSig, setDismissedDebtSig] = useState<string>('');
+  const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
+
+  const mobileTabRef = useRef<MobileDrawerTab>(mobileTab);
+  mobileTabRef.current = mobileTab;
+
+  const prevRoomCodeRef = useRef<string>(room.roomCode);
+  const processedChatIdsRef = useRef<Set<string>>(
+    new Set(room.chat.map((m) => m.id)),
+  );
+
+  // Track incoming chat messages from other players: play notification sound & increment badge when not on Chat tab
+  useEffect(() => {
+    if (prevRoomCodeRef.current !== room.roomCode) {
+      prevRoomCodeRef.current = room.roomCode;
+      processedChatIdsRef.current = new Set(room.chat.map((m) => m.id));
+      setUnreadChatCount(0);
+      return;
+    }
+
+    const incomingFromOthers = room.chat.filter((msg) => {
+      if (processedChatIdsRef.current.has(msg.id)) return false;
+      processedChatIdsRef.current.add(msg.id);
+      return !msg.isSystem && msg.senderId !== myPlayerId;
+    });
+
+    if (incomingFromOthers.length > 0) {
+      soundService.play('chatMessage');
+      if (mobileTabRef.current !== 'chat') {
+        setUnreadChatCount((prev) => prev + incomingFromOthers.length);
+      }
+    }
+  }, [room.chat, room.roomCode, myPlayerId]);
+
+  // Clear unread chat badge as soon as user opens the Chat tab
+  useEffect(() => {
+    if (mobileTab === 'chat' && unreadChatCount > 0) {
+      setUnreadChatCount(0);
+    }
+  }, [mobileTab, unreadChatCount]);
 
   const me = gameState.players[myPlayerId];
   const isHost = room.hostId === myPlayerId;
@@ -604,18 +653,27 @@ export function GameScreen({
 
       {/* MOBILE BOTTOM NAVIGATION BAR */}
       <nav className="mobile-drawer-bar" aria-label="Mobile navigation">
-        {(['board', 'players', 'chat', 'log'] as MobileDrawerTab[]).map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            className={`mobile-tab-btn ${mobileTab === tab ? 'active' : ''}`}
-            onClick={() => setMobileTab(tab)}
-          >
-            <span style={{ textTransform: 'capitalize' }}>
-              {tab === 'players' && pendingTrades.length > 0 ? `Players (${pendingTrades.length})` : tab}
-            </span>
-          </button>
-        ))}
+        {(['board', 'players', 'chat', 'log'] as MobileDrawerTab[]).map((tab) => {
+          const hasChatUnread = tab === 'chat' && unreadChatCount > 0;
+          const label =
+            tab === 'players' && pendingTrades.length > 0
+              ? `Players (${pendingTrades.length})`
+              : hasChatUnread
+                ? `Chat (${unreadChatCount})`
+                : tab;
+
+          return (
+            <button
+              key={tab}
+              type="button"
+              className={`mobile-tab-btn ${mobileTab === tab ? 'active' : ''} ${hasChatUnread ? 'has-unread' : ''}`}
+              onClick={() => setMobileTab(tab)}
+              aria-label={hasChatUnread ? `Chat, ${unreadChatCount} unread messages` : tab}
+            >
+              <span style={{ textTransform: 'capitalize' }}>{label}</span>
+            </button>
+          );
+        })}
       </nav>
 
       {/* ESSENTIAL INTERACTIVE MODALS */}
