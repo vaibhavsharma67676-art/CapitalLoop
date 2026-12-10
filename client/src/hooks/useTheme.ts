@@ -8,34 +8,38 @@ import {
   type ThemeMode,
 } from '../types/theme';
 
-const STUDIO_LIGHT_PRESET: ThemeConfig = {
-  ...LIGHT_THEME_PRESET,
-  mode: 'light',
-  mainBg: '#F8F9FA',
-  surfaceBg: '#FFFFFF',
-  boardBg: '#FFFFFF',
-  accentColor: '#FF5A36',
-  buttonColor: '#FF5A36',
-};
-
+/** Option 2 (60 / 30 / 10): 60% Navy (#14213D) | 30% Cream (#F4EDE3) | 10% Coral (#FF6B5B) */
 const STUDIO_DARK_PRESET: ThemeConfig = {
   ...DARK_THEME_PRESET,
   mode: 'dark',
-  mainBg: '#0B0F17',
-  surfaceBg: '#131926',
-  boardBg: '#101622',
-  accentColor: '#FF5A36',
-  buttonColor: '#FF5A36',
+  mainBg: '#14213D',
+  surfaceBg: '#192746',
+  boardBg: '#121E38',
+  accentColor: '#FF6B5B',
+  buttonColor: '#FF6B5B',
+};
+
+/** Optional Light Flip: 60% Cream (#F4EDE3) | 30% Navy (#14213D) | 10% Coral (#FF6B5B) */
+const STUDIO_LIGHT_PRESET: ThemeConfig = {
+  ...LIGHT_THEME_PRESET,
+  mode: 'light',
+  mainBg: '#F4EDE3',
+  surfaceBg: '#FAF6F0',
+  boardBg: '#FAF6F0',
+  accentColor: '#FF6B5B',
+  buttonColor: '#FF6B5B',
 };
 
 const LEGACY_COLORS = new Set([
   '#000000',
   '#080d1e',
   '#080f1f',
+  '#0b0f17',
   '#0b0f1c',
   '#0f1216',
   '#0f172a',
   '#111827',
+  '#131926',
   '#131b2e',
   '#1e293b',
   '#2563eb',
@@ -46,7 +50,10 @@ const LEGACY_COLORS = new Set([
   '#d97706',
   '#f1ead9',
   '#f2f4f9',
+  '#f8f9fa',
   '#fbf7ef',
+  '#ff5a36',
+  '#ffffff',
 ]);
 
 function normalizeHex(hex?: string): string {
@@ -54,7 +61,7 @@ function normalizeHex(hex?: string): string {
 }
 
 function getPresetForMode(mode: ThemeMode): ThemeConfig {
-  return mode === 'dark' ? STUDIO_DARK_PRESET : STUDIO_LIGHT_PRESET;
+  return mode === 'light' ? STUDIO_LIGHT_PRESET : STUDIO_DARK_PRESET;
 }
 
 function hexToRgba(hex: string, alpha: number): string | null {
@@ -79,8 +86,6 @@ function applyThemeToDocument(theme: ThemeConfig): void {
   const preset = getPresetForMode(theme.mode);
   root.setAttribute('data-theme', theme.mode);
 
-  // Only inject inline CSS variable overrides when user customized away from preset.
-  // Otherwise remove inline properties so tokens.css gradients & theme tokens work cleanly.
   if (normalizeHex(theme.mainBg) !== normalizeHex(preset.mainBg)) {
     root.style.setProperty('--bg-main', theme.mainBg);
   } else {
@@ -88,7 +93,7 @@ function applyThemeToDocument(theme: ThemeConfig): void {
   }
 
   if (normalizeHex(theme.surfaceBg) !== normalizeHex(preset.surfaceBg)) {
-    const glassAlpha = theme.mode === 'light' ? 0.94 : 0.9;
+    const glassAlpha = theme.mode === 'light' ? 0.94 : 0.88;
     const translucentSurface = hexToRgba(theme.surfaceBg, glassAlpha);
     root.style.setProperty('--bg-surface', translucentSurface ?? theme.surfaceBg);
     root.style.setProperty('--bg-surface-solid', theme.surfaceBg);
@@ -105,8 +110,10 @@ function applyThemeToDocument(theme: ThemeConfig): void {
 
   if (normalizeHex(theme.accentColor) !== normalizeHex(preset.accentColor)) {
     root.style.setProperty('--accent', theme.accentColor);
+    root.style.setProperty('--accent-coral', theme.accentColor);
   } else {
     root.style.removeProperty('--accent');
+    root.style.removeProperty('--accent-coral');
   }
 
   if (normalizeHex(theme.buttonColor) !== normalizeHex(preset.buttonColor)) {
@@ -129,22 +136,23 @@ function applyThemeToDocument(theme: ThemeConfig): void {
 
 function resolveInitialTheme(): ThemeConfig {
   const saved = loadThemeConfig();
-  if (!saved) return STUDIO_LIGHT_PRESET;
-
-  const mode: ThemeMode = saved.mode === 'dark' ? 'dark' : 'light';
-  const preset = getPresetForMode(mode);
+  if (!saved) return STUDIO_DARK_PRESET;
 
   const isLegacyCached =
     LEGACY_COLORS.has(normalizeHex(saved.mainBg)) ||
     LEGACY_COLORS.has(normalizeHex(saved.buttonColor)) ||
     LEGACY_COLORS.has(normalizeHex(saved.accentColor));
 
+  // Auto-upgrade returning visitors from old preset straight into Navy + Cream + Coral
   if (isLegacyCached) {
     return {
-      ...preset,
-      groupColors: { ...preset.groupColors, ...(saved.groupColors ?? {}) },
+      ...STUDIO_DARK_PRESET,
+      groupColors: { ...STUDIO_DARK_PRESET.groupColors, ...(saved.groupColors ?? {}) },
     };
   }
+
+  const mode: ThemeMode = saved.mode === 'light' ? 'light' : 'dark';
+  const preset = getPresetForMode(mode);
 
   return {
     ...preset,
