@@ -1,35 +1,36 @@
 /* ============================================================
-   CAPITALLOOP Game Animations
-   GPU-friendly (transform/opacity) animations only.
-   All animations are decorative — the server state is the only
-   source of truth and no outcome depends on animation timing.
+   CAPITALLOOP Game Animations — 100% GPU Transform/Opacity Only
+   Zero layout reflows (no margin/top/left animation) for 60 FPS
    ============================================================ */
 
-/* ---------- Token walking hop ---------- */
-@keyframes token-hop {
+/* ---------- Token walking hop (GPU transform on inner token disc) ---------- */
+@keyframes token-hop-gpu {
   0%,
   100% {
-    margin-top: 0;
+    transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    margin-top: -5px;
+    transform: translate3d(0, -4px, 0) scale(1.06);
   }
 }
 
 .board-player-token.is-moving {
-  animation: token-hop 0.16s ease-in-out infinite;
-  z-index: 22;
+  z-index: 24;
 }
 
-/* ---------- Ownership indicator pulse (purchase / build) ---------- */
+.board-player-token.is-moving .emoji-player-token {
+  animation: token-hop-gpu 0.14s ease-in-out infinite;
+}
+
+/* ---------- Ownership indicator pulse ---------- */
 @keyframes owner-bar-pulse {
   0% {
     opacity: 1;
     transform: scaleX(1);
   }
   40% {
-    opacity: 0.55;
-    transform: scaleX(1.06);
+    opacity: 0.6;
+    transform: scaleX(1.04);
   }
   100% {
     opacity: 1;
@@ -38,15 +39,15 @@
 }
 
 .tile-owner-indicator.owner-pulse {
-  animation: owner-bar-pulse 0.55s ease-out;
+  animation: owner-bar-pulse 0.45s ease-out;
   transform-origin: center;
 }
 
 /* ---------- Cash balance flash ---------- */
 @keyframes cash-flash-up {
   0% {
-    background-color: rgba(34, 197, 94, 0.55);
-    transform: scale(1.12);
+    background-color: rgba(34, 197, 94, 0.45);
+    transform: scale(1.08);
   }
   100% {
     transform: scale(1);
@@ -55,82 +56,7 @@
 
 @keyframes cash-flash-down {
   0% {
-    background-color: rgba(239, 68, 68, 0.55);
-    transform: scale(1.12);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-.player-cash-badge.cash-flash-up {
-  animation: cash-flash-up 0.7s ease-out;
-  border-radius: 999px;
-  padding: 0 4px;
-}
-
-.player-cash-badge.cash-flash-down {
-  animation: cash-flash-down 0.7s ease-out;
-  border-radius: 999px;
-  padding: 0 4px;
-}
-
-/* ---------- Turn transition ---------- */
-@keyframes turn-pill-in {
-  0% {
-    opacity: 0.35;
-    transform: translateY(-4px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.turn-pill {
-  animation: turn-pill-in 0.3s ease-out;
-}
-
-/* ---------- Modal & banner entrances ---------- */
-@keyframes modal-pop-in {
-  0% {
-    opacity: 0;
-    transform: translateY(14px) scale(0.97);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes banner-slide-in {
-  0% {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.modal-shell {
-  animation: modal-pop-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.desktop-event-slot > *,
-.mobile-event-slot > * {
-  animation: banner-slide-in 0.25s ease-out;
-}
-
-/* ---------- Winner announcement ---------- */
-@keyframes winner-crown-pop {
-  0% {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-  60% {
-    opacity: 1;
+    background-color: rgba(239, 68, 68, 0.45);
     transform: scale(1.08);
   }
   100% {
@@ -138,19 +64,94 @@
   }
 }
 
+.player-cash-badge.cash-flash-up {
+  animation: cash-flash-up 0.55s ease-out;
+  border-radius: 999px;
+  padding: 0 4px;
+}
+
+.player-cash-badge.cash-flash-down {
+  animation: cash-flash-down 0.55s ease-out;
+  border-radius: 999px;
+  padding: 0 4px;
+}
+
+/* ---------- Turn transition ---------- */
+@keyframes turn-pill-in {
+  0% {
+    opacity: 0.45;
+    transform: translate3d(0, -3px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.turn-pill {
+  animation: turn-pill-in 0.24s ease-out;
+}
+
+/* ---------- Modal & banner entrances ---------- */
+@keyframes modal-pop-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes banner-slide-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.modal-shell {
+  animation: modal-pop-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.desktop-event-slot > *,
+.mobile-event-slot > * {
+  animation: banner-slide-in 0.2s ease-out;
+}
+
+/* ---------- Winner announcement ---------- */
+@keyframes winner-crown-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 .game-over-winner {
-  animation: winner-crown-pop 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: winner-crown-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ---------- House / hotel construction pop ---------- */
 @keyframes house-pop-in {
   0% {
     opacity: 0;
-    transform: scale(0.4);
+    transform: scale(0.5);
   }
   70% {
     opacity: 1;
-    transform: scale(1.15);
+    transform: scale(1.1);
   }
   100% {
     transform: scale(1);
@@ -159,7 +160,7 @@
 
 .house-indicators .house-svg,
 .house-indicators .hotel-svg {
-  animation: house-pop-in 0.3s ease-out;
+  animation: house-pop-in 0.24s ease-out;
   transform-origin: center bottom;
 }
 
@@ -167,21 +168,21 @@
 @keyframes player-row-in {
   0% {
     opacity: 0;
-    transform: translateX(-8px);
+    transform: translate3d(-6px, 0, 0);
   }
   100% {
     opacity: 1;
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .players-panel .player-card-row {
-  animation: player-row-in 0.25s ease-out;
+  animation: player-row-in 0.2s ease-out;
 }
 
 /* ---------- Reduced motion accessibility ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .board-player-token.is-moving,
+  .board-player-token.is-moving .emoji-player-token,
   .tile-owner-indicator.owner-pulse,
   .player-cash-badge.cash-flash-up,
   .player-cash-badge.cash-flash-down,
