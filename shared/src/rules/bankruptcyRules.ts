@@ -12,6 +12,61 @@ export function getActivePlayerIds(state: GameState): string[] {
   });
 }
 
+export interface VictoryCheckResult {
+  isGameOver: boolean;
+  winnerId: string | null;
+  winnerTeamId: string | null;
+}
+
+/**
+ * Evaluates win condition for both INDIVIDUAL and TEAM modes.
+ * - INDIVIDUAL: last surviving player wins.
+ * - TEAM: entire team wins once all remaining active players belong to the same team
+ *   (even if a teammate went bankrupt earlier in the match).
+ */
+export function checkVictoryCondition(state: GameState): VictoryCheckResult {
+  const activeIds = getActivePlayerIds(state);
+
+  if (state.settings.gameMode === 'TEAM') {
+    if (activeIds.length === 0) {
+      const fallbackId = state.turnOrder[0] ?? null;
+      const fallbackTeam = fallbackId ? (state.players[fallbackId]?.teamId ?? null) : null;
+      return { isGameOver: true, winnerId: fallbackId, winnerTeamId: fallbackTeam };
+    }
+
+    const factions = new Set<string>();
+    for (const id of activeIds) {
+      const player = state.players[id];
+      factions.add(player?.teamId ? `team:${player.teamId}` : `solo:${id}`);
+    }
+
+    if (factions.size > 1) {
+      return { isGameOver: false, winnerId: null, winnerTeamId: null };
+    }
+
+    const soleFaction = Array.from(factions)[0] ?? '';
+    const winnerTeamId = soleFaction.startsWith('team:') ? soleFaction.slice(5) : null;
+    const sortedActive = [...activeIds].sort(
+      (a, b) => calculatePlayerNetWorth(state, b) - calculatePlayerNetWorth(state, a),
+    );
+    return {
+      isGameOver: true,
+      winnerId: sortedActive[0] ?? activeIds[0] ?? null,
+      winnerTeamId,
+    };
+  }
+
+  if (activeIds.length <= 1) {
+    return {
+      isGameOver: true,
+      winnerId: activeIds[0] ?? state.turnOrder[0] ?? null,
+      winnerTeamId: null,
+    };
+  }
+
+  return { isGameOver: false, winnerId: null, winnerTeamId: null };
+}
+
 export function calculateMaxLiquidatableCash(state: GameState, playerId: string): number {
   const player = state.players[playerId];
   if (!player) return 0;
@@ -162,7 +217,16 @@ export function computeRankings(state: GameState): PlayerRanking[] {
     }
   }
 
+  const winningTeamId =
+    state.settings.gameMode === 'TEAM' ? (state.winnerTeamId ?? null) : null;
+
   const sorted = [...players].sort((a, b) => {
+    // In TEAM mode, every member of the winning team ranks ahead of losing teams
+    if (winningTeamId) {
+      const aWin = a.teamId === winningTeamId;
+      const bWin = b.teamId === winningTeamId;
+      if (aWin !== bWin) return aWin ? -1 : 1;
+    }
     if (a.isBankrupt !== b.isBankrupt) {
       return a.isBankrupt ? 1 : -1;
     }
@@ -176,11 +240,12 @@ export function computeRankings(state: GameState): PlayerRanking[] {
     playerId: player.id,
     nickname: player.nickname,
     color: player.color,
-    rank: index + 1,
+    rank: winningTeamId && player.teamId === winningTeamId ? 1 : index + 1,
     netWorth: player.isBankrupt ? 0 : calculatePlayerNetWorth(state, player.id),
     cash: player.cash,
     isBankrupt: player.isBankrupt,
     isBot: Boolean(player.isBot),
     propertiesOwned: ownedCounts[player.id] ?? 0,
+    teamId: player.teamId ?? null,
   }));
 }
