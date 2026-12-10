@@ -14,6 +14,8 @@ import {
   sanitizeGameState,
   sanitizeTokenEmoji,
   TEAM_PRESETS,
+  computeTurnDeadline,
+  finalizeAuction,
   type BotDifficulty,
   type ChatChannel,
   type ChatMessage,
@@ -25,7 +27,7 @@ import {
   type RoomSessionCredentials,
 } from '@capitalloop/shared';
 import type { ServerConfig } from '../config';
-import { generatePrivateRoomCode, generateSecureId } from '../security/codeGenerator';
+import { createCryptoRng, generatePrivateRoomCode, generateSecureId } from '../security/codeGenerator';
 import { generateSessionToken, hashSessionToken, verifySessionToken } from '../security/tokenAuth';
 import type { Logger } from '../services/logger';
 import type { PersistenceAdapter } from '../services/persistenceService';
@@ -944,27 +946,49 @@ export class RoomManager {
       if (target.isBot) {
         return { ok: false, code: 'INVALID_TARGET', error: 'Use the bot remove control for AI seats.' };
       }
-      const targetState = record.gameState.players[target.id];
+
+      const state = record.gameState;
+      const now = Date.now();
+      const kickedSocketId = target.socketId;
+      const wasTargetsTurn = state.turnOrder[state.currentPlayerIndex] === target.id;
+      const targetState = state.players[target.id];
+
       if (targetState && !targetState.isBankrupt) {
-        const bankruptCount = Object.values(record.gameState.players).filter(
-          (p) => p.isBankrupt,
-        ).length;
+        const bankruptCount = Object.values(state.players).filter((p) => p.isBankrupt).length;
         targetState.isBankrupt = true;
         targetState.bankruptOrder = bankruptCount + 1;
+        targetState.cash = 0;
         targetState.inJail = false;
         targetState.jailTurns = 0;
         targetState.consecutiveDoubles = 0;
         targetState.consecutiveMissedTurns = 0;
         targetState.autoRemoved = true;
         targetState.isConnected = false;
-        for (const prop of Object.values(record.gameState.properties)) {
+
+        // Return all properties to the Bank unmortgaged
+        for (const prop of Object.values(state.properties)) {
           if (prop.ownerId === target.id) {
             prop.ownerId = null;
             prop.houses = 0;
             prop.mortgaged = false;
           }
         }
-        for (const trade of record.gameState.trades) {
+
+        // Return any Prison Free cards to the decks
+        if (targetState.jailFreeCards > 0) {
+          if (state.decks.chanceJailCardHolderId === target.id) {
+            state.decks.chanceJailCardHolderId = null;
+            state.decks.chanceOrder.push('chance-jail-free');
+          }
+          if (state.decks.communityJailCardHolderId === target.id) {
+            state.decks.communityJailCardHolderId = null;
+            state.decks.communityOrder.push('community-jail-free');
+          }
+          targetState.jailFreeCards = 0;
+        }
+
+        // Cancel pending trades involving the kicked player
+        for (const trade of state.trades) {
           if (
             trade.status === 'PENDING' &&
             (trade.proposerId === target.id || trade.recipientId === target.id)
@@ -972,40 +996,157 @@ export class RoomManager {
             trade.status = 'CANCELLED';
           }
         }
-        reconcileBankSupply(record.gameState);
-        record.gameState.log.push({
+
+        // Clear any pending debt, tax, card, or purchase decision blocking the game
+        let clearedTargetsDebt = false;
+        if (state.pendingDebt) {
+          if (state.pendingDebt.debtorId === target.id) {
+            state.pendingDebt = null;
+            clearedTargetsDebt = true;
+          } else if (state.pendingDebt.creditorId === target.id) {
+            // Redirect creditor to Bank so the active debtor can still settle normally
+            state.pendingDebt.creditorId = null;
+          }
+        }
+
+        if (state.pendingTax?.playerId === target.id) {
+          state.pendingTax = null;
+        }
+        if (state.pendingCard?.drawnByPlayerId === target.id) {
+          state.pendingCard = null;
+        }
+        if (wasTargetsTurn) {
+          state.pendingPurchaseTileId = null;
+        }
+
+        // Remove kicked player from any active auction and finalize if no bidders remain
+        if (state.phase === 'AUCTION_ACTIVE' && state.activeAuction) {
+          const auction = state.activeAuction;
+          auction.eligiblePlayerIds = auction.eligiblePlayerIds.filter((id) => id !== target.id);
+          auction.passedPlayerIds = auction.passedPlayerIds.filter((id) => id !== target.id);
+
+          if (auction.highestBidderId === target.id) {
+            const fallbackBid = [...auction.bidHistory]
+              .reverse()
+              .find((entry) => {
+                if (entry.playerId === target.id) return false;
+                if (!auction.eligiblePlayerIds.includes(entry.playerId)) return false;
+                const bidder = state.players[entry.playerId];
+                return Boolean(bidder && !bidder.isBankrupt && bidder.cash >= entry.amount);
+              });
+
+            auction.highestBidderId = fallbackBid ? fallbackBid.playerId : null;
+            auction.currentBid = fallbackBid ? fallbackBid.amount : 0;
+          }
+
+          const remainingBidders = auction.eligiblePlayerIds.filter(
+            (id) => !auction.passedPlayerIds.includes(id),
+          );
+          const shouldFinalizeAuction =
+            remainingBidders.length === 0 ||
+            (remainingBidders.length === 1 && remainingBidders[0] === auction.highestBidderId);
+
+          if (shouldFinalizeAuction) {
+            const done = finalizeAuction(state, createCryptoRng());
+            if (!wasTargetsTurn) {
+              state.phase = done.grantExtraTurnOnResolve ? 'WAITING_FOR_ROLL' : 'POST_ROLL_ACTIONS';
+              state.hasRolledThisTurn = !done.grantExtraTurnOnResolve;
+              state.extraTurnPending = false;
+              state.turnStartedAt = now;
+              state.turnDeadlineAt = computeTurnDeadline(state.settings, now);
+            }
+          }
+        }
+
+        reconcileBankSupply(state);
+        state.log.push({
           id: generateSecureId('log'),
-          timestamp: Date.now(),
+          timestamp: now,
           type: 'SYSTEM',
-          message: `${target.nickname} was removed by the host (offline / disconnected).`,
+          message: `${target.nickname} was removed from the game by the host.`,
           actorId: target.id,
         });
 
-        const victory = checkVictoryCondition(record.gameState);
+        const victory = checkVictoryCondition(state);
         if (victory.isGameOver) {
-          record.gameState.phase = 'GAME_OVER';
-          record.gameState.winnerId = victory.winnerId;
-          record.gameState.winnerTeamId = victory.winnerTeamId;
-          record.gameState.finishedAt = Date.now();
-          record.gameState.turnDeadlineAt = null;
-          record.gameState.rankings = computeRankings(record.gameState);
+          state.phase = 'GAME_OVER';
+          state.winnerId = victory.winnerId;
+          state.winnerTeamId = victory.winnerTeamId;
+          state.finishedAt = now;
+          state.turnDeadlineAt = null;
+          state.pendingPurchaseTileId = null;
+          state.pendingTax = null;
+          state.pendingCard = null;
+          state.pendingDebt = null;
+          state.activeAuction = null;
+          state.rankings = computeRankings(state);
           record.status = 'FINISHED';
-          this.hooks.onMatchConcluded?.(record.roomCode, record, record.gameState);
+          this.hooks.onMatchConcluded?.(record.roomCode, record, state);
+        } else if (state.phase !== 'AUCTION_ACTIVE') {
+          const currentId = state.turnOrder[state.currentPlayerIndex] ?? '';
+          const currentPlayer = state.players[currentId];
+
+          // Immediately advance turn if the kicked player (or any bankrupt player) holds the turn
+          if (wasTargetsTurn || !currentPlayer || currentPlayer.isBankrupt) {
+            const totalSlots = state.turnOrder.length;
+            let nextIndex = state.currentPlayerIndex;
+            for (let step = 1; step <= totalSlots; step += 1) {
+              const candidateIndex = (state.currentPlayerIndex + step) % totalSlots;
+              const candidateId = state.turnOrder[candidateIndex];
+              const candidate = candidateId ? state.players[candidateId] : undefined;
+              if (candidate && !candidate.isBankrupt) {
+                nextIndex = candidateIndex;
+                break;
+              }
+            }
+
+            state.currentPlayerIndex = nextIndex;
+            state.turnNumber += 1;
+            state.phase = 'WAITING_FOR_ROLL';
+            state.hasRolledThisTurn = false;
+            state.extraTurnPending = false;
+            state.pendingPurchaseTileId = null;
+            state.pendingTax = null;
+            state.pendingCard = null;
+            state.pendingDebt = null;
+            state.turnStartedAt = now;
+            state.turnDeadlineAt = computeTurnDeadline(state.settings, now);
+            state.turnTimeExtensions = { grantedBy: [], totalSeconds: 0 };
+          } else if (clearedTargetsDebt && state.phase === 'DEBT_RESOLUTION') {
+            // Kicked player owed debt during someone else's turn — resume active player cleanly
+            state.phase = 'POST_ROLL_ACTIONS';
+            state.hasRolledThisTurn = true;
+            state.extraTurnPending = false;
+            state.turnStartedAt = now;
+            state.turnDeadlineAt = computeTurnDeadline(state.settings, now);
+          }
         }
+
+        state.version += 1;
       }
+
       target.isConnected = false;
       if (target.socketId) {
         this.socketToSeat.delete(target.socketId);
         target.socketId = null;
       }
+      if (
+        !target.isBot &&
+        target.clientIp &&
+        target.clientIp !== 'unknown' &&
+        !record.kickedIps.includes(target.clientIp)
+      ) {
+        record.kickedIps.push(target.clientIp);
+      }
+
       this.clearSeatDisconnectTimer(record.roomCode, target.id);
-      record.updatedAt = Date.now();
+      record.updatedAt = now;
       this.persistence.saveRoom(record, true);
       return {
         ok: true,
         data: {
           snapshot: this.toSnapshot(record),
-          kickedSocketId: null,
+          kickedSocketId,
         },
       };
     }
