@@ -6,6 +6,7 @@ import './styles/board.css';
 import './styles/responsive.css';
 import './styles/animations.css';
 import './styles/pages.css';
+import './styles/premium-navy-theme.css';
 import { App } from './App';
 
 const rootEl = document.getElementById('root');
