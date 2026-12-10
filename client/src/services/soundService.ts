@@ -44,7 +44,8 @@ export type SoundCue =
   | 'victory'
   | 'error'
   | 'playerJoin'
-  | 'playerLeave';
+  | 'playerLeave'
+  | 'chatMessage';
 
 export interface AudioStateSnapshot {
   muted: boolean;
@@ -459,6 +460,12 @@ class SoundService {
           // Light pop-out
           this.tone(440.0, 0.06, 'sine', 0.07, 0);
           this.tone(329.63, 0.095, 'sine', 0.07, 0.06);
+          break;
+
+        case 'chatMessage':
+          // Crisp pleasant chat notification ping (G5 -> C6)
+          this.tone(783.99, 0.065, 'sine', 0.12, 0);
+          this.tone(1046.5, 0.12, 'sine', 0.13, 0.065);
           break;
       }
     } catch {
