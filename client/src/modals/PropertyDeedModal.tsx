@@ -1,4 +1,5 @@
 import {
+  areTeammates,
   canLiquidateInPhase,
   getBoardMap,
   getColorGroupTiles,
@@ -8,6 +9,7 @@ import {
   HOTEL_LEVEL,
   isPurchasableTile,
   MAX_HOUSES_BEFORE_HOTEL,
+  ownsFullColorSet,
   TRANSIT_RENT_SCHEDULE,
   UTILITY_MULTIPLIERS,
   type ClientGameState,
@@ -41,6 +43,8 @@ export function PropertyDeedModal({
   const prop = gameState.properties[tileId];
   const owner = prop?.ownerId ? gameState.players[prop.ownerId] : undefined;
   const me = gameState.players[myPlayerId];
+  const isTeamMode = gameState.settings.gameMode === 'TEAM';
+  const isTeammateProp = Boolean(owner && areTeammates(gameState, myPlayerId, owner.id));
 
   const currentPlayerId = gameState.turnOrder[gameState.currentPlayerIndex];
   const isMyTurn = currentPlayerId === myPlayerId;
@@ -70,12 +74,15 @@ export function PropertyDeedModal({
 
   if (tile.type === 'STREET' && prop && isMyProp) {
     const groupTiles = getColorGroupTiles(gameState.settings.mapId, tile.colorGroup);
-    ownsFullSet = groupTiles.every((t) => gameState.properties[t.id]?.ownerId === myPlayerId);
+    ownsFullSet = ownsFullColorSet(gameState, myPlayerId, tile.colorGroup);
     groupHasMortgaged = groupTiles.some((t) => gameState.properties[t.id]?.mortgaged === true);
     groupHasBuildings = groupTiles.some((t) => (gameState.properties[t.id]?.houses ?? 0) > 0);
     if (gameState.settings.evenBuilding) {
-      const minH = Math.min(...groupTiles.map((t) => gameState.properties[t.id]?.houses ?? 0));
-      const maxH = Math.max(...groupTiles.map((t) => gameState.properties[t.id]?.houses ?? 0));
+      const evenBuildingTiles = isTeamMode
+        ? groupTiles.filter((t) => gameState.properties[t.id]?.ownerId === myPlayerId)
+        : groupTiles;
+      const minH = Math.min(...evenBuildingTiles.map((t) => gameState.properties[t.id]?.houses ?? 0));
+      const maxH = Math.max(...evenBuildingTiles.map((t) => gameState.properties[t.id]?.houses ?? 0));
       canBuildEvenly = prop.houses <= minH;
       canSellEvenly = prop.houses >= maxH;
     }
@@ -91,6 +98,11 @@ export function PropertyDeedModal({
 
   const directHotelCost =
     tile.type === 'STREET' && prop ? getDirectHotelUpgradeCost(tile, prop.houses) : 0;
+
+  const sellRefund =
+    tile.type === 'STREET' && prop
+      ? Math.floor((prop.houses === HOTEL_LEVEL ? tile.hotelCost : tile.houseCost) / 2)
+      : 0;
 
   const hasStepSupply =
     !gameState.settings.limitedSupply ||
@@ -248,6 +260,23 @@ export function PropertyDeedModal({
               )}
             </span>
           </div>
+
+          {isTeammateProp && (
+            <div
+              style={{
+                padding: '7px 10px',
+                borderRadius: 8,
+                background: 'rgba(16, 185, 129, 0.14)',
+                border: '1px solid rgba(16, 185, 129, 0.35)',
+                color: '#10b981',
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                textAlign: 'center',
+              }}
+            >
+              Teammate Property — $0 rent when you land here &amp; counts toward shared team color sets
+            </div>
+          )}
 
           {tile.type === 'STREET' && prop && prop.houses > 0 && (
             <div
@@ -414,7 +443,7 @@ export function PropertyDeedModal({
                         disabled={!canBuildDirectHotel || busy}
                         onClick={() => void runAction({ type: 'BUILD_HOTEL', tileId: tile.id })}
                       >
-                     {'Direct Hotel ($' + directHotelCost + ')'}
+                        {'Direct Hotel ($' + directHotelCost + ')'}
                       </button>
                     )}
 
@@ -424,7 +453,7 @@ export function PropertyDeedModal({
                       disabled={!canSell || busy}
                       onClick={() => void runAction({ type: 'SELL_HOUSE', tileId: tile.id })}
                     >
-                      Sell (+${Math.floor(tile.houseCost / 2)})
+                      Sell (+${sellRefund})
                     </button>
                   </>
                 )}
