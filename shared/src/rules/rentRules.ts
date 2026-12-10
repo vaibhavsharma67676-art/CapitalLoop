@@ -6,7 +6,7 @@ import {
   getUtilityTiles,
 } from '../maps/mapRegistry';
 import type { ColorGroup, StreetTile } from '../types/board';
-import type { GameState } from '../types/game';
+import type { ClientGameState, GameState } from '../types/game';
 
 export interface RentCalculationOverrides {
   transitMultiplier?: number;
@@ -19,8 +19,26 @@ export interface RentCalculationResult {
   reason: string;
 }
 
+/** Returns true when TEAM mode is active and both distinct players share the same teamId. */
+export function areTeammates(
+  state: Pick<GameState | ClientGameState, 'settings' | 'players'>,
+  playerAId: string | null | undefined,
+  playerBId: string | null | undefined,
+): boolean {
+  if (state.settings.gameMode !== 'TEAM') return false;
+  if (!playerAId || !playerBId || playerAId === playerBId) return false;
+  const a = state.players[playerAId];
+  const b = state.players[playerBId];
+  if (!a?.teamId || !b?.teamId) return false;
+  return a.teamId === b.teamId;
+}
+
+/**
+ * Checks whether the player (or their team collectively in TEAM mode) owns
+ * every tile in the given color group.
+ */
 export function ownsFullColorSet(
-  state: GameState,
+  state: Pick<GameState | ClientGameState, 'settings' | 'players' | 'properties'>,
   playerId: string,
   colorGroup: ColorGroup,
 ): boolean {
@@ -28,15 +46,25 @@ export function ownsFullColorSet(
   if (groupTiles.length === 0) {
     return false;
   }
-  return groupTiles.every((tile) => state.properties[tile.id]?.ownerId === playerId);
+  return groupTiles.every((tile) => {
+    const ownerId = state.properties[tile.id]?.ownerId;
+    if (!ownerId) return false;
+    return ownerId === playerId || areTeammates(state, playerId, ownerId);
+  });
 }
 
-export function groupHasMortgagedProperty(state: GameState, colorGroup: ColorGroup): boolean {
+export function groupHasMortgagedProperty(
+  state: Pick<GameState | ClientGameState, 'settings' | 'properties'>,
+  colorGroup: ColorGroup,
+): boolean {
   const groupTiles = getColorGroupTiles(state.settings.mapId, colorGroup);
   return groupTiles.some((tile) => state.properties[tile.id]?.mortgaged === true);
 }
 
-export function groupHasBuildings(state: GameState, colorGroup: ColorGroup): boolean {
+export function groupHasBuildings(
+  state: Pick<GameState | ClientGameState, 'settings' | 'properties'>,
+  colorGroup: ColorGroup,
+): boolean {
   const groupTiles = getColorGroupTiles(state.settings.mapId, colorGroup);
   return groupTiles.some((tile) => (state.properties[tile.id]?.houses ?? 0) > 0);
 }
@@ -65,6 +93,7 @@ export function calculateRent(
   tileId: number,
   diceTotal: number,
   overrides: RentCalculationOverrides = {},
+  tenantId?: string,
 ): RentCalculationResult {
   const tile = getTileById(state.settings.mapId, tileId);
   const prop = state.properties[tileId];
@@ -76,6 +105,11 @@ export function calculateRent(
   const owner = state.players[prop.ownerId];
   if (!owner || owner.isBankrupt) {
     return { amount: 0, ownerId: null, reason: 'Owner unavailable' };
+  }
+
+  // Team Mode Rule: $0 rent when landing on a teammate's property
+  if (tenantId && areTeammates(state, tenantId, owner.id)) {
+    return { amount: 0, ownerId: owner.id, reason: 'Teammate property ($0 rent)' };
   }
 
   if (prop.mortgaged) {
@@ -94,10 +128,16 @@ export function calculateRent(
       ownsFullColorSet(state, owner.id, tile.colorGroup) &&
       !groupHasMortgagedProperty(state, tile.colorGroup)
     ) {
+      const groupTiles = getColorGroupTiles(state.settings.mapId, tile.colorGroup);
+      const isSharedTeamSet =
+        state.settings.gameMode === 'TEAM' &&
+        groupTiles.some((t) => state.properties[t.id]?.ownerId !== owner.id);
       return {
         amount: baseAmount * 2,
         ownerId: owner.id,
-        reason: `${tile.name} rent (2x full color set)`,
+        reason: isSharedTeamSet
+          ? `${tile.name} rent (2x team color set)`
+          : `${tile.name} rent (2x full color set)`,
       };
     }
     return {
