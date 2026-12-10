@@ -81,12 +81,15 @@ export function validateBuildHouse(
     return { valid: false, code: 'INVALID_TARGET', error: 'You do not own this property.' };
   }
 
-  // Full property set required on ALL 3 boards before building houses or hotels
+  // Full property set required (individual or pooled with teammates in TEAM mode)
   if (!ownsFullColorSet(state, playerId, tile.colorGroup)) {
     return {
       valid: false,
       code: 'RULE_VIOLATION',
-      error: 'Own all properties in this set before building houses or hotels.',
+      error:
+        state.settings.gameMode === 'TEAM'
+          ? 'Your team must own all properties in this set before building houses or hotels.'
+          : 'Own all properties in this set before building houses or hotels.',
     };
   }
 
@@ -108,7 +111,13 @@ export function validateBuildHouse(
 
   if (state.settings.evenBuilding) {
     const groupTiles = getColorGroupTiles(state.settings.mapId, tile.colorGroup);
-    const minLevel = Math.min(...groupTiles.map((t) => state.properties[t.id]?.houses ?? 0));
+    // In TEAM mode, apply even-building across the player's own properties in the shared set
+    // so teammates never deadlock each other.
+    const relevantTiles =
+      state.settings.gameMode === 'TEAM'
+        ? groupTiles.filter((t) => state.properties[t.id]?.ownerId === playerId)
+        : groupTiles;
+    const minLevel = Math.min(...relevantTiles.map((t) => state.properties[t.id]?.houses ?? 0));
     if (prop.houses > minLevel) {
       return {
         valid: false,
@@ -151,7 +160,8 @@ export function validateBuildHouse(
 }
 
 /**
- * Validates 1-click direct Hotel construction once the player owns the complete property set.
+ * Validates 1-click direct Hotel construction once the player (or their team in TEAM mode)
+ * owns the complete property set.
  */
 export function validateBuildHotel(
   state: GameState,
@@ -173,12 +183,14 @@ export function validateBuildHotel(
     return { valid: false, code: 'INVALID_TARGET', error: 'You do not own this property.' };
   }
 
-  // Full property set required on ALL 3 boards before building a direct hotel
   if (!ownsFullColorSet(state, playerId, tile.colorGroup)) {
     return {
       valid: false,
       code: 'RULE_VIOLATION',
-      error: 'Own all properties in this set before building a hotel.',
+      error:
+        state.settings.gameMode === 'TEAM'
+          ? 'Your team must own all properties in this set before building a hotel.'
+          : 'Own all properties in this set before building a hotel.',
     };
   }
 
@@ -248,7 +260,11 @@ export function validateSellHouse(
 
   if (state.settings.evenBuilding) {
     const groupTiles = getColorGroupTiles(state.settings.mapId, tile.colorGroup);
-    const maxLevel = Math.max(...groupTiles.map((t) => state.properties[t.id]?.houses ?? 0));
+    const relevantTiles =
+      state.settings.gameMode === 'TEAM'
+        ? groupTiles.filter((t) => state.properties[t.id]?.ownerId === playerId)
+        : groupTiles;
+    const maxLevel = Math.max(...relevantTiles.map((t) => state.properties[t.id]?.houses ?? 0));
     if (prop.houses < maxLevel) {
       return {
         valid: false,
