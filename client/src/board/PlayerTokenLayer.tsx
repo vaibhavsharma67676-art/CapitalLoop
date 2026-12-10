@@ -26,9 +26,7 @@ interface TileCenterMetric {
   safeZoneY: number;
   safeWidth: number;
   safeHeight: number;
-  /** Exact boundary of .tile-name-zone facing the token area (relative to gridRect). */
   nameEdgeBound: number | null;
-  /** Space available from the name edge to the outer edge of the tile (px). */
   availableDepth: number;
   edge: string | null;
 }
@@ -86,10 +84,6 @@ function computeFallbackSafeZone(
   }
 }
 
-/**
- * Arranges multiple tokens strictly parallel to the property name so peers
- * never push each other into the text zone.
- */
 function getFormationOffsetPx(
   peerIndex: number,
   peerCount: number,
@@ -121,17 +115,12 @@ function getFormationOffsetPx(
     return isHorizontalEdge ? [step, 0] : [0, step];
   }
 
-  // Corner tiles: balanced radial cluster
   const angle = -Math.PI / 2 + (2 * Math.PI * peerIndex) / peerCount;
   const rx = Math.max(7, Math.min(metric.safeWidth * 0.24, 14));
   const ry = Math.max(7, Math.min(metric.safeHeight * 0.24, 14));
   return [Math.cos(angle) * rx, Math.sin(angle) * ry];
 }
 
-/**
- * Clamps the token's center coordinate so its inner edge NEVER overlaps the
- * property name while staying cleanly inside the tile's outer edge.
- */
 function clampTokenOutsideName(
   x: number,
   y: number,
@@ -148,7 +137,6 @@ function clampTokenOutsideName(
 
   switch (metric.edge) {
     case 'bottom': {
-      // Name is above the token gap; outer strip is below
       const minY = metric.nameEdgeBound + half + clearance;
       const maxY = metric.tileTop + metric.height - half - edgePad;
       const clampedY =
@@ -156,7 +144,6 @@ function clampTokenOutsideName(
       return [x, clampedY];
     }
     case 'top': {
-      // Name is below the token gap; outer strip is above
       const minY = metric.tileTop + half + edgePad;
       const maxY = metric.nameEdgeBound - half - clearance;
       const clampedY =
@@ -164,7 +151,6 @@ function clampTokenOutsideName(
       return [x, clampedY];
     }
     case 'right': {
-      // Name is to the left of the token gap; outer strip is to the right
       const minX = metric.nameEdgeBound + half + clearance;
       const maxX = metric.tileLeft + metric.width - half - edgePad;
       const clampedX =
@@ -172,7 +158,6 @@ function clampTokenOutsideName(
       return [clampedX, y];
     }
     case 'left': {
-      // Name is to the right of the token gap; outer strip is to the left
       const minX = metric.tileLeft + half + edgePad;
       const maxX = metric.nameEdgeBound - half - clearance;
       const clampedX =
@@ -214,7 +199,6 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
       const safeZoneEl = tileEl.querySelector<HTMLElement>('[data-token-safe-zone="true"]');
       const nameZoneEl = tileEl.querySelector<HTMLElement>('.tile-name-zone');
 
-      // Compute exact boundary of the property name & remaining depth toward outer edge
       let nameEdgeBound: number | null = null;
       let availableDepth = Math.max(rect.width, rect.height) * 0.52;
 
@@ -318,9 +302,13 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     };
   }, [boardGridRef, measureTiles]);
 
-  // Step-by-step token walking animation
-  const [displayPositions, setDisplayPositions] = useState<Record<string, number>>({});
-  const targetsRef = useRef<Record<string, number>>({});
+  // On-demand token stepper: runs ONLY while a token is actively walking (zero idle CPU)
+  const [displayPositions, setDisplayPositions] = useState<Record<string, number>>(() => {
+    const initial: Record<string, number> = {};
+    for (const p of players) initial[p.id] = p.position;
+    return initial;
+  });
+
   const reducedMotionRef = useRef(
     typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
@@ -328,38 +316,66 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
   );
 
   useEffect(() => {
-    const targets: Record<string, number> = {};
-    for (const p of players) targets[p.id] = p.position;
-    targetsRef.current = targets;
     if (reducedMotionRef.current) {
-      setDisplayPositions(targets);
-    }
-  }, [players]);
-
-  useEffect(() => {
-    if (reducedMotionRef.current) return;
-    const stepper = window.setInterval(() => {
       setDisplayPositions((prev) => {
         let changed = false;
         const next = { ...prev };
-        for (const [playerId, target] of Object.entries(targetsRef.current)) {
-          const current = next[playerId];
-          if (current === undefined) {
-            next[playerId] = target;
-            changed = true;
-            continue;
-          }
-          if (current !== target) {
-            const forward = (target - current + 40) % 40;
-            next[playerId] = forward <= 20 ? (current + 1) % 40 : (current + 39) % 40;
+        for (const p of players) {
+          if (next[p.id] !== p.position) {
+            next[p.id] = p.position;
             changed = true;
           }
         }
         return changed ? next : prev;
       });
-    }, 95);
-    return () => window.clearInterval(stepper);
-  }, []);
+      return;
+    }
+
+    let missingPlayer = false;
+    let needsStep = false;
+    for (const p of players) {
+      const cur = displayPositions[p.id];
+      if (cur === undefined) {
+        missingPlayer = true;
+      } else if (cur !== p.position) {
+        needsStep = true;
+      }
+    }
+
+    if (missingPlayer) {
+      setDisplayPositions((prev) => {
+        const next = { ...prev };
+        for (const p of players) {
+          if (next[p.id] === undefined) next[p.id] = p.position;
+        }
+        return next;
+      });
+      return;
+    }
+
+    if (!needsStep) return;
+
+    const timer = window.setTimeout(() => {
+      setDisplayPositions((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const p of players) {
+          const current = next[p.id];
+          if (current === undefined) {
+            next[p.id] = p.position;
+            changed = true;
+          } else if (current !== p.position) {
+            const forward = (p.position - current + 40) % 40;
+            next[p.id] = forward <= 20 ? (current + 1) % 40 : (current + 39) % 40;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }, 88);
+
+    return () => window.clearTimeout(timer);
+  }, [players, displayPositions]);
 
   const { activePlayers, occupantsByTile } = useMemo(() => {
     const active = players.filter((p) => !p.isBankrupt);
@@ -388,13 +404,10 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
           let baseSize: number;
 
           if (metric.edge) {
-            // Balanced sweet spot: ~15-16px on mobile portrait, ~22-28px on zoom/desktop,
-            // strictly capped so it never grows wider than the space clear of the property name.
             const proportionalSize = tileShortAxis * 0.50;
             const maxClearSize = Math.max(13, metric.availableDepth - 2);
             baseSize = Math.max(13.5, Math.min(28, proportionalSize, maxClearSize));
           } else {
-            // Corner tiles have plenty of room
             baseSize = Math.max(18, Math.min(30, tileShortAxis * 0.46));
           }
 
