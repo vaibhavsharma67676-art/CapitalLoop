@@ -1,5 +1,7 @@
 import {
   applyGameAction,
+  checkVictoryCondition,
+  computeRankings,
   createInitialGameState,
   MIN_PLAYERS,
   reconcileBankSupply,
@@ -8,7 +10,6 @@ import {
   sanitizeGameState,
   type ClientToServerEvents,
   type GameAction,
-  type GameDomainEvent,
   type GameState,
   type PlayerGameState,
   type ServerToClientEvents,
@@ -23,19 +24,6 @@ import { GameTimerManager } from './timerManager';
 
 export const QUICK_MATCH_SETUP_TIMEOUT_MS = 45_000;
 
-/**
- * CapitalLoop — Master Update Section 15.
- *
- * Auto-removes a player after `settings.autoRemoveMissedTurns` consecutive
- * missed turns (default 2). A "missed turn" = the turn timer expired and the
- * server had to auto-act for the player across the full turn cycle (turn
- * number advanced purely through timeout resolution).
- *
- * This counter is reset to 0 the moment the player successfully completes
- * ANY action themselves. The rule is implemented as a thin authoritative
- * layer over the existing engine — the core turn-progression logic is
- * untouched.
- */
 interface MissedTurnDecision {
   removedPlayerId: string | null;
   removedPlayerName: string | null;
@@ -63,11 +51,6 @@ function incrementMissedTurns(
     return { removedPlayerId: null, removedPlayerName: null, reason: '' };
   }
 
-  // Threshold reached — mark the player as auto-removed and treat them as
-  // bankrupt so they're skipped in turn rotation and rent calculations.
-  // We do NOT touch their cash, properties, or debt — the host/existing
-  // bankruptcy flow liquidates them safely. We only flip the bankrupt flag
-  // + autoRemoved marker so the player is excluded from active play.
   player.autoRemoved = true;
   if (!player.isBankrupt) {
     const activeBankrupts = Object.values(state.players).filter((p) => p.isBankrupt).length;
@@ -169,9 +152,6 @@ export class GameController {
     return this.initializeAndBroadcastMatch(check.data);
   }
 
-  /**
-   * Starts a Quick Match room once setup completes or setup timer expires.
-   */
   startMatchedGame(roomCode: string): RoomOperationResult<{ started: true }> {
     const code = roomCode.toUpperCase();
     this.clearQuickMatchSetupTimeout(code);
@@ -250,7 +230,10 @@ export class GameController {
 
     const connectedHumans = record.players.filter((p) => !p.isBot && p.isConnected);
     if (record.players.length < MIN_PLAYERS || connectedHumans.length === 0) {
-      this.roomManager.cancelMatchSetupRoom(roomCode, 'Quick Match cancelled because players left during setup.');
+      this.roomManager.cancelMatchSetupRoom(
+        roomCode,
+        'Quick Match cancelled because players left during setup.',
+      );
       this.io.to(roomCode).emit('room:kicked', {
         roomCode,
         reason: 'Quick Match setup timed out without enough players.',
@@ -258,7 +241,6 @@ export class GameController {
       return;
     }
 
-    // Auto-confirm ready players and start with the host's customized settings
     for (const seat of record.players) {
       seat.isReady = true;
     }
@@ -286,9 +268,11 @@ export class GameController {
       rng: this.rng,
     });
 
-    // Section 17: hydrate the authoritative team roster into game state.
+    // Keep room seats aligned with final auto-balanced team assignments from createInitialGameState
     if (record.settings.gameMode === 'TEAM') {
-      initialState.teams = this.buildTeamsFromSeats(record);
+      for (const seat of record.players) {
+        seat.teamId = initialState.players[seat.id]?.teamId ?? seat.teamId ?? null;
+      }
     }
 
     const snapshot = this.roomManager.setRoomGameState(record.roomCode, initialState, {
@@ -309,35 +293,10 @@ export class GameController {
       bots: botCount,
       mapId: record.settings.mapId,
       gameMode: record.settings.gameMode,
+      teams: initialState.teams.length,
     });
 
     return { ok: true, data: { started: true } };
-  }
-
-  /**
-   * Section 17 — derives the authoritative team roster from seats.
-   * Teams are color-coded distinctly from individual player colors and
-   * contain the live list of member player ids.
-   */
-  private buildTeamsFromSeats(record: ServerRoomRecord): import('@capitalloop/shared').TeamDefinition[] {
-    const teams: Record<string, { id: string; name: string; color: string; memberIds: string[] }> = {};
-    for (const seat of record.players) {
-      const teamId = seat.teamId;
-      if (!teamId) continue;
-      if (!teams[teamId]) {
-        // Sensible default metadata; the host can rename in the lobby UI.
-        const palette: Record<string, { name: string; color: string }> = {
-          'team-a': { name: 'Crimson', color: '#dc2626' },
-          'team-b': { name: 'Teal', color: '#0d9488' },
-          'team-c': { name: 'Amber', color: '#d97706' },
-          'team-d': { name: 'Indigo', color: '#4f46e5' },
-        };
-        const meta = palette[teamId] ?? { name: teamId, color: '#64748b' };
-        teams[teamId] = { id: teamId, name: meta.name, color: meta.color, memberIds: [] };
-      }
-      teams[teamId].memberIds.push(seat.id);
-    }
-    return Object.values(teams);
   }
 
   private runAuthoritativeAction(
@@ -362,8 +321,6 @@ export class GameController {
         return { ok: false, code: 'INVALID_PHASE', error: 'No active game in this room.' };
       }
 
-      // Section 15: if the actor is the current player and they're taking a
-      // genuine player-initiated action, their missed-turn streak resets.
       const beforeState = record.gameState;
       const beforeTurn = beforeState.turnNumber;
       const currentPlayerIdBefore = beforeState.turnOrder[beforeState.currentPlayerIndex] ?? '';
@@ -375,11 +332,8 @@ export class GameController {
 
       reconcileBankSupply(result.state);
 
-      // Section 15: reset missed-turn counter on any successful player-initiated action.
       if (playerInitiated) {
         resetMissedTurnCounter(result.state, actorId);
-        // If the turn advanced past the previous current player, also clear
-        // the previous player's streak (they completed their turn cleanly).
         if (result.state.turnNumber !== beforeTurn) {
           resetMissedTurnCounter(result.state, currentPlayerIdBefore);
         }
@@ -440,9 +394,6 @@ export class GameController {
 
       reconcileBankSupply(result.state);
 
-      // Section 15: if the timeout resolution caused the turn to advance,
-      // the previous player has "missed" their turn. Increment their streak
-      // and check the auto-removal threshold. The core engine is untouched.
       const turnAdvanced =
         result.state.turnNumber !== beforeTurn ||
         result.state.currentPlayerIndex !== beforePlayerIndex;
@@ -469,6 +420,20 @@ export class GameController {
             message: `${removedPlayerName} was removed after missing ${threshold} consecutive turns.`,
             actorId: removedPlayerId,
           });
+
+          // Evaluate Team/Individual victory immediately if auto-removal eliminated the last opponent
+          const victory = checkVictoryCondition(result.state);
+          if (victory.isGameOver && result.state.phase !== 'GAME_OVER') {
+            result.state.phase = 'GAME_OVER';
+            result.state.winnerId = victory.winnerId;
+            result.state.winnerTeamId = victory.winnerTeamId;
+            result.state.finishedAt = this.rng.now();
+            result.state.turnDeadlineAt = null;
+            result.state.rankings = computeRankings(result.state);
+            if (victory.winnerId) {
+              result.events.push({ type: 'GAME_FINISHED', winnerId: victory.winnerId });
+            }
+          }
         }
       }
 
@@ -486,10 +451,9 @@ export class GameController {
       });
 
       if (removedPlayerId) {
-        // Notify the kicked player's client so it can show a local toast.
         this.io.to(code).emit('room:error', {
           code: 'AUTO_REMOVED_MISSED_TURNS',
-          error: `${removedPlayerName} was removed for missing 2 consecutive turns.`,
+          error: `${removedPlayerName} was removed for missing ${result.state.settings.autoRemoveMissedTurns} consecutive turns.`,
         });
         this.logger.info('Auto-removed player after missed turns', {
           roomCode: code,
@@ -544,5 +508,4 @@ export class GameController {
   }
 }
 
-// Re-export for callers that need the player-state shape.
 export type { PlayerGameState };
