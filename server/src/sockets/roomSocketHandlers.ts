@@ -178,9 +178,10 @@ export function registerRoomSocketHandlers(
     }
 
     void socket.join(parsed.data.roomCode);
+    // Broadcast public-only snapshot to the room, return team-aware viewerSnapshot only to the reconnecting player
     io.to(parsed.data.roomCode).emit('room:state', result.data.snapshot);
     gameController.syncTimersForRoom(parsed.data.roomCode);
-    ack({ ok: true, data: { room: result.data.snapshot } });
+    ack({ ok: true, data: { room: result.data.viewerSnapshot } });
   });
 
   socket.on('room:leave', (rawPayload, ack) => {
@@ -363,16 +364,18 @@ export function registerRoomSocketHandlers(
 
     io.to(parsed.data.roomCode).emit('room:state', result.data.snapshot);
 
-    // Section 14: when the kick happens mid-game, also broadcast the
-    // updated game state so every client sees the kicked player marked
-    // bankrupt immediately and their properties returned to the bank.
+    // Broadcast updated gameState immediately if the kick happened mid-game (including if it ended the match)
     const record = roomManager.getRoomRecord(parsed.data.roomCode);
-    if (record?.status === 'IN_GAME' && record.gameState) {
+    if (record?.gameState && (record.status === 'IN_GAME' || record.status === 'FINISHED')) {
+      const serverNow = Date.now();
       io.to(parsed.data.roomCode).emit('game:state', {
         roomCode: parsed.data.roomCode,
-        gameState: sanitizeGameState(record.gameState, Date.now()),
-        events: [],
-        serverNow: Date.now(),
+        gameState: sanitizeGameState(record.gameState, serverNow),
+        events:
+          record.gameState.phase === 'GAME_OVER' && record.gameState.winnerId
+            ? [{ type: 'GAME_FINISHED', winnerId: record.gameState.winnerId }]
+            : [],
+        serverNow,
       });
       gameController.syncTimersForRoom(parsed.data.roomCode);
     }
