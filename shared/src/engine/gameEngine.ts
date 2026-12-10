@@ -1751,7 +1751,12 @@ export function resolveAuctionTimeout(
 
   const state = structuredClone(currentState);
   const done = finalizeAuction(state, rng);
-  finishTurnTransition(state, done.grantExtraTurnOnResolve, rng.now());
+  const currentPlayer = state.players[getCurrentPlayerId(state)];
+  if (!currentPlayer || currentPlayer.isBankrupt) {
+    advanceToNextPlayerTurn(state, rng, done.events);
+  } else {
+    finishTurnTransition(state, done.grantExtraTurnOnResolve, rng.now());
+  }
   state.version += 1;
 
   return { ok: true, state, events: done.events };
@@ -1769,6 +1774,24 @@ export function resolveTurnTimeout(
   }
 
   const currentPlayerId = getCurrentPlayerId(currentState);
+  const currentPlayer = currentState.players[currentPlayerId];
+  const stuckDebtor =
+    currentState.phase === 'DEBT_RESOLUTION' &&
+    currentState.pendingDebt &&
+    currentState.players[currentState.pendingDebt.debtorId]?.isBankrupt;
+
+  if (!currentPlayer || currentPlayer.isBankrupt || stuckDebtor) {
+    const state = structuredClone(currentState);
+    const events: GameDomainEvent[] = [];
+    state.pendingDebt = null;
+    state.pendingTax = null;
+    state.pendingCard = null;
+    state.pendingPurchaseTileId = null;
+    advanceToNextPlayerTurn(state, rng, events);
+    state.version += 1;
+    return { ok: true, state, events };
+  }
+
   let result: ActionResult;
 
   switch (currentState.phase) {
