@@ -43,9 +43,9 @@ export function ThemeCustomizer({
             <span />
           </span>
           <div>
-            <div style={{ fontWeight: 800, fontSize: '0.88rem' }}>Obsidian Dark</div>
+            <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>Navy &amp; Cream</div>
             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              Deep slate canvas &amp; crisp frosted glass
+              Deep navy glass, warm cream ink &amp; coral CTA
             </div>
           </div>
         </button>
@@ -60,9 +60,9 @@ export function ThemeCustomizer({
             <span />
           </span>
           <div>
-            <div style={{ fontWeight: 800, fontSize: '0.88rem' }}>Alabaster Light</div>
+            <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>Cream &amp; Navy</div>
             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              Calm daylight palette &amp; high-contrast ink
+              Warm cream daylight canvas &amp; crisp navy ink
             </div>
           </div>
         </button>
