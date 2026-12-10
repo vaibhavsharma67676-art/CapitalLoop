@@ -9,6 +9,7 @@ import {
 } from '../constants/limits';
 import { getTileById } from '../maps/mapRegistry';
 import {
+  checkVictoryCondition,
   computeRankings,
   executeBankruptcyTransfer,
   getActivePlayerIds,
@@ -28,7 +29,7 @@ import {
   validateUseJailCard,
 } from '../rules/jailRules';
 import { canLiquidateInPhase, validateMortgage, validateUnmortgage } from '../rules/mortgageRules';
-import { calculateRent, type RentCalculationOverrides } from '../rules/rentRules';
+import { areTeammates, calculateRent, type RentCalculationOverrides } from '../rules/rentRules';
 import { resolveTaxAssessment } from '../rules/taxRules';
 import {
   executeTradeTransfer,
@@ -84,13 +85,20 @@ function fail(code: ActionErrorCode, error: string): ActionResult {
 /** Human-readable label for timeout logs. */
 function phaseLabel(phase: GamePhase): string {
   switch (phase) {
-    case 'WAITING_FOR_ROLL': return 'roll';
-    case 'AWAITING_BUY_DECISION': return 'purchase decision';
-    case 'TAX_DECISION': return 'tax decision';
-    case 'CARD_REVEAL': return 'card reveal';
-    case 'DEBT_RESOLUTION': return 'debt resolution';
-    case 'POST_ROLL_ACTIONS': return 'end of turn';
-    default: return phase;
+    case 'WAITING_FOR_ROLL':
+      return 'roll';
+    case 'AWAITING_BUY_DECISION':
+      return 'purchase decision';
+    case 'TAX_DECISION':
+      return 'tax decision';
+    case 'CARD_REVEAL':
+      return 'card reveal';
+    case 'DEBT_RESOLUTION':
+      return 'debt resolution';
+    case 'POST_ROLL_ACTIONS':
+      return 'end of turn';
+    default:
+      return phase;
   }
 }
 
@@ -139,14 +147,12 @@ function finishTurnTransition(
   }
 }
 
-
 function advanceToNextPlayerTurn(
   state: GameState,
   rng: RngProvider,
   events: GameDomainEvent[],
 ): void {
-  const activeIds = getActivePlayerIds(state);
-  if (activeIds.length <= 1) {
+  if (checkVictoryCondition(state).isGameOver) {
     finalizeGameOver(state, rng, events);
     return;
   }
@@ -194,11 +200,12 @@ function finalizeGameOver(
   rng: RngProvider,
   events: GameDomainEvent[],
 ): void {
-  const activeIds = getActivePlayerIds(state);
-  const winnerId = activeIds[0] ?? state.turnOrder[0] ?? null;
+  const victory = checkVictoryCondition(state);
+  const winnerId = victory.winnerId;
 
   state.phase = 'GAME_OVER';
   state.winnerId = winnerId;
+  state.winnerTeamId = victory.winnerTeamId;
   state.finishedAt = rng.now();
   state.turnDeadlineAt = null;
   state.pendingPurchaseTileId = null;
@@ -208,7 +215,23 @@ function finalizeGameOver(
   state.activeAuction = null;
   state.rankings = computeRankings(state);
 
-  if (winnerId) {
+  if (victory.winnerTeamId) {
+    const winningTeam = state.teams.find((t) => t.id === victory.winnerTeamId);
+    const memberNames = (winningTeam?.memberIds ?? [])
+      .map((id) => state.players[id]?.nickname)
+      .filter(Boolean)
+      .join(', ');
+    appendLog(
+      state,
+      rng,
+      'VICTORY',
+      `${winningTeam?.name ?? 'Winning Team'}${memberNames ? ` (${memberNames})` : ''} won the game!`,
+      winnerId ? { actorId: winnerId } : undefined,
+    );
+    if (winnerId) {
+      events.push({ type: 'GAME_FINISHED', winnerId });
+    }
+  } else if (winnerId) {
     const winner = state.players[winnerId];
     appendLog(state, rng, 'VICTORY', `${winner?.nickname ?? 'Player'} won the game!`, {
       actorId: winnerId,
@@ -465,7 +488,20 @@ function resolveLanding(
       return;
     }
 
-    const rent = calculateRent(state, tile.id, diceTotal, rentOverrides);
+    if (areTeammates(state, player.id, prop.ownerId)) {
+      const ownerName = state.players[prop.ownerId]?.nickname ?? 'teammate';
+      appendLog(
+        state,
+        rng,
+        'RENT',
+        `${player.nickname} visited teammate ${ownerName}'s ${tile.name} ($0 rent).`,
+        { actorId: player.id, tileId: tile.id },
+      );
+      finishTurnTransition(state, grantExtraTurn);
+      return;
+    }
+
+    const rent = calculateRent(state, tile.id, diceTotal, rentOverrides, player.id);
     if (rent.amount <= 0 || !rent.ownerId) {
       appendLog(state, rng, 'RENT', `${player.nickname} owes $0 on ${tile.name} (${rent.reason}).`, {
         actorId: player.id,
@@ -1005,7 +1041,7 @@ export function applyGameAction(
         endsAt: bidResult.endsAt,
       });
 
-    // If only 1 player remains active in the auction, finalize immediately
+      // If only 1 player remains active in the auction, finalize immediately
       const remaining = auction.eligiblePlayerIds.filter(
         (id) => !auction.passedPlayerIds.includes(id),
       );
@@ -1071,6 +1107,7 @@ export function applyGameAction(
       state.version += 1;
       return { ok: true, state, events };
     }
+
     case 'BUILD_HOTEL': {
       if (!isCurrentTurn) {
         return fail('NOT_YOUR_TURN', 'You can only build hotels on your own turn.');
@@ -1647,7 +1684,10 @@ export function applyGameAction(
           state.phase === 'TAX_DECISION');
 
       if (!isDebtor && !canVoluntarilyForfeit) {
-        return fail('INVALID_PHASE', 'You can only declare bankruptcy during debt resolution or on your turn.');
+        return fail(
+          'INVALID_PHASE',
+          'You can only declare bankruptcy during debt resolution or on your turn.',
+        );
       }
 
       const creditorId = isDebtor ? (state.pendingDebt?.creditorId ?? null) : null;
@@ -1671,8 +1711,7 @@ export function applyGameAction(
       state.pendingTax = null;
       state.pendingCard = null;
 
-      const remainingActive = getActivePlayerIds(state);
-      if (remainingActive.length <= 1) {
+      if (checkVictoryCondition(state).isGameOver) {
         finalizeGameOver(state, rng, events);
       } else if (getCurrentPlayerId(state) === actorId) {
         advanceToNextPlayerTurn(state, rng, events);
@@ -1689,7 +1728,10 @@ export function applyGameAction(
         return fail('NOT_YOUR_TURN', notYourTurnMessage(state));
       }
       if (state.phase !== 'POST_ROLL_ACTIONS') {
-        return fail('INVALID_PHASE', 'You must complete your roll and pending decisions before ending your turn.');
+        return fail(
+          'INVALID_PHASE',
+          'You must complete your roll and pending decisions before ending your turn.',
+        );
       }
 
       advanceToNextPlayerTurn(state, rng, events);
