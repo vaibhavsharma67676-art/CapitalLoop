@@ -4,6 +4,8 @@ import { memo, useEffect, useMemo, useRef } from 'react';
 interface ActivityLogProps {
   entries: GameLogEntry[];
   players: Record<string, PlayerGameState>;
+  /** Limits DOM nodes inside the compact board center while keeping full history in the Log tab. */
+  maxItems?: number;
 }
 
 const LOG_TYPE_COLOR: Partial<Record<GameLogEntry['type'], string>> = {
@@ -17,17 +19,41 @@ const LOG_TYPE_COLOR: Partial<Record<GameLogEntry['type'], string>> = {
   VICTORY: '#facc15',
 };
 
-export const ActivityLog = memo(function ActivityLog({ entries, players }: ActivityLogProps) {
+function areActivityLogPropsEqual(prev: ActivityLogProps, next: ActivityLogProps): boolean {
+  if (prev.maxItems !== next.maxItems) return false;
+  if (prev.entries === next.entries) return true;
+  if (prev.entries.length !== next.entries.length) return false;
+  const lastIdx = prev.entries.length - 1;
+  if (lastIdx < 0) return true;
+  return prev.entries[lastIdx]?.id === next.entries[lastIdx]?.id;
+}
+
+export const ActivityLog = memo(function ActivityLog({
+  entries,
+  players,
+  maxItems = 30,
+}: ActivityLogProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const recent = useMemo(() => [...entries].reverse().slice(0, 60), [entries]);
+
+  // Slice only the newest items first — O(maxItems) instead of cloning/reversing the entire log
+  const recent = useMemo(() => {
+    if (entries.length === 0) return [];
+    const start = Math.max(0, entries.length - maxItems);
+    const result: GameLogEntry[] = new Array(entries.length - start);
+    for (let i = entries.length - 1, out = 0; i >= start; i -= 1, out += 1) {
+      result[out] = entries[i]!;
+    }
+    return result;
+  }, [entries, maxItems]);
+
   const newestId = recent[0]?.id ?? '';
 
-  // Keep latest events automatically scrolled into view unless user manually scrolled deep into history
+  // Snap instantly to top (avoids competing smooth-scroll animations during rapid bot turns)
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     if (el.scrollTop < 48) {
-      el.scrollTo({ top: 0, behavior: 'smooth' });
+      el.scrollTop = 0;
     }
   }, [newestId]);
 
@@ -60,4 +86,4 @@ export const ActivityLog = memo(function ActivityLog({ entries, players }: Activ
       )}
     </div>
   );
-});
+}, areActivityLogPropsEqual);
