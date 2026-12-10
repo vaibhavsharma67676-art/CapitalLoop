@@ -1,9 +1,10 @@
 /* ============================================================================
-   CAPITALLOOP — 60 FPS Zero-Lag Navy/Cream Board
-   • Fixed straight-line property names across all 4 edges (never uneven)
-   • Bright, centered Surprise (?), Treasury (Chest) & Tax (%) icons on all edges
-   • Expanded center safe-zone so player tokens never spill onto outer strips
-   • Pure GPU composited token movement (zero layout reflow, zero blur lag)
+   CAPITALLOOP — 60 FPS Zero-Lag Board
+   • Light theme: pure crisp white board & deep dark black typography
+   • Dark theme: deep navy board & razor-sharp high-contrast typography
+   • Exact 30% outer ownership/price strip visible on desktop & mobile
+   • Complete property names hugged directly next to the circular flag/icon
+   • Pure white dice with deep black pips
    ============================================================================ */
 
 .board-zoom-viewport {
@@ -18,37 +19,37 @@
   container-type: size;
 }
 
-/* Light Mode — Warm Cream Frosted Board */
+/* Light Mode — Pure Crisp White Board & Dark Black Ink */
 .board-square-wrapper,
 [data-theme='light'] .board-square-wrapper,
 .board-square-wrapper.board-style-corporate,
 .board-square-wrapper.board-style-luxury {
-  --text-primary: #14213d;
-  --text-secondary: #374664;
-  --text-muted: #5c6b86;
-  --bg-surface: #faf6f0;
-  --border-subtle: rgba(20, 33, 61, 0.14);
+  --text-primary: #090d16;
+  --text-secondary: #1e293b;
+  --text-muted: #334155;
+  --bg-surface: #ffffff;
+  --border-subtle: rgba(9, 13, 22, 0.18);
   --glass-banner-bg: #ffffff;
-  --glass-meta-bg: rgba(20, 33, 61, 0.06);
+  --glass-meta-bg: #f1f5f9;
 
-  --board-tile-bg: linear-gradient(160deg, #fffdf9 0%, #f4ede3 100%);
-  --board-tile-border: rgba(20, 33, 61, 0.16);
-  --board-tile-border-hover: rgba(255, 107, 91, 0.65);
-  --board-tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 3px rgba(20, 33, 61, 0.08);
-  --board-tile-shadow-hover: inset 0 1px 0 #ffffff, 0 4px 10px rgba(20, 33, 61, 0.14);
-  --board-strip-unowned-bg: rgba(20, 33, 61, 0.08);
-  --board-strip-unowned-text: #14213d;
-  --board-strip-divider: rgba(20, 33, 61, 0.14);
-  --board-name-color: #14213d;
+  --board-tile-bg: linear-gradient(160deg, #ffffff 0%, #f8fafc 100%);
+  --board-tile-border: rgba(9, 13, 22, 0.22);
+  --board-tile-border-hover: rgba(255, 107, 91, 0.8);
+  --board-tile-shadow: inset 0 1px 0 #ffffff, 0 1px 3px rgba(9, 13, 22, 0.08);
+  --board-tile-shadow-hover: inset 0 1px 0 #ffffff, 0 4px 10px rgba(9, 13, 22, 0.16);
+  --board-strip-unowned-bg: #e9eef5;
+  --board-strip-unowned-text: #090d16;
+  --board-strip-divider: rgba(9, 13, 22, 0.18);
+  --board-name-color: #05080f;
   --board-name-shadow: none;
-  --board-badge-bg: linear-gradient(150deg, #ffffff, #f4ede3);
+  --board-badge-bg: #ffffff;
   --board-badge-border: #ffffff;
-  --board-badge-ink: #14213d;
-  --board-center-bg: linear-gradient(160deg, #faf6f0 0%, #efe6d9 100%);
+  --board-badge-ink: #090d16;
+  --board-center-bg: #ffffff;
   --board-log-bg: #ffffff;
-  --board-mort-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
-  --board-emblem-bg: rgba(20, 33, 61, 0.08);
-  --board-emblem-border: rgba(20, 33, 61, 0.2);
+  --board-mort-shadow: 0 1px 0 #ffffff;
+  --board-emblem-bg: #f1f5f9;
+  --board-emblem-border: rgba(9, 13, 22, 0.26);
 
   position: relative;
   width: min(100cqw, 100cqh, 980px);
@@ -57,49 +58,49 @@
   max-height: 980px;
   min-width: 260px;
   min-height: 260px;
-  background: linear-gradient(150deg, #faf6f0 0%, #f1e8db 55%, #e7dccb 100%);
-  border: 1.5px solid rgba(20, 33, 61, 0.18);
+  background: #ffffff;
+  border: 1.5px solid rgba(9, 13, 22, 0.22);
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 12px 30px rgba(20, 33, 61, 0.14);
+  box-shadow: 0 12px 30px rgba(9, 13, 22, 0.14);
   flex-shrink: 0;
   contain: layout style paint;
 }
 
-/* Dark Mode — Option 2 Deep Navy & Warm Cream Board */
+/* Dark Mode — Deep Navy Board & Crisp High-Contrast Text */
 [data-theme='dark'] .board-square-wrapper,
 [data-theme='dark'] .board-square-wrapper.board-style-corporate,
 [data-theme='dark'] .board-square-wrapper.board-style-luxury {
-  --text-primary: #f4ede3;
-  --text-secondary: rgba(244, 237, 227, 0.8);
-  --text-muted: rgba(244, 237, 227, 0.58);
-  --bg-surface: #182645;
-  --border-subtle: rgba(244, 237, 227, 0.14);
-  --glass-banner-bg: #182645;
-  --glass-meta-bg: rgba(244, 237, 227, 0.1);
+  --text-primary: #ffffff;
+  --text-secondary: #e7e1d7;
+  --text-muted: #c2cad8;
+  --bg-surface: #152340;
+  --border-subtle: rgba(244, 237, 227, 0.2);
+  --glass-banner-bg: #152340;
+  --glass-meta-bg: rgba(244, 237, 227, 0.12);
 
-  --board-tile-bg: linear-gradient(160deg, #1d2e52 0%, #14213d 100%);
-  --board-tile-border: rgba(244, 237, 227, 0.18);
-  --board-tile-border-hover: rgba(255, 107, 91, 0.72);
-  --board-tile-shadow: inset 0 1px 0 rgba(244, 237, 227, 0.08), 0 2px 5px rgba(4, 9, 20, 0.34);
-  --board-tile-shadow-hover: inset 0 1px 0 rgba(244, 237, 227, 0.16), 0 4px 12px rgba(4, 9, 20, 0.45);
-  --board-strip-unowned-bg: rgba(11, 19, 38, 0.55);
-  --board-strip-unowned-text: #f4ede3;
-  --board-strip-divider: rgba(244, 237, 227, 0.16);
+  --board-tile-bg: linear-gradient(160deg, #1b2c4e 0%, #121e38 100%);
+  --board-tile-border: rgba(244, 237, 227, 0.24);
+  --board-tile-border-hover: rgba(255, 107, 91, 0.8);
+  --board-tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 5px rgba(4, 9, 20, 0.38);
+  --board-tile-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(4, 9, 20, 0.5);
+  --board-strip-unowned-bg: rgba(8, 15, 32, 0.72);
+  --board-strip-unowned-text: #ffffff;
+  --board-strip-divider: rgba(244, 237, 227, 0.2);
   --board-name-color: #ffffff;
-  --board-name-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  --board-name-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
   --board-badge-bg: linear-gradient(150deg, #21345c, #14213d);
-  --board-badge-border: rgba(244, 237, 227, 0.86);
-  --board-badge-ink: #f4ede3;
-  --board-center-bg: linear-gradient(160deg, #13203b 0%, #0d162a 100%);
-  --board-log-bg: #101b33;
-  --board-mort-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
-  --board-emblem-bg: rgba(244, 237, 227, 0.1);
-  --board-emblem-border: rgba(244, 237, 227, 0.25);
+  --board-badge-border: rgba(255, 255, 255, 0.9);
+  --board-badge-ink: #ffffff;
+  --board-center-bg: linear-gradient(160deg, #121f3a 0%, #0b1428 100%);
+  --board-log-bg: #0e182e;
+  --board-mort-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  --board-emblem-bg: rgba(244, 237, 227, 0.12);
+  --board-emblem-border: rgba(244, 237, 227, 0.3);
 
-  background: linear-gradient(150deg, #13203b 0%, #0e182e 55%, #0a1224 100%);
-  border: 1.5px solid rgba(244, 237, 227, 0.18);
-  box-shadow: 0 14px 36px rgba(4, 9, 20, 0.55);
+  background: linear-gradient(150deg, #121f3a 0%, #0c1529 55%, #091020 100%);
+  border: 1.5px solid rgba(244, 237, 227, 0.24);
+  box-shadow: 0 14px 36px rgba(4, 9, 20, 0.58);
 }
 
 /* 11x11 Monopoly Grid */
@@ -155,7 +156,7 @@
   box-shadow: var(--board-tile-shadow-hover);
 }
 
-/* Native 4-Side Flex Layout */
+/* Native 4-Side Flex Layout (Flag -> Name -> Token Gap -> 30% Outer Ownership Strip) */
 .tile-card-inner {
   position: absolute;
   inset: 0;
@@ -164,7 +165,7 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  justify-content: space-between;
+  justify-content: flex-start;
 }
 
 .tile-edge-top .tile-card-inner {
@@ -179,99 +180,98 @@
   flex-direction: row;
 }
 
-/* Fixed Inner-Border Spacer for Circular Flag Badge */
+/* Tight Spacer Right Under Circular Flag/Icon Badge (Zero Wasted Gap) */
 .tile-flag-spacer {
-  flex: 0 0 clamp(9px, 1.05vw, 13px);
+  flex: 0 0 clamp(8px, 0.9vw, 11px);
   width: 100%;
 }
 
 .tile-edge-left .tile-flag-spacer,
 .tile-edge-right .tile-flag-spacer {
-  width: clamp(9px, 1.05vw, 13px);
+  flex: 0 0 clamp(8px, 0.9vw, 11px);
+  width: clamp(8px, 0.9vw, 11px);
   height: 100%;
 }
 
 /* ============================================================================
-   FIXED STRAIGHT-LINE PROPERTY NAME ZONE (NEVER UNEVEN)
+   COMPLETE PROPERTY NAME — HUGGED DIRECTLY NEXT TO FLAG/ICON (ZERO TRUNCATION)
    ============================================================================ */
 .tile-name-zone {
-  flex: 0 0 clamp(18px, 2.25vw, 25px);
-  height: clamp(18px, 2.25vw, 25px);
+  flex: 0 0 auto;
   width: 100%;
-  padding: 0 2px;
+  height: auto;
+  padding: 0 1.5px;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .tile-edge-left .tile-name-zone,
 .tile-edge-right .tile-name-zone {
-  flex: 0 0 clamp(18px, 2.25vw, 25px);
-  width: clamp(18px, 2.25vw, 25px);
+  flex: 0 0 auto;
+  width: auto;
   height: 100%;
   max-height: 100%;
-  padding: 2px 0;
+  padding: 1.5px 0;
 }
 
 .tile-special-centered.tile-edge-bottom .tile-name-zone {
-  padding-top: 3px;
+  padding-top: 2px;
 }
 
 .tile-special-centered.tile-edge-top .tile-name-zone {
-  padding-bottom: 3px;
+  padding-bottom: 2px;
 }
 
 .tile-special-centered.tile-edge-left .tile-name-zone {
-  padding-right: 3px;
+  padding-right: 2px;
 }
 
 .tile-special-centered.tile-edge-right .tile-name-zone {
-  padding-left: 3px;
+  padding-left: 2px;
 }
 
 .tile-name {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  display: block;
   width: 100%;
-  font-size: clamp(0.5rem, 0.72vw, 0.72rem);
-  font-weight: 700;
-  line-height: 1.08;
+  font-size: clamp(0.46rem, 0.68vw, 0.7rem);
+  font-weight: 800;
+  line-height: 1.04;
   color: var(--board-name-color);
   text-shadow: var(--board-name-shadow);
   white-space: normal;
-  word-break: break-word;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  letter-spacing: -0.01em;
+  word-break: normal;
+  overflow-wrap: break-word;
+  overflow: visible;
+  letter-spacing: -0.015em;
 }
 
 .tile-name.tile-name-long {
-  font-size: clamp(0.45rem, 0.63vw, 0.63rem);
-  line-height: 1.05;
+  font-size: clamp(0.4rem, 0.58vw, 0.6rem);
+  line-height: 1.02;
 }
 
 .tile-name.tile-name-xlong {
-  font-size: clamp(0.41rem, 0.56vw, 0.56rem);
-  line-height: 1.02;
+  font-size: clamp(0.35rem, 0.5vw, 0.52rem);
+  line-height: 1;
 }
 
 .tile-edge-left .tile-name,
 .tile-edge-right .tile-name {
   display: block;
   width: auto;
-  max-height: 92%;
-  -webkit-line-clamp: unset;
+  max-height: 100%;
   writing-mode: vertical-rl;
   text-orientation: mixed;
   text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+  overflow: visible;
 }
 
 .tile-edge-right .tile-name {
@@ -279,12 +279,14 @@
 }
 
 /* ============================================================================
-   EXPANDED DEDICATED TOKEN SAFE-ZONE (TOKENS SIT CLEANLY INSIDE EVERY TILE)
+   MIDDLE TOKEN SAFE-ZONE (STRICTLY BETWEEN PROPERTY NAME & 30% OWNERSHIP BAR)
+   min-height/min-width = 0 guarantees the 30% strip is NEVER pushed off-tile!
    ============================================================================ */
 .tile-token-gap {
   flex: 1 1 0;
   width: 100%;
-  min-height: clamp(16px, 2.2vw, 30px);
+  min-height: 0;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -293,21 +295,26 @@
 
 .tile-edge-left .tile-token-gap,
 .tile-edge-right .tile-token-gap {
+  flex: 1 1 0;
   width: auto;
   height: 100%;
   min-height: 0;
-  min-width: clamp(16px, 2.2vw, 30px);
+  min-width: 0;
 }
 
 .tile-mort-center {
   display: inline-block;
-  font-size: clamp(0.5rem, 0.72vw, 0.74rem);
+  font-size: clamp(0.48rem, 0.7vw, 0.72rem);
   font-weight: 900;
   letter-spacing: 0.05em;
   line-height: 1;
-  color: #f87171;
+  color: #dc2626;
   text-transform: uppercase;
   text-shadow: var(--board-mort-shadow);
+}
+
+[data-theme='dark'] .tile-mort-center {
+  color: #f87171;
 }
 
 .tile-edge-left .tile-mort-center {
@@ -321,9 +328,7 @@
   transform: rotate(180deg);
 }
 
-/* ============================================================================
-   BRIGHT, CENTERED SURPRISE (?), TREASURY (CHEST) & TAX (%) ICONS ON ALL EDGES
-   ============================================================================ */
+/* Centered Icons for Treasury, Surprise & Tax */
 .tile-special-icon-zone {
   flex: 1 1 0;
   display: flex;
@@ -335,8 +340,8 @@
 }
 
 .tile-middle-emblem {
-  width: clamp(22px, 2.35vw, 30px);
-  height: clamp(22px, 2.35vw, 30px);
+  width: clamp(20px, 2.2vw, 28px);
+  height: clamp(20px, 2.2vw, 28px);
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -344,22 +349,22 @@
   flex-shrink: 0;
   background: var(--board-emblem-bg);
   border: 1.5px solid var(--board-emblem-border);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
 }
 
 .tile-middle-treasury {
-  background: rgba(245, 158, 11, 0.24);
-  border-color: rgba(251, 191, 36, 0.8);
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #d97706;
 }
 
 .tile-middle-surprise {
-  background: rgba(255, 107, 91, 0.24);
-  border-color: rgba(255, 107, 91, 0.85);
+  background: rgba(255, 107, 91, 0.2);
+  border-color: #ea580c;
 }
 
 .tile-middle-tax {
-  background: rgba(239, 68, 68, 0.22);
-  border-color: rgba(248, 113, 113, 0.82);
+  background: rgba(220, 38, 38, 0.16);
+  border-color: #dc2626;
 }
 
 .tile-special-chest-svg {
@@ -369,25 +374,33 @@
 }
 
 .tile-middle-glyph {
-  font-size: clamp(0.84rem, 1.15vw, 1.2rem);
+  font-size: clamp(0.8rem, 1.1vw, 1.15rem);
   font-weight: 900;
   line-height: 1;
 }
 
 .tile-middle-surprise .tile-middle-glyph {
+  color: #c2410c;
+}
+
+[data-theme='dark'] .tile-middle-surprise .tile-middle-glyph {
   color: #fbbf24;
 }
 
 .tile-middle-tax .tile-middle-glyph {
+  color: #dc2626;
+}
+
+[data-theme='dark'] .tile-middle-tax .tile-middle-glyph {
   color: #f87171;
 }
 
 /* ============================================================================
-   CLEAN 23% OUTER-EDGE PRICE / OWNERSHIP / HOUSE STRIP
+   EXACT 30% OUTER-EDGE PROPERTY OWNERSHIP / PRICE STRIP (DESKTOP & MOBILE)
    ============================================================================ */
 .tile-outer-strip {
-  flex: 0 0 23%;
-  height: 23%;
+  flex: 0 0 30%;
+  height: 30%;
   width: 100%;
   display: flex;
   align-items: center;
@@ -398,8 +411,8 @@
 
 .tile-edge-left .tile-outer-strip,
 .tile-edge-right .tile-outer-strip {
-  flex: 0 0 23%;
-  width: 23%;
+  flex: 0 0 30%;
+  width: 30%;
   height: 100%;
   padding: 2px 0;
 }
@@ -425,10 +438,27 @@
   border-left: 1px solid var(--board-strip-divider);
 }
 
+/* Bold, Dark, Unmistakable Ownership Strip */
 .tile-outer-owned {
+  border-top: 1px solid rgba(0, 0, 0, 0.28);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    inset 0 -1px 3px rgba(0, 0, 0, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.tile-edge-top .tile-outer-owned {
+  border-top: none;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.28);
+}
+
+.tile-edge-left .tile-outer-owned {
+  border-top: none;
+  border-right: 1px solid rgba(0, 0, 0, 0.28);
+}
+
+.tile-edge-right .tile-outer-owned {
+  border-top: none;
+  border-left: 1px solid rgba(0, 0, 0, 0.28);
 }
 
 .tile-outer-price {
@@ -463,12 +493,12 @@
   height: 100%;
 }
 
-/* Crisp Proportional Round Country Flags & Brand Icons */
+/* Crisp Round Country Flags & Brand Icons */
 .tile-center-badge {
   position: absolute;
   z-index: 10;
-  width: clamp(18px, 1.95vw, 24px);
-  height: clamp(18px, 1.95vw, 24px);
+  width: clamp(18px, 1.9vw, 23px);
+  height: clamp(18px, 1.9vw, 23px);
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -551,14 +581,14 @@
 }
 
 .house-svg {
-  width: clamp(8px, 1vw, 13px);
-  height: clamp(8px, 1vw, 13px);
+  width: clamp(9px, 1.05vw, 13.5px);
+  height: clamp(9px, 1.05vw, 13.5px);
   flex: 0 1 auto;
 }
 
 .hotel-svg {
-  width: clamp(11px, 1.3vw, 16px);
-  height: clamp(9.5px, 1.15vw, 14px);
+  width: clamp(12px, 1.4vw, 17px);
+  height: clamp(10px, 1.2vw, 14.5px);
   flex: 0 1 auto;
 }
 
@@ -615,7 +645,14 @@
   letter-spacing: 0.03em;
   line-height: 1;
   white-space: nowrap;
-  background: linear-gradient(135deg, #ff6b5b 0%, #fbbf24 38%, #34d399 72%, #60a5fa 100%);
+  background: linear-gradient(135deg, #ff5a36 0%, #f59e0b 36%, #059669 70%, #2563eb 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+[data-theme='dark'] .corner-start .corner-label {
+  background: linear-gradient(135deg, #ff7868 0%, #fbbf24 38%, #34d399 72%, #60a5fa 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -626,7 +663,7 @@
 }
 
 .corner-arrow {
-  color: #10b981;
+  color: #059669;
   font-weight: 900;
   font-size: clamp(0.72rem, 0.98vw, 0.98rem);
   line-height: 1;
@@ -640,10 +677,14 @@
 .corner-vacation-pot {
   font-size: clamp(0.46rem, 0.62vw, 0.64rem);
   font-weight: 800;
-  color: #fbbf24;
+  color: #b45309;
   background: rgba(245, 158, 11, 0.18);
   padding: 1px 6px;
   border-radius: 999px;
+}
+
+[data-theme='dark'] .corner-vacation-pot {
+  color: #fbbf24;
 }
 
 /* Center Board Canvas */
@@ -715,7 +756,11 @@
 }
 
 .timer-pill.urgent {
-  background: rgba(239, 68, 68, 0.2);
+  background: rgba(220, 38, 38, 0.18);
+  color: #dc2626;
+}
+
+[data-theme='dark'] .timer-pill.urgent {
   color: #f87171;
 }
 
@@ -748,9 +793,9 @@
 
 .inline-event-banner.event-chance { border-left: 3.5px solid #f59e0b; }
 .inline-event-banner.event-community { border-left: 3.5px solid #d97706; }
-.inline-event-banner.event-tax { border-left: 3.5px solid #ef4444; }
-.inline-event-banner.event-jail { border-left: 3.5px solid #64748b; }
-.inline-event-banner.event-vacation { border-left: 3.5px solid #10b981; }
+.inline-event-banner.event-tax { border-left: 3.5px solid #dc2626; }
+.inline-event-banner.event-jail { border-left: 3.5px solid #475569; }
+.inline-event-banner.event-vacation { border-left: 3.5px solid #059669; }
 
 .inline-event-icon {
   width: 30px;
@@ -764,8 +809,8 @@
   flex-shrink: 0;
 }
 
-.event-chance-mark { font-size: 1.15rem; font-weight: 900; color: #f59e0b; line-height: 1; }
-.event-tax-mark { font-size: 0.95rem; font-weight: 900; color: #ef4444; line-height: 1; }
+.event-chance-mark { font-size: 1.15rem; font-weight: 900; color: #d97706; line-height: 1; }
+.event-tax-mark { font-size: 0.95rem; font-weight: 900; color: #dc2626; line-height: 1; }
 
 .inline-event-copy { flex: 1; min-width: 0; text-align: left; }
 .inline-event-eyebrow {
@@ -833,7 +878,11 @@
 }
 
 .dice-doubles-badge {
-  background: rgba(16, 185, 129, 0.16);
+  background: rgba(5, 150, 105, 0.16);
+  color: #059669;
+}
+
+[data-theme='dark'] .dice-doubles-badge {
   color: #34d399;
 }
 
@@ -844,13 +893,16 @@
   gap: 16px;
 }
 
+/* PURE BRILLIANT WHITE DICE WITH DEEP BLACK PIPS */
 .die-cube {
   width: clamp(44px, 4.9vw, 60px);
   height: clamp(44px, 4.9vw, 60px);
   border-radius: 13px;
-  background: linear-gradient(145deg, #fffdf9 0%, #efe6d9 100%);
-  border: 1px solid rgba(20, 33, 61, 0.18);
-  box-shadow: 0 5px 12px rgba(4, 9, 20, 0.28);
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.24),
+    inset 0 -2px 4px rgba(15, 23, 42, 0.08);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
@@ -885,7 +937,7 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: #14213d;
+  background: #090d16;
   align-self: center;
   justify-self: center;
   max-width: 10px;
@@ -921,13 +973,13 @@
   gap: 10px;
   background: #ff6b5b;
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   box-shadow: 0 6px 18px rgba(255, 107, 91, 0.34);
   transition: transform 0.14s ease, box-shadow 0.16s ease, background 0.16s ease;
 }
 
 .btn-roll-dice:not(:disabled):hover {
-  background: #f35949;
+  background: #f05646;
   box-shadow: 0 8px 22px rgba(255, 107, 91, 0.42);
   transform: translateY(-1px);
 }
@@ -966,7 +1018,7 @@
   border: 1px solid var(--border-subtle);
   padding: 6px 8px 5px;
   color: var(--text-primary);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   contain: layout style paint;
 }
 
@@ -978,7 +1030,7 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   padding: 0 4px 4px;
   border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
@@ -986,7 +1038,7 @@
 
 .center-log-count {
   font-weight: 700;
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
 /* ============================================================================
@@ -1026,7 +1078,7 @@
   border: 2.5px solid var(--token-color, #ff6b5b);
   box-shadow:
     0 2px 6px rgba(0, 0, 0, 0.45),
-    0 0 0 1.5px rgba(255, 255, 255, 0.88);
+    0 0 0 1.5px rgba(255, 255, 255, 0.9);
   box-sizing: border-box;
   line-height: 1;
   user-select: none;
@@ -1036,7 +1088,7 @@
   border-width: 2px;
   box-shadow:
     0 2px 4px rgba(0, 0, 0, 0.38),
-    0 0 0 1px rgba(255, 255, 255, 0.82);
+    0 0 0 1px rgba(255, 255, 255, 0.85);
 }
 
 .token-emoji-svg {
@@ -1056,7 +1108,7 @@
 
 .board-player-token.active-mover .emoji-player-token {
   box-shadow:
-    0 0 0 2px rgba(255, 255, 255, 0.95),
+    0 0 0 2px rgba(255, 255, 255, 0.96),
     0 0 10px var(--token-color, #ff6b5b);
 }
 
