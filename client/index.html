@@ -1,17 +1,21 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#F8F9FA" />
+    <meta name="theme-color" content="#14213D" />
+    <meta name="color-scheme" content="dark light" />
     <meta
       name="description"
       content="CapitalLoop — a premium multiplayer strategy board game with three unique boards (Global World, Corporate Empire, Wealth & Luxury), Play Online matchmaking, private rooms, fair cryptographic dice, AI bots and any-emoji player tokens. Play instantly as a guest — a free optional account adds XP levels, stats, match history and the live leaderboard."
     />
-    <meta name="keywords" content="CapitalLoop, multiplayer board game, strategy board game, monopoly-style, online board game, play online, private rooms, AI bots, premium board game, leaderboard, how to play" />
+    <meta
+      name="keywords"
+      content="CapitalLoop, multiplayer board game, strategy board game, monopoly-style, online board game, play online, private rooms, AI bots, premium board game, leaderboard, how to play"
+    />
     <meta name="author" content="Vaibhav Kumar Sharma" />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://capitalloop.game/" />
@@ -41,8 +45,16 @@
     />
     <meta name="twitter:image" content="https://capitalloop.game/og-image.png" />
 
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23FF5A36'/%3E%3Cstop offset='100%25' stop-color='%234F46E5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%2318181B'/%3E%3Crect x='4' y='4' width='56' height='56' rx='13' fill='none' stroke='url(%23g)' stroke-width='3'/%3E%3Cpath d='M32 14a18 18 0 1 0 15.6 27' fill='none' stroke='url(%23g)' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M44 17l6 6-8 2' fill='none' stroke='%23FF5A36' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='25' y='28' width='5' height='13' rx='1.5' fill='%23F8FAFC'/%3E%3Crect x='33' y='23' width='5' height='18' rx='1.5' fill='%23FF5A36'/%3E%3C/svg%3E" />
-    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2318181B'/%3E%3Cpath d='M32 14a18 18 0 1 0 15.6 27' fill='none' stroke='%23FF5A36' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <!-- Theme-Matched Navy + Cream + Coral Icons -->
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2314213D'/%3E%3Crect x='3.5' y='3.5' width='57' height='57' rx='13' fill='none' stroke='%23F4EDE3' stroke-opacity='0.22' stroke-width='2'/%3E%3Cpath d='M44.5 19.5A17.8 17.8 0 1 0 47.4 40.8' fill='none' stroke='%23F4EDE3' stroke-width='4.6' stroke-linecap='round'/%3E%3Cpath d='M41.5 14.2L49.4 17.4L45.2 24.8' fill='none' stroke='%23FF6B5B' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='24' y='31' width='5.2' height='12.5' rx='1.5' fill='%23F4EDE3'/%3E%3Crect x='32' y='24' width='5.2' height='19.5' rx='1.5' fill='%23FF6B5B'/%3E%3C/svg%3E"
+    />
+    <link
+      rel="apple-touch-icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2314213D'/%3E%3Cpath d='M44.5 19.5A17.8 17.8 0 1 0 47.4 40.8' fill='none' stroke='%23F4EDE3' stroke-width='4.8' stroke-linecap='round'/%3E%3Cpath d='M41.5 14.2L49.4 17.4L45.2 24.8' fill='none' stroke='%23FF6B5B' stroke-width='3.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
     <link rel="manifest" href="/site.webmanifest" />
 
     <title>CapitalLoop – Free Monopoly Style Multiplayer Board Game Online</title>
@@ -52,11 +64,14 @@
     <link
       rel="preload"
       as="style"
-      href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       onload="this.onload=null;this.rel='stylesheet'"
     />
     <noscript>
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      />
     </noscript>
 
     <!-- Structured Data: VideoGame -->
