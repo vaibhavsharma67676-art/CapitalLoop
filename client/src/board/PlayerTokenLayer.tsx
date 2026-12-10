@@ -60,7 +60,7 @@ function computeFallbackSafeZone(
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
   if (!edgeAttr) {
-    return { x: cx, y: cy, safeWidth: rect.width * 0.78, safeHeight: rect.height * 0.78 };
+    return { x: cx, y: cy, safeWidth: rect.width * 0.72, safeHeight: rect.height * 0.72 };
   }
 
   const offsetX = rect.width * 0.12;
@@ -68,15 +68,15 @@ function computeFallbackSafeZone(
 
   switch (edgeAttr) {
     case 'top':
-      return { x: cx, y: cy - offsetY, safeWidth: rect.width * 0.9, safeHeight: rect.height * 0.36 };
+      return { x: cx, y: cy - offsetY, safeWidth: rect.width * 0.85, safeHeight: rect.height * 0.36 };
     case 'bottom':
-      return { x: cx, y: cy + offsetY, safeWidth: rect.width * 0.9, safeHeight: rect.height * 0.36 };
+      return { x: cx, y: cy + offsetY, safeWidth: rect.width * 0.85, safeHeight: rect.height * 0.36 };
     case 'left':
-      return { x: cx - offsetX, y: cy, safeWidth: rect.width * 0.36, safeHeight: rect.height * 0.9 };
+      return { x: cx - offsetX, y: cy, safeWidth: rect.width * 0.36, safeHeight: rect.height * 0.85 };
     case 'right':
-      return { x: cx + offsetX, y: cy, safeWidth: rect.width * 0.36, safeHeight: rect.height * 0.9 };
+      return { x: cx + offsetX, y: cy, safeWidth: rect.width * 0.36, safeHeight: rect.height * 0.85 };
     default:
-      return { x: cx, y: cy, safeWidth: rect.width * 0.75, safeHeight: rect.height * 0.75 };
+      return { x: cx, y: cy, safeWidth: rect.width * 0.7, safeHeight: rect.height * 0.7 };
   }
 }
 
@@ -93,25 +93,28 @@ function getFormationOffsetPx(
     metric.edge === 'top' || metric.edge === 'bottom' || metric.safeWidth >= metric.safeHeight;
 
   if (peerCount === 2) {
-    if (isHorizontalGap) {
-      const spread = Math.max(7, Math.min(metric.safeWidth * 0.28, 16));
-      return peerIndex === 0 ? [-spread, 0] : [spread, 0];
-    }
-    const spread = Math.max(7, Math.min(metric.safeHeight * 0.28, 16));
-    return peerIndex === 0 ? [0, -spread] : [0, spread];
+    const span = isHorizontalGap ? metric.width : metric.height;
+    const spread = Math.max(7, Math.min(span * 0.24, 15));
+    return isHorizontalGap
+      ? peerIndex === 0
+        ? [-spread, 0]
+        : [spread, 0]
+      : peerIndex === 0
+        ? [0, -spread]
+        : [0, spread];
   }
 
   if (metric.edge) {
-    const primarySpan = isHorizontalGap ? metric.safeWidth : metric.safeHeight;
-    const secondarySpan = isHorizontalGap ? metric.safeHeight : metric.safeWidth;
-    const step = (peerIndex / (peerCount - 1) - 0.5) * Math.max(14, Math.min(primarySpan * 0.65, 32));
-    const stagger = (peerIndex % 2 === 0 ? -1 : 1) * Math.min(secondarySpan * 0.18, 5);
+    const primarySpan = isHorizontalGap ? metric.width : metric.height;
+    const step = (peerIndex / (peerCount - 1) - 0.5) * Math.min(primarySpan * 0.62, 30);
+    const stagger = (peerIndex % 2 === 0 ? -1 : 1) * 4;
     return isHorizontalGap ? [step, stagger] : [stagger, step];
   }
 
+  // Corner tiles: balanced radial cluster
   const angle = -Math.PI / 2 + (2 * Math.PI * peerIndex) / peerCount;
-  const rx = Math.min(metric.safeWidth * 0.26, 16);
-  const ry = Math.min(metric.safeHeight * 0.26, 16);
+  const rx = Math.max(8, Math.min(metric.safeWidth * 0.26, 16));
+  const ry = Math.max(8, Math.min(metric.safeHeight * 0.26, 16));
   return [Math.cos(angle) * rx, Math.sin(angle) * ry];
 }
 
@@ -217,6 +220,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     };
   }, [boardGridRef, measureTiles]);
 
+  // Step-by-step token walking animation
   const [displayPositions, setDisplayPositions] = useState<Record<string, number>>({});
   const targetsRef = useRef<Record<string, number>>({});
   const reducedMotionRef = useRef(
@@ -282,12 +286,10 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         const metric = tileCenters[renderPos];
 
         if (metric) {
+          // Generous, readable token sizing on both mobile portrait and desktop
           const tileShortAxis = Math.min(metric.width, metric.height);
-          // Larger, clearly visible token scaling across phones & desktops
-          const idealSize = metric.edge
-            ? tileShortAxis * 0.68
-            : tileShortAxis * 0.56;
-          const baseSize = Math.max(22, Math.min(38, idealSize));
+          const desiredSize = metric.edge ? tileShortAxis * 0.72 : tileShortAxis * 0.56;
+          const baseSize = Math.max(21, Math.min(36, desiredSize));
           const tokenSize =
             peers.length > 2
               ? Math.max(17, Math.round(baseSize * 0.78))
