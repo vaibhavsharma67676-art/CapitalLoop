@@ -24,6 +24,28 @@ export interface TeamDefinition {
   memberIds: string[];
 }
 
+export interface TeamPreset {
+  id: string;
+  name: string;
+  color: string;
+}
+
+export const TEAM_PRESETS: readonly TeamPreset[] = [
+  { id: 'team-a', name: 'Team Alpha', color: '#EF4444' },
+  { id: 'team-b', name: 'Team Bravo', color: '#3B82F6' },
+  { id: 'team-c', name: 'Team Charlie', color: '#10B981' },
+  { id: 'team-d', name: 'Team Delta', color: '#F59E0B' },
+] as const;
+
+export function getTeamPreset(teamId: string): TeamPreset {
+  const found = TEAM_PRESETS.find((t) => t.id === teamId);
+  if (found) return found;
+  const label = teamId
+    .replace(/[-_]+/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+  return { id: teamId, name: label || 'Team', color: '#6366F1' };
+}
+
 export interface GameSettings {
   mapId: MapId;
   maxPlayers: number;
