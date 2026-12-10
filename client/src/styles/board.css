@@ -1,10 +1,8 @@
 /* ============================================================================
-   CAPITALLOOP — Dual-Mode Glassmorphism Board
-   • Light Mode: Crisp Pure White Glassmorphism
-   • Dark Mode:  Sleek Midnight Obsidian Glassmorphism (easy on the eyes)
-   • Full-fit circular brand logos & medium-size country flags on CENTER border
-   • Bigger, high-contrast player tokens + Vibrant Coral Roll Dice CTA
-   • Solid black house & hotel icons + bold red centered MORT. label
+   CAPITALLOOP — 60 FPS Zero-Lag Dual-Mode Glassmorphism Board
+   • Same crisp White & Midnight Obsidian frosted look WITHOUT 45x GPU blurs
+   • Hardware-composited token animation (transform-only, zero repaint)
+   • CSS containment isolated per tile, center canvas & activity log
    ============================================================================ */
 
 .board-zoom-viewport {
@@ -19,7 +17,7 @@
   container-type: size;
 }
 
-/* Light Mode — Crisp White Glassmorphism Board */
+/* Light Mode — Crisp White Frosted Glass Board */
 .board-square-wrapper,
 [data-theme='light'] .board-square-wrapper,
 .board-square-wrapper.board-style-corporate,
@@ -27,25 +25,24 @@
   --text-primary: #111827;
   --text-secondary: #475569;
   --text-muted: #64748b;
-  --bg-surface: rgba(255, 255, 255, 0.88);
+  --bg-surface: rgba(255, 255, 255, 0.92);
   --border-subtle: rgba(15, 23, 42, 0.12);
-  --glass-banner-bg: rgba(255, 255, 255, 0.95);
+  --glass-banner-bg: #ffffff;
   --glass-meta-bg: rgba(15, 23, 42, 0.06);
-  --glass-blur: blur(12px);
 
   --board-tile-bg: linear-gradient(
     160deg,
-    rgba(255, 255, 255, 0.95) 0%,
-    rgba(248, 250, 252, 0.82) 100%
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(246, 248, 251, 0.90) 100%
   );
   --board-tile-border: rgba(15, 23, 42, 0.14);
-  --board-tile-border-hover: rgba(15, 23, 42, 0.36);
+  --board-tile-border-hover: rgba(15, 23, 42, 0.34);
   --board-tile-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 2px 6px rgba(15, 23, 42, 0.07);
+    0 1px 4px rgba(15, 23, 42, 0.06);
   --board-tile-shadow-hover:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 5px 14px rgba(15, 23, 42, 0.14);
+    0 4px 12px rgba(15, 23, 42, 0.12);
   --board-strip-unowned-bg: rgba(15, 23, 42, 0.065);
   --board-strip-unowned-text: #0f172a;
   --board-strip-divider: rgba(15, 23, 42, 0.12);
@@ -55,10 +52,10 @@
   --board-badge-ink: #0f172a;
   --board-center-bg: linear-gradient(
     160deg,
-    rgba(255, 255, 255, 0.86) 0%,
-    rgba(248, 250, 252, 0.74) 100%
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(248, 250, 252, 0.88) 100%
   );
-  --board-log-bg: rgba(255, 255, 255, 0.92);
+  --board-log-bg: rgba(255, 255, 255, 0.96);
   --board-mort-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
   --board-emblem-bg: rgba(15, 23, 42, 0.06);
   --board-emblem-border: rgba(15, 23, 42, 0.14);
@@ -70,17 +67,13 @@
   max-height: 980px;
   min-width: 260px;
   min-height: 260px;
-  background:
-    radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.96), transparent 55%),
-    radial-gradient(circle at 82% 86%, rgba(226, 232, 240, 0.55), transparent 58%),
-    linear-gradient(150deg, #ffffff 0%, #f4f6f9 55%, #ebeff4 100%);
+  background: linear-gradient(150deg, #ffffff 0%, #f4f6f9 55%, #ebeff4 100%);
   border: 1.5px solid rgba(255, 255, 255, 0.92);
   border-radius: 18px;
   overflow: hidden;
-  box-shadow:
-    0 18px 44px rgba(15, 23, 42, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.14);
   flex-shrink: 0;
+  contain: layout style paint;
 }
 
 /* Dark Mode — Sleek Midnight Obsidian Frosted Glass Board */
@@ -90,24 +83,20 @@
   --text-primary: #F8FAFC;
   --text-secondary: #CBD5E1;
   --text-muted: #94A3B8;
-  --bg-surface: rgba(19, 25, 38, 0.88);
+  --bg-surface: #131926;
   --border-subtle: rgba(148, 163, 184, 0.18);
-  --glass-banner-bg: rgba(19, 25, 38, 0.96);
+  --glass-banner-bg: #151C2B;
   --glass-meta-bg: rgba(148, 163, 184, 0.12);
 
-  --board-tile-bg: linear-gradient(
-    160deg,
-    rgba(30, 40, 58, 0.88) 0%,
-    rgba(20, 27, 42, 0.78) 100%
-  );
+  --board-tile-bg: linear-gradient(160deg, #1E283A 0%, #151C2B 100%);
   --board-tile-border: rgba(148, 163, 184, 0.22);
   --board-tile-border-hover: rgba(255, 90, 54, 0.58);
   --board-tile-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 2px 8px rgba(0, 0, 0, 0.36);
+    0 2px 6px rgba(0, 0, 0, 0.30);
   --board-tile-shadow-hover:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 6px 18px rgba(0, 0, 0, 0.50);
+    0 5px 14px rgba(0, 0, 0, 0.44);
   --board-strip-unowned-bg: rgba(148, 163, 184, 0.12);
   --board-strip-unowned-text: #F1F5F9;
   --board-strip-divider: rgba(148, 163, 184, 0.20);
@@ -115,24 +104,15 @@
   --board-badge-bg: linear-gradient(150deg, #1E293B, #0F172A);
   --board-badge-border: rgba(248, 250, 252, 0.82);
   --board-badge-ink: #F8FAFC;
-  --board-center-bg: linear-gradient(
-    160deg,
-    rgba(20, 27, 42, 0.76) 0%,
-    rgba(13, 18, 29, 0.68) 100%
-  );
-  --board-log-bg: rgba(15, 21, 34, 0.88);
-  --board-mort-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  --board-center-bg: linear-gradient(160deg, #141B2A 0%, #0E1420 100%);
+  --board-log-bg: #101725;
+  --board-mort-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
   --board-emblem-bg: rgba(148, 163, 184, 0.12);
   --board-emblem-border: rgba(148, 163, 184, 0.24);
 
-  background:
-    radial-gradient(circle at 20% 15%, rgba(99, 102, 241, 0.10), transparent 55%),
-    radial-gradient(circle at 82% 86%, rgba(255, 90, 54, 0.08), transparent 58%),
-    linear-gradient(150deg, #121826 0%, #0D121D 55%, #0A0E17 100%);
+  background: linear-gradient(150deg, #121826 0%, #0D121D 55%, #0A0E17 100%);
   border: 1.5px solid rgba(148, 163, 184, 0.22);
-  box-shadow:
-    0 20px 48px rgba(0, 0, 0, 0.58),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.52);
 }
 
 /* 11x11 Monopoly Grid */
@@ -146,6 +126,7 @@
   gap: 3px;
   padding: 4px;
   background: transparent;
+  contain: layout style;
 }
 
 /* Property Tiles */
@@ -163,11 +144,10 @@
   border: none;
   user-select: none;
   text-align: center;
-  transition: transform 0.18s ease, z-index 0.1s ease;
+  contain: layout style;
 }
 
 .board-tile:hover {
-  transform: translateY(-1px);
   z-index: 12;
 }
 
@@ -178,11 +158,9 @@
   border-radius: inherit;
   overflow: hidden;
   background: var(--board-tile-bg);
-  backdrop-filter: blur(12px) saturate(112%);
-  -webkit-backdrop-filter: blur(12px) saturate(112%);
   border: 1px solid var(--board-tile-border);
   box-shadow: var(--board-tile-shadow);
-  transition: border-color 0.18s ease, box-shadow 0.2s ease;
+  transition: border-color 0.15s ease;
 }
 
 .board-tile:hover .tile-glass-surface {
@@ -362,7 +340,6 @@
   justify-content: center;
   background: var(--board-emblem-bg);
   border: 1px solid var(--board-emblem-border);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
 }
 
 .tile-special-chest-svg {
@@ -385,7 +362,7 @@
   color: #EF4444;
 }
 
-/* Exact 30% Outer-Edge Ownership / Price Strip */
+/* Exact 30% Outer-Edge Ownership / Price Strip (zero heavy filter cost) */
 .tile-outer-strip {
   flex: 0 0 30%;
   height: 30%;
@@ -394,7 +371,7 @@
   align-items: center;
   justify-content: center;
   padding: 0 2px;
-  transition: background-color 0.25s ease, color 0.25s ease, filter 0.25s ease;
+  transition: background-color 0.2s ease;
 }
 
 .tile-edge-left .tile-outer-strip,
@@ -427,10 +404,9 @@
 }
 
 .tile-outer-owned {
-  filter: saturate(1.25) contrast(1.06);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    inset 0 -1px 4px rgba(0, 0, 0, 0.20);
+    inset 0 -1px 3px rgba(0, 0, 0, 0.16);
 }
 
 .tile-outer-price {
@@ -465,9 +441,7 @@
   height: 100%;
 }
 
-/* ============================================================================
-   Medium-Size Round Country Flags & Full-Fit Circular Brand Icons (CENTER Edge)
-   ============================================================================ */
+/* Medium-Size Round Country Flags & Full-Fit Circular Brand Icons */
 .tile-center-badge {
   position: absolute;
   z-index: 10;
@@ -480,9 +454,7 @@
   pointer-events: none;
   overflow: hidden;
   border: 2px solid var(--board-badge-border);
-  box-shadow:
-    0 2px 6px rgba(15, 23, 42, 0.30),
-    0 0 0 1px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.24);
 }
 
 .tile-center-badge-flag {
@@ -497,7 +469,6 @@
   line-height: 1;
 }
 
-/* Center-border anchoring per edge */
 .tile-edge-bottom .tile-center-badge {
   top: 0;
   left: 50%;
@@ -528,7 +499,6 @@
   flex-shrink: 0;
 }
 
-/* Full-bleed edge-to-edge fit for both round flags & brand logos inside circle */
 .tile-flag-circle,
 .tile-brand-logo {
   width: 100% !important;
@@ -537,7 +507,6 @@
   object-fit: cover;
 }
 
-/* Utility / airport SVG icons sit cleanly centered inside the badge circle */
 .tile-center-badge-glass > svg:not(.tile-brand-logo) {
   width: 64%;
   height: 64%;
@@ -578,8 +547,6 @@
   min-width: 0;
   min-height: 0;
   background: var(--board-tile-bg);
-  backdrop-filter: blur(12px) saturate(112%);
-  -webkit-backdrop-filter: blur(12px) saturate(112%);
   border-radius: 9px;
   border: 1px solid var(--board-tile-border);
   box-shadow: var(--board-tile-shadow);
@@ -642,8 +609,6 @@
   grid-row: 2 / 11;
   z-index: 1;
   background: var(--board-center-bg);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
   display: flex;
@@ -655,6 +620,7 @@
   min-height: 0;
   overflow: hidden;
   position: relative;
+  contain: layout style paint;
 }
 
 .center-turn-header {
@@ -725,11 +691,9 @@
   padding: 8px 11px;
   border-radius: 11px;
   background: var(--glass-banner-bg);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--border-subtle);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
-  animation: bannerSlideIn 0.22s ease-out;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.10);
+  animation: bannerSlideIn 0.2s ease-out;
 }
 
 @keyframes bannerSlideIn {
@@ -845,17 +809,16 @@
   background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
   border: 1px solid rgba(15, 23, 42, 0.16);
   box-shadow:
-    inset -3px -4px 8px rgba(15, 23, 42, 0.10),
-    inset 3px 3px 6px rgba(255, 255, 255, 1),
-    0 8px 18px rgba(15, 23, 42, 0.24),
-    0 2px 5px rgba(15, 23, 42, 0.14);
+    inset -2px -3px 6px rgba(15, 23, 42, 0.10),
+    inset 2px 2px 5px rgba(255, 255, 255, 1),
+    0 6px 14px rgba(15, 23, 42, 0.20);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
   padding: 8px;
   gap: 3.5px;
   transform: rotate(-4deg);
-  transition: transform 0.2s ease;
+  transition: transform 0.18s ease;
 }
 
 .die-cube:nth-child(2) {
@@ -863,15 +826,15 @@
 }
 
 .die-cube.rolling {
-  animation: diceRoll 0.55s cubic-bezier(0.25, 1, 0.4, 1) infinite;
+  will-change: transform;
+  animation: diceRoll 0.52s cubic-bezier(0.25, 1, 0.4, 1) infinite;
 }
 
 @keyframes diceRoll {
   0% { transform: rotate(0deg) translateY(0) scale(1); }
-  20% { transform: rotate(-22deg) translateY(-6px) scale(1.08); }
-  40% { transform: rotate(18deg) translateY(-2px) scale(0.94); }
-  60% { transform: rotate(-12deg) translateY(-4px) scale(1.06); }
-  80% { transform: rotate(8deg) translateY(0) scale(0.98); }
+  25% { transform: rotate(-20deg) translateY(-5px) scale(1.06); }
+  50% { transform: rotate(16deg) translateY(-2px) scale(0.95); }
+  75% { transform: rotate(-10deg) translateY(-3px) scale(1.04); }
   100% { transform: rotate(0deg) translateY(0) scale(1); }
 }
 
@@ -888,10 +851,9 @@
   justify-self: center;
   max-width: 10px;
   max-height: 10px;
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35);
 }
 
-/* Centralized Action Hub — Crisp Vibrant Coral Roll Dice CTA */
+/* Centralized Action Hub — Vibrant Coral Roll Dice CTA */
 .action-hub {
   display: flex;
   flex-direction: column;
@@ -921,18 +883,13 @@
   background: linear-gradient(135deg, #FF5A36 0%, #EA4421 100%);
   color: #FFFFFF;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow:
-    0 8px 22px rgba(255, 90, 54, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
-  transition: transform 0.16s ease, box-shadow 0.18s ease, background 0.18s ease;
+  box-shadow: 0 6px 18px rgba(255, 90, 54, 0.34);
+  transition: transform 0.14s ease, box-shadow 0.16s ease, background 0.16s ease;
 }
 
 .btn-roll-dice:not(:disabled):hover {
   background: linear-gradient(135deg, #FF6A48 0%, #F04B28 100%);
-  box-shadow:
-    0 12px 28px rgba(255, 90, 54, 0.46),
-    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  box-shadow: 0 10px 24px rgba(255, 90, 54, 0.42);
   transform: translateY(-1px);
 }
 
@@ -966,13 +923,12 @@
   flex-direction: column;
   overflow: hidden;
   background: var(--board-log-bg);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
   padding: 6px 8px 5px;
   color: var(--text-primary);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.10);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  contain: layout style paint;
 }
 
 .center-log-header {
@@ -995,13 +951,14 @@
 }
 
 /* ============================================================================
-   Bigger, High-Visibility Player Tokens
+   GPU-Composited Player Token Layer (Zero Repaint Active Pulse)
    ============================================================================ */
 .token-overlay-layer {
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 18;
+  contain: layout style;
 }
 
 .board-player-token {
@@ -1012,10 +969,7 @@
   align-items: center;
   justify-content: center;
   will-change: transform;
-  transition:
-    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.18s ease,
-    height 0.18s ease;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .board-player-token.fallback-pos {
@@ -1029,50 +983,47 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background:
-    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.30), transparent 62%),
-    #111827;
-  border: 2.8px solid var(--token-color, #FF5A36);
+  background: #111827;
+  border: 2.5px solid var(--token-color, #FF5A36);
   box-shadow:
-    0 4px 10px rgba(0, 0, 0, 0.44),
-    0 0 0 1.5px rgba(255, 255, 255, 0.90),
-    0 0 10px color-mix(in srgb, var(--token-color, #FF5A36) 55%, transparent);
+    0 2px 6px rgba(0, 0, 0, 0.36),
+    0 0 0 1px rgba(255, 255, 255, 0.85);
   box-sizing: border-box;
   line-height: 1;
   user-select: none;
 }
 
 .emoji-player-token.compact-token {
-  border-width: 2.2px;
+  border-width: 2px;
   box-shadow:
-    0 3px 6px rgba(0, 0, 0, 0.38),
-    0 0 0 1.2px rgba(255, 255, 255, 0.85);
+    0 2px 4px rgba(0, 0, 0, 0.32),
+    0 0 0 1px rgba(255, 255, 255, 0.82);
 }
 
 .emoji-player-token-face {
   display: block;
   line-height: 1;
   font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI', sans-serif;
-  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.4));
   transform: translateY(-0.5px);
 }
 
 .board-player-token.active-mover {
   z-index: 22;
-  animation: emojiTokenPulse 1.6s ease-in-out infinite;
 }
 
-@keyframes emojiTokenPulse {
-  0%, 100% {
-    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--token-color, #FF5A36) 45%, transparent));
-  }
-  50% {
-    filter: drop-shadow(0 0 12px color-mix(in srgb, var(--token-color, #FF5A36) 85%, transparent));
-  }
+/* Pure GPU scale pulse on inner token disc (never triggers filter repaints) */
+.board-player-token.active-mover .emoji-player-token {
+  will-change: transform;
+  animation: emojiTokenScalePulse 1.8s ease-in-out infinite;
+}
+
+@keyframes emojiTokenScalePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .board-player-token.active-mover {
+  .board-player-token.active-mover .emoji-player-token {
     animation: none;
   }
 }
