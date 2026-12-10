@@ -244,11 +244,13 @@ export function HomeScreen({
             </div>
           ) : (
             <div className="header-auth-buttons">
-              <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenLogin}>
-                Log in
-              </button>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenLogin}>
-                Sign up
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ whiteSpace: 'nowrap' }}
+                onClick={onOpenLogin}
+              >
+                Sign in
               </button>
             </div>
           )}
