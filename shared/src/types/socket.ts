@@ -3,6 +3,7 @@ import type { GameDomainEvent } from './events';
 import type { ClientGameState } from './game';
 import type {
   BotDifficulty,
+  ChatChannel,
   ChatMessage,
   MatchmakingPreferences,
   MatchmakingStatusPayload,
@@ -125,7 +126,7 @@ export interface ClientToServerEvents {
     ack: (res: SocketAck<{ version: number }>) => void,
   ) => void;
   'chat:send': (
-    payload: AuthEnvelope & { text: string },
+    payload: AuthEnvelope & { text: string; channel?: ChatChannel },
     ack: (res: SocketAck<{ messageId: string }>) => void,
   ) => void;
 }
