@@ -9,7 +9,7 @@ import {
   type PartialGameSettings,
   type PrivateRoomSnapshot,
 } from '@capitalloop/shared';
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import {
   CheckIcon,
@@ -22,11 +22,13 @@ import {
   SunMoonIcon,
   UnlockIcon,
 } from '../assets/icons';
+import { TokenEmojiGlyph } from '../assets/tokenShapes';
 import { AudioControlPopover } from '../components/AudioControlPopover';
 import { ChatPanel } from '../components/ChatPanel';
 import { EmojiPicker } from '../components/EmojiPicker';
 import { SettingsPanel } from '../components/SettingsPanel';
 import type { InfoModalTab } from '../modals/AboutLegalModal';
+import { soundService } from '../services/soundService';
 import type { ThemeMode } from '../types/theme';
 
 function colorNameFor(hex: string): string {
@@ -41,6 +43,24 @@ function getLobbyTeamMeta(teamId: string | null | undefined) {
   const preset = TEAM_COLOR_PRESETS.find((tp) => tp.id === teamId);
   if (preset) return preset;
   return getTeamPreset(teamId);
+}
+
+function ChatBubbleIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
+  );
 }
 
 interface LobbyScreenProps {
@@ -90,6 +110,69 @@ export function LobbyScreen({
   const [copied, setCopied] = useState(false);
   const [newBotDifficulty, setNewBotDifficulty] = useState<BotDifficulty>('MEDIUM');
   const [addingBot, setAddingBot] = useState(false);
+  const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
+
+  const lobbyChatWrapRef = useRef<HTMLDivElement | null>(null);
+  const isChatVisibleRef = useRef<boolean>(false);
+  const prevRoomCodeRef = useRef<string>(room.roomCode);
+  const processedChatIdsRef = useRef<Set<string>>(
+    new Set(room.chat.map((m) => m.id)),
+  );
+
+  // Detect whether the Lobby chat box is currently visible in the viewport
+  useEffect(() => {
+    const el = lobbyChatWrapRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.35);
+        isChatVisibleRef.current = visible;
+        if (visible) {
+          setUnreadChatCount(0);
+        }
+      },
+      { threshold: [0, 0.35, 0.7] },
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Play notification sound on incoming Lobby chat messages & increment unread count if chat isn't visible
+  useEffect(() => {
+    if (prevRoomCodeRef.current !== room.roomCode) {
+      prevRoomCodeRef.current = room.roomCode;
+      processedChatIdsRef.current = new Set(room.chat.map((m) => m.id));
+      setUnreadChatCount(0);
+      return;
+    }
+
+    const incomingFromOthers = room.chat.filter((msg) => {
+      if (processedChatIdsRef.current.has(msg.id)) return false;
+      processedChatIdsRef.current.add(msg.id);
+      return !msg.isSystem && msg.senderId !== myPlayerId;
+    });
+
+    if (incomingFromOthers.length > 0) {
+      soundService.play('chatMessage');
+      if (!isChatVisibleRef.current) {
+        setUnreadChatCount((prev) => prev + incomingFromOthers.length);
+      }
+    }
+  }, [room.chat, room.roomCode, myPlayerId]);
+
+  const handleJumpToChat = () => {
+    setUnreadChatCount(0);
+    const el = lobbyChatWrapRef.current;
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const input = el.querySelector<HTMLInputElement>('input[type="text"]');
+      if (input) {
+        window.setTimeout(() => input.focus({ preventScroll: true }), 260);
+      }
+    }
+  };
 
   const me = room.players.find((p) => p.id === myPlayerId);
   const isHost = room.hostId === myPlayerId;
@@ -155,6 +238,17 @@ export function LobbyScreen({
         </div>
 
         <div className="lobby-header-actions">
+          <button
+            type="button"
+            className={`btn btn-secondary btn-sm lobby-chat-jump-btn ${unreadChatCount > 0 ? 'has-unread' : ''}`}
+            onClick={handleJumpToChat}
+            aria-label={unreadChatCount > 0 ? `Chat, ${unreadChatCount} unread messages` : 'Jump to Lobby Chat'}
+            title="Jump to Room Chat"
+          >
+            <ChatBubbleIcon size={14} />
+            <span>{unreadChatCount > 0 ? `Chat (${unreadChatCount})` : 'Chat'}</span>
+          </button>
+
           <button
             type="button"
             className="icon-btn"
@@ -273,7 +367,7 @@ export function LobbyScreen({
                   marginBottom: 8,
                   padding: '6px 9px',
                   borderRadius: 8,
-                  background: 'rgba(79, 70, 229, 0.08)',
+                  background: 'rgba(255, 107, 91, 0.1)',
                   border: '1px solid var(--border-subtle)',
                 }}
               >
@@ -301,7 +395,7 @@ export function LobbyScreen({
                         style={{ '--token-color': player.color } as CSSProperties}
                         aria-hidden="true"
                       >
-                        <span style={{ fontSize: 16 }}>{player.tokenEmoji}</span>
+                        <TokenEmojiGlyph emoji={player.tokenEmoji} size={18} />
                       </span>
                       <div style={{ minWidth: 0 }}>
                         <div
@@ -464,10 +558,10 @@ export function LobbyScreen({
                   style={{ '--token-color': me.color, width: 44, height: 44 } as CSSProperties}
                   aria-hidden="true"
                 >
-                  <span style={{ fontSize: 24 }}>{me.tokenEmoji}</span>
+                  <TokenEmojiGlyph emoji={me.tokenEmoji} size={26} />
                 </span>
                 <span className="token-preview-text">
-                  Your token is <strong>{me.tokenEmoji}</strong> on the{' '}
+                  Your token is{' '}
                   <span style={{ color: me.color, fontWeight: 700 }}>{colorNameFor(me.color)}</span>{' '}
                   ring.
                 </span>
@@ -523,7 +617,13 @@ export function LobbyScreen({
         </section>
 
         {/* Right Column: Room & Team Chat */}
-        <div className="lobby-chat-wrap">
+        <div
+          ref={lobbyChatWrapRef}
+          className="lobby-chat-wrap"
+          onClick={() => {
+            if (unreadChatCount > 0) setUnreadChatCount(0);
+          }}
+        >
           <ChatPanel
             messages={room.chat}
             onSend={onSendChat}
