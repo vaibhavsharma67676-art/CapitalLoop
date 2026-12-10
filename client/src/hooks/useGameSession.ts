@@ -1,4 +1,5 @@
 import {
+  getTileById,
   HOTEL_LEVEL,
   type BotDifficulty,
   type ClientGameState,
@@ -106,12 +107,38 @@ export function useGameSession(): GameSessionController {
   const credsRef = useRef<RoomSessionCredentials | null>(null);
   credsRef.current = credentials;
   const prevPlayerCountRef = useRef<number | null>(null);
+  const prevRoomStatusRef = useRef<PrivateRoomSnapshot['status'] | null>(null);
+  const prevDebtKeyRef = useRef<string>('');
+  const prevTurnKeyRef = useRef<string>('');
+  const prevPositionsRef = useRef<Record<string, number>>({});
   const actionInFlightRef = useRef<boolean>(false);
   const lastToastRef = useRef<{ key: string; at: number }>({ key: '', at: 0 });
   const lastTradeAlertKeyRef = useRef<string>('');
   const tradeTimerRef = useRef<number | null>(null);
   const vacationTimerRef = useRef<number | null>(null);
   const diceTimerRef = useRef<number | null>(null);
+
+  const resetAudioTrackers = useCallback((snapshot?: PrivateRoomSnapshot | null) => {
+    prevPlayerCountRef.current = snapshot ? snapshot.players.length : null;
+    prevRoomStatusRef.current = snapshot ? snapshot.status : null;
+    prevDebtKeyRef.current = '';
+    prevTurnKeyRef.current = '';
+
+    const nextPositions: Record<string, number> = {};
+    if (snapshot?.gameState) {
+      for (const p of Object.values(snapshot.gameState.players)) {
+        nextPositions[p.id] = p.position;
+      }
+      const activeId =
+        snapshot.gameState.turnOrder[snapshot.gameState.currentPlayerIndex] ?? '';
+      prevTurnKeyRef.current = `${snapshot.gameState.turnNumber}:${activeId}`;
+      if (snapshot.gameState.phase === 'DEBT_RESOLUTION' && snapshot.gameState.pendingDebt) {
+        const d = snapshot.gameState.pendingDebt;
+        prevDebtKeyRef.current = `${d.debtorId}:${d.amount}:${snapshot.gameState.turnNumber}:${d.reason}`;
+      }
+    }
+    prevPositionsRef.current = nextPositions;
+  }, []);
 
   /**
    * Deduplicated toast notifier — prevents identical error/warning pop-ups from
@@ -178,8 +205,9 @@ export function useGameSession(): GameSessionController {
   }, []);
 
   const handleDomainEvents = useCallback(
-    (events: GameDomainEvent[], nextState: ClientGameState | null) => {
+    (events: GameDomainEvent[], nextState: ClientGameState | null, justStartedGame: boolean) => {
       const myId = credsRef.current?.playerId;
+      let playedVacation = false;
 
       for (const ev of events) {
         switch (ev.type) {
@@ -197,7 +225,7 @@ export function useGameSession(): GameSessionController {
             break;
           case 'PLAYER_MOVED':
             if (ev.passedStart && ev.startBonus > 0) {
-              soundService.play('moneyReceive');
+              soundService.play('passStart');
             }
             break;
           case 'PROPERTY_BOUGHT':
@@ -205,16 +233,16 @@ export function useGameSession(): GameSessionController {
             break;
           case 'RENT_PAID':
             if (myId && ev.toPlayerId === myId) {
-              soundService.play('moneyReceive');
+              soundService.play('rentReceive');
             } else {
-              soundService.play('rent');
+              soundService.play('rentPay');
             }
             break;
           case 'BUILDING_CHANGED':
             if (ev.delta > 0) {
               soundService.play(ev.houses >= HOTEL_LEVEL ? 'hotelBuild' : 'houseBuild');
             } else {
-              soundService.play('moneyReceive');
+              soundService.play('buildingSell');
             }
             break;
           case 'MORTGAGE_CHANGED':
@@ -236,13 +264,14 @@ export function useGameSession(): GameSessionController {
             soundService.play('jailEnter');
             break;
           case 'RELEASED_FROM_JAIL':
-            soundService.play('jailExit');
+            soundService.play('jailBail');
             break;
           case 'TAX_PAID':
-            soundService.play('moneyDeduct');
+            soundService.play('taxPay');
             break;
           case 'VACATION_POT_WON': {
-            soundService.play('moneyReceive');
+            playedVacation = true;
+            soundService.play('vacation');
             const winnerName = nextState?.players[ev.playerId]?.nickname ?? 'Player';
             const noticeId = `vac_${Date.now()}_${ev.playerId}`;
             setVacationNotice({
@@ -263,7 +292,8 @@ export function useGameSession(): GameSessionController {
           case 'EXTRA_TIME_GRANTED': {
             if (myId && (ev.granterId === myId || ev.recipientId === myId)) {
               const granterName = nextState?.players[ev.granterId]?.nickname ?? 'A player';
-              const recipientName = nextState?.players[ev.recipientId]?.nickname ?? 'the active player';
+              const recipientName =
+                nextState?.players[ev.recipientId]?.nickname ?? 'the active player';
               pushToast(
                 'info',
                 ev.recipientId === myId
@@ -275,7 +305,7 @@ export function useGameSession(): GameSessionController {
           }
           case 'TURN_TIMEOUT': {
             if (myId && ev.playerId === myId) {
-              pushToast('warning', "Your turn timer expired — the game acted on your behalf.");
+              pushToast('warning', 'Your turn timer expired — the game acted on your behalf.');
             }
             break;
           }
@@ -302,7 +332,6 @@ export function useGameSession(): GameSessionController {
                 if (tradeTimerRef.current !== null) {
                   window.clearTimeout(tradeTimerRef.current);
                 }
-                // Keep pending incoming trades visible longer; auto-dismiss resolved trades
                 const autoHideMs = ev.status === 'PROPOSED' ? 12000 : 5200;
                 tradeTimerRef.current = window.setTimeout(() => {
                   setTradeBanner((cur) => (cur?.id === bannerId ? null : cur));
@@ -322,8 +351,52 @@ export function useGameSession(): GameSessionController {
             break;
         }
       }
+
+      if (!nextState) return;
+
+      // 1. Vacation sound fallback when a player lands on Vacation with $0 pot / pot disabled
+      const nextPositions: Record<string, number> = {};
+      for (const player of Object.values(nextState.players)) {
+        nextPositions[player.id] = player.position;
+        if (!playedVacation) {
+          const prevPos = prevPositionsRef.current[player.id];
+          if (prevPos !== undefined && prevPos !== player.position) {
+            const landedTile = getTileById(nextState.settings.mapId, player.position);
+            if (landedTile.type === 'VACATION') {
+              playedVacation = true;
+              soundService.play('vacation');
+            }
+          }
+        }
+      }
+      prevPositionsRef.current = nextPositions;
+
+      // 2. Debt entry alert sound (plays once per new debt)
+      const nextDebtKey =
+        nextState.phase === 'DEBT_RESOLUTION' && nextState.pendingDebt
+          ? `${nextState.pendingDebt.debtorId}:${nextState.pendingDebt.amount}:${nextState.turnNumber}:${nextState.pendingDebt.reason}`
+          : '';
+      if (nextDebtKey && nextDebtKey !== prevDebtKeyRef.current) {
+        soundService.play('debtEnter');
+      }
+      prevDebtKeyRef.current = nextDebtKey;
+
+      // 3. Soft turn-ready nudge when control passes to the local player
+      const activePlayerId = nextState.turnOrder[nextState.currentPlayerIndex] ?? '';
+      const nextTurnKey = `${nextState.turnNumber}:${activePlayerId}`;
+      if (
+        !justStartedGame &&
+        prevTurnKeyRef.current !== '' &&
+        nextTurnKey !== prevTurnKeyRef.current &&
+        myId &&
+        activePlayerId === myId &&
+        nextState.phase === 'WAITING_FOR_ROLL'
+      ) {
+        soundService.play('yourTurn');
+      }
+      prevTurnKeyRef.current = nextTurnKey;
     },
-    [],
+    [pushToast],
   );
 
   const reconnectRoom = useCallback(
@@ -344,7 +417,7 @@ export function useGameSession(): GameSessionController {
               setSavedReconnectCreds(null);
               setCredentials(null);
               setRoom(null);
-              prevPlayerCountRef.current = null;
+              resetAudioTrackers(null);
               pushToast('warning', res.error);
               resolve(false);
               return;
@@ -354,14 +427,14 @@ export function useGameSession(): GameSessionController {
             setCredentials(creds);
             setSavedReconnectCreds(creds);
             setMatchmakingStatus(null);
-            prevPlayerCountRef.current = res.data.room.players.length;
+            resetAudioTrackers(res.data.room);
             setRoom(res.data.room);
             resolve(true);
           },
         );
       });
     },
-    [pushToast, socket],
+    [pushToast, resetAudioTrackers, socket],
   );
 
   useEffect(() => {
@@ -386,7 +459,21 @@ export function useGameSession(): GameSessionController {
           soundService.play('playerLeave');
         }
       }
+
+      const prevStatus = prevRoomStatusRef.current;
+      const enteredGame =
+        (prevStatus === 'LOBBY' || prevStatus === 'MATCH_SETUP') && snapshot.status === 'IN_GAME';
+      if (enteredGame) {
+        soundService.play('gameStart');
+      }
+
       prevPlayerCountRef.current = snapshot.players.length;
+      prevRoomStatusRef.current = snapshot.status;
+      if (snapshot.status !== 'IN_GAME') {
+        prevDebtKeyRef.current = '';
+        prevTurnKeyRef.current = '';
+        prevPositionsRef.current = {};
+      }
       setRoom(snapshot);
     };
 
@@ -397,16 +484,27 @@ export function useGameSession(): GameSessionController {
       serverNow?: number;
     }) => {
       syncServerClock(payload.serverNow ?? payload.gameState.serverNow);
+
+      const prevStatus = prevRoomStatusRef.current;
+      const nextStatus: PrivateRoomSnapshot['status'] =
+        payload.gameState.phase === 'GAME_OVER' ? 'FINISHED' : 'IN_GAME';
+      const justStartedGame =
+        (prevStatus === 'LOBBY' || prevStatus === 'MATCH_SETUP') && nextStatus === 'IN_GAME';
+      if (justStartedGame) {
+        soundService.play('gameStart');
+      }
+      prevRoomStatusRef.current = nextStatus;
+
       setRoom((prev) => {
         if (!prev || prev.roomCode !== payload.roomCode) return prev;
         return {
           ...prev,
-          status: payload.gameState.phase === 'GAME_OVER' ? 'FINISHED' : 'IN_GAME',
+          status: nextStatus,
           gameState: payload.gameState,
           serverNow: payload.serverNow ?? prev.serverNow,
         };
       });
-      handleDomainEvents(payload.events, payload.gameState);
+      handleDomainEvents(payload.events, payload.gameState, justStartedGame);
     };
 
     const onChatMessage = (message: PrivateRoomSnapshot['chat'][number]) => {
@@ -424,7 +522,7 @@ export function useGameSession(): GameSessionController {
       setRoom(null);
       dismissTradeBanner();
       dismissVacationNotice();
-      prevPlayerCountRef.current = null;
+      resetAudioTrackers(null);
       soundService.play('error');
       pushToast('error', payload.reason);
       if (window.location.pathname !== '/') {
@@ -454,10 +552,10 @@ export function useGameSession(): GameSessionController {
       setCredentials(payload.credentials);
       setSavedReconnectCreds(payload.credentials);
       setMatchmakingStatus(null);
-      prevPlayerCountRef.current = payload.room.players.length;
+      resetAudioTrackers(payload.room);
       setRoom(payload.room);
       window.history.replaceState({}, '', `/room/${payload.credentials.roomCode}`);
-      soundService.play('playerJoin');
+      soundService.play(payload.room.status === 'IN_GAME' ? 'gameStart' : 'playerJoin');
       pushToast(
         'success',
         payload.room.status === 'MATCH_SETUP'
@@ -487,7 +585,15 @@ export function useGameSession(): GameSessionController {
       socket.off('matchmaking:status', onMatchmakingStatus);
       socket.off('matchmaking:matched', onMatchmakingMatched);
     };
-  }, [dismissTradeBanner, dismissVacationNotice, handleDomainEvents, pushToast, reconnectRoom, socket]);
+  }, [
+    dismissTradeBanner,
+    dismissVacationNotice,
+    handleDomainEvents,
+    pushToast,
+    reconnectRoom,
+    resetAudioTrackers,
+    socket,
+  ]);
 
   // Auto-reconnect if browser URL is /room/:code and matching credentials exist
   useEffect(() => {
@@ -535,7 +641,7 @@ export function useGameSession(): GameSessionController {
             setCredentials(res.data.credentials);
             setSavedReconnectCreds(res.data.credentials);
             setMatchmakingStatus(null);
-            prevPlayerCountRef.current = res.data.room.players.length;
+            resetAudioTrackers(res.data.room);
             setRoom(res.data.room);
             window.history.replaceState({}, '', `/room/${res.data.credentials.roomCode}`);
             soundService.play('playerJoin');
@@ -545,7 +651,7 @@ export function useGameSession(): GameSessionController {
         );
       });
     },
-    [pushToast, socket],
+    [pushToast, resetAudioTrackers, socket],
   );
 
   const joinPrivateRoom = useCallback(
@@ -590,7 +696,7 @@ export function useGameSession(): GameSessionController {
             setCredentials(res.data.credentials);
             setSavedReconnectCreds(res.data.credentials);
             setMatchmakingStatus(null);
-            prevPlayerCountRef.current = res.data.room.players.length;
+            resetAudioTrackers(res.data.room);
             setRoom(res.data.room);
             window.history.replaceState({}, '', `/room/${res.data.credentials.roomCode}`);
             soundService.play('playerJoin');
@@ -600,7 +706,7 @@ export function useGameSession(): GameSessionController {
         );
       });
     },
-    [pushToast, reconnectRoom, socket],
+    [pushToast, reconnectRoom, resetAudioTrackers, socket],
   );
 
   const startQuickMatch = useCallback(
@@ -683,12 +789,12 @@ export function useGameSession(): GameSessionController {
         setRoom(null);
         dismissTradeBanner();
         dismissVacationNotice();
-        prevPlayerCountRef.current = null;
+        resetAudioTrackers(null);
         window.history.replaceState({}, '', '/');
         resolve();
       });
     });
-  }, [dismissTradeBanner, dismissVacationNotice, requireAuth, socket]);
+  }, [dismissTradeBanner, dismissVacationNotice, requireAuth, resetAudioTrackers, socket]);
 
   const setReady = useCallback(
     async (isReady: boolean) => {
