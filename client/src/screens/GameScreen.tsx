@@ -26,19 +26,25 @@ import { ActionBar } from '../components/ActionBar';
 import { ActivityLog } from '../components/ActivityLog';
 import { AudioControlPopover } from '../components/AudioControlPopover';
 import { ChatPanel } from '../components/ChatPanel';
+import { GrantExtraTimeButton } from '../components/GrantExtraTimeButton';
 import { PlayerListPanel } from '../components/PlayerListPanel';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { TradeNotificationBanner } from '../components/TradeNotificationBanner';
-import { GrantExtraTimeButton } from '../components/GrantExtraTimeButton';
 import { TurnTimerPill } from '../components/TurnTimerPill';
 import type { InfoModalTab } from '../modals/AboutLegalModal';
-import { ModalShell } from '../modals/ModalShell';
 import { CardDrawModal } from '../modals/CardDrawModal';
 import { JailModal } from '../modals/JailModal';
+import { ModalShell } from '../modals/ModalShell';
 import { TaxModal } from '../modals/TaxModal';
+import type { ThemeMode } from '../types/theme';
+import type {
+  ActiveModalState,
+  MobileDrawerTab,
+  TradeAlertBannerState,
+  VacationRewardNotice,
+} from '../types/ui';
 
-// Heavy in-game modals are code-split: they load on first open, keeping the
-// initial page-load bundle small (faster first paint on mobile).
+// Heavy in-game modals are code-split: loaded on first open for faster initial paint.
 const AuctionModal = lazy(() =>
   import('../modals/AuctionModal').then((m) => ({ default: m.AuctionModal })),
 );
@@ -60,13 +66,6 @@ const PropertyDeedModal = lazy(() =>
 const TradeModal = lazy(() =>
   import('../modals/TradeModal').then((m) => ({ default: m.TradeModal })),
 );
-import type { ThemeMode } from '../types/theme';
-import type {
-  ActiveModalState,
-  MobileDrawerTab,
-  TradeAlertBannerState,
-  VacationRewardNotice,
-} from '../types/ui';
 
 interface GameScreenProps {
   room: PrivateRoomSnapshot;
@@ -115,9 +114,6 @@ export function GameScreen({
   const [mobileZoomed, setMobileZoomed] = useState<boolean>(false);
   const [copied, setCopied] = useState(false);
   const [dismissedJailTurn, setDismissedJailTurn] = useState<number>(-1);
-  // Section 13 — tracks the dismissed debt signature so the Cancel button
-  // can close the debt popup without erasing the debt. Cleared whenever the
-  // underlying pendingDebt changes or the turn advances.
   const [dismissedDebtSig, setDismissedDebtSig] = useState<string>('');
 
   const me = gameState.players[myPlayerId];
@@ -144,6 +140,10 @@ export function GameScreen({
     [gameState.trades, myPlayerId],
   );
 
+  const handleCloseModal = useCallback(() => {
+    setModal({ kind: 'NONE' });
+  }, []);
+
   const handleInspectTile = useCallback((tileId: number) => {
     setModal({ kind: 'DEED', tileId });
   }, []);
@@ -160,6 +160,14 @@ export function GameScreen({
     setModal({ kind: 'MORTGAGE' });
   }, []);
 
+  const handleOpenSettings = useCallback(() => {
+    setModal({ kind: 'SETTINGS_VIEW' });
+  }, []);
+
+  const handleOpenForfeit = useCallback(() => {
+    setModal({ kind: 'BANKRUPTCY_CONFIRM' });
+  }, []);
+
   const handleQuickTrade = useCallback((targetPlayerId: string) => {
     setModal({ kind: 'TRADE_CREATE', targetPlayerId });
   }, []);
@@ -168,13 +176,28 @@ export function GameScreen({
     setModal({ kind: 'TRADE_VIEW', tradeId });
   }, []);
 
+  const handleKickPlayer = useCallback(
+    (targetId: string) => {
+      void onKickPlayer(targetId);
+    },
+    [onKickPlayer],
+  );
+
+  const handleToggleZoom = useCallback(() => {
+    setMobileZoomed((z) => !z);
+  }, []);
+
+  const handleDismissJail = useCallback(() => {
+    setDismissedJailTurn(gameState.turnNumber);
+  }, [gameState.turnNumber]);
+
   useEffect(() => {
     if (gameState.phase === 'GAME_OVER') {
       setModal({ kind: 'NONE' });
     }
   }, [gameState.phase]);
 
-  const copyInvite = async () => {
+  const copyInvite = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(inviteUrl);
       setCopied(true);
@@ -183,7 +206,7 @@ export function GameScreen({
     } catch {
       onCopied(`Room code: ${room.roomCode}`);
     }
-  };
+  }, [inviteUrl, onCopied, room.roomCode]);
 
   const showJailNotice =
     isMyTurn &&
@@ -191,12 +214,10 @@ export function GameScreen({
     Boolean(me?.inJail) &&
     dismissedJailTurn !== gameState.turnNumber;
 
-  // Section 13 — current debt signature (used to detect when the underlying
-  // pendingDebt changes so we re-show the popup). Auto-clears dismissal when
-  // the debt is resolved or the turn advances.
   const currentDebtSig = gameState.pendingDebt
     ? `${gameState.pendingDebt.debtorId}:${gameState.pendingDebt.amount}:${gameState.turnNumber}:${gameState.pendingDebt.reason}`
     : '';
+
   useEffect(() => {
     if (dismissedDebtSig && dismissedDebtSig !== currentDebtSig) {
       setDismissedDebtSig('');
@@ -224,63 +245,79 @@ export function GameScreen({
     Boolean(gameState.pendingTax) &&
     gameState.pendingTax?.playerId === myPlayerId;
 
-  let activeEventBanner: ReactNode = null;
-  if (isCardBannerActive && gameState.pendingCard) {
-    activeEventBanner = (
-      <CardDrawModal
-        pendingCard={gameState.pendingCard}
-        drawerName={gameState.players[gameState.pendingCard.drawnByPlayerId]?.nickname ?? 'Player'}
-        isMyCard={gameState.pendingCard.drawnByPlayerId === myPlayerId}
-        onAction={onAction}
-      />
-    );
-  } else if (isMyTaxBannerActive && gameState.pendingTax) {
-    activeEventBanner = <TaxModal pendingTax={gameState.pendingTax} onAction={onAction} />;
-  } else if (tradeBanner) {
-    activeEventBanner = (
-      <TradeNotificationBanner
-        banner={tradeBanner}
-        gameState={gameState}
-        myPlayerId={myPlayerId}
-        onInspectTrade={handleInspectTrade}
-        onDismiss={onDismissTradeBanner}
-      />
-    );
-  } else if (vacationNotice) {
-    activeEventBanner = (
-      <div className="inline-event-banner event-vacation" role="status" aria-live="polite">
-        <div className="inline-event-icon" aria-hidden="true">
-          <PalmIcon size={18} />
-        </div>
-        <div className="inline-event-copy">
-          <div className="inline-event-eyebrow">Vacation Cash Reward</div>
-          <div className="inline-event-title">
-            {vacationNotice.playerName} received +${vacationNotice.amount.toLocaleString()}!
+  // Memoized so opening modals, chatting, or copying invite never forces GameBoard to re-render
+  const activeEventBanner = useMemo<ReactNode>(() => {
+    if (isCardBannerActive && gameState.pendingCard) {
+      return (
+        <CardDrawModal
+          pendingCard={gameState.pendingCard}
+          drawerName={gameState.players[gameState.pendingCard.drawnByPlayerId]?.nickname ?? 'Player'}
+          isMyCard={gameState.pendingCard.drawnByPlayerId === myPlayerId}
+          onAction={onAction}
+        />
+      );
+    }
+    if (isMyTaxBannerActive && gameState.pendingTax) {
+      return <TaxModal pendingTax={gameState.pendingTax} onAction={onAction} />;
+    }
+    if (tradeBanner) {
+      return (
+        <TradeNotificationBanner
+          banner={tradeBanner}
+          gameState={gameState}
+          myPlayerId={myPlayerId}
+          onInspectTrade={handleInspectTrade}
+          onDismiss={onDismissTradeBanner}
+        />
+      );
+    }
+    if (vacationNotice) {
+      return (
+        <div className="inline-event-banner event-vacation" role="status" aria-live="polite">
+          <div className="inline-event-icon" aria-hidden="true">
+            <PalmIcon size={18} />
           </div>
-          <p className="inline-event-desc">
-            Credited automatically upon landing on Vacation.
-          </p>
+          <div className="inline-event-copy">
+            <div className="inline-event-eyebrow">Vacation Cash Reward</div>
+            <div className="inline-event-title">
+              {vacationNotice.playerName} received +${vacationNotice.amount.toLocaleString()}!
+            </div>
+            <p className="inline-event-desc">
+              Credited automatically upon landing on Vacation.
+            </p>
+          </div>
+          <div className="inline-event-actions">
+            <button
+              type="button"
+              className="icon-btn inline-event-dismiss"
+              onClick={onDismissVacationNotice}
+              aria-label="Dismiss vacation reward notice"
+            >
+              <CloseIcon size={12} />
+            </button>
+          </div>
         </div>
-        <div className="inline-event-actions">
-          <button
-            type="button"
-            className="icon-btn inline-event-dismiss"
-            onClick={onDismissVacationNotice}
-            aria-label="Dismiss vacation reward notice"
-          >
-            <CloseIcon size={12} />
-          </button>
-        </div>
-      </div>
-    );
-  } else if (showJailNotice && me) {
-    activeEventBanner = (
-      <JailModal
-        player={me}
-        onClose={() => setDismissedJailTurn(gameState.turnNumber)}
-      />
-    );
-  }
+      );
+    }
+    if (showJailNotice && me) {
+      return <JailModal player={me} onClose={handleDismissJail} />;
+    }
+    return null;
+  }, [
+    isCardBannerActive,
+    isMyTaxBannerActive,
+    tradeBanner,
+    vacationNotice,
+    showJailNotice,
+    gameState,
+    myPlayerId,
+    me,
+    onAction,
+    handleInspectTrade,
+    onDismissTradeBanner,
+    onDismissVacationNotice,
+    handleDismissJail,
+  ]);
 
   const bannerHandlesPhaseAction = isCardBannerActive || isMyTaxBannerActive;
 
@@ -315,7 +352,7 @@ export function GameScreen({
             <button
               type="button"
               className={`btn btn-xs ${mobileZoomed ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => setMobileZoomed((z) => !z)}
+              onClick={handleToggleZoom}
               title="Toggle board zoom for closer reading"
             >
               {mobileZoomed ? 'Fit' : 'Zoom'}
@@ -334,7 +371,7 @@ export function GameScreen({
           <button
             type="button"
             className="icon-btn mobile-hud-icon-btn"
-            onClick={() => setModal({ kind: 'SETTINGS_VIEW' })}
+            onClick={handleOpenSettings}
             aria-label="View room settings"
           >
             <SettingsIcon size={13} />
@@ -342,7 +379,7 @@ export function GameScreen({
         </div>
       </header>
 
-      {/* LEFT RAIL: Brand Bar, Room Info, Room Chat */}
+      {/* LEFT RAIL: Brand Bar, Room Info, Room Chat / Full Log */}
       <aside
         className={`game-rail rail-left ${
           mobileTab === 'chat' || mobileTab === 'log' ? 'mobile-active' : 'mobile-hidden'
@@ -396,7 +433,7 @@ export function GameScreen({
               type="button"
               className="btn btn-secondary btn-xs"
               style={{ flex: 1 }}
-              onClick={() => setModal({ kind: 'SETTINGS_VIEW' })}
+              onClick={handleOpenSettings}
             >
               <SettingsIcon size={13} />
               View settings
@@ -416,14 +453,14 @@ export function GameScreen({
             <div className="section-heading">
               <span>Activity Log</span>
             </div>
-            <ActivityLog entries={gameState.log} players={gameState.players} />
+            <ActivityLog entries={gameState.log} players={gameState.players} maxItems={80} />
           </div>
         ) : (
           <ChatPanel messages={room.chat} onSend={onSendChat} />
         )}
       </aside>
 
-      {/* CENTER STAGE: Zero-Lag 3-Board Glassmorphism Arena */}
+      {/* CENTER STAGE: 60 FPS Zero-Lag Game Board */}
       <main className={`game-board-stage ${mobileTab === 'board' ? '' : 'mobile-hidden'}`}>
         <GameBoard
           gameState={gameState}
@@ -461,7 +498,7 @@ export function GameScreen({
         </div>
       )}
 
-      {/* RIGHT RAIL: Players, Pending Trades Inbox, My Portfolio (Clean, Non-Duplicated) */}
+      {/* RIGHT RAIL: Players, Pending Trades Inbox, My Portfolio */}
       <aside
         className={`game-rail rail-right ${mobileTab === 'players' ? 'mobile-active' : 'mobile-hidden'}`}
       >
@@ -470,7 +507,7 @@ export function GameScreen({
           hostId={room.hostId}
           myPlayerId={myPlayerId}
           onQuickTrade={handleQuickTrade}
-          onKickPlayer={(targetId) => void onKickPlayer(targetId)}
+          onKickPlayer={handleKickPlayer}
         />
 
         {/* Pending Trade Inbox + Resign Option */}
@@ -482,7 +519,7 @@ export function GameScreen({
                 type="button"
                 className="btn btn-ghost btn-xs"
                 style={{ color: '#fb7185' }}
-                onClick={() => setModal({ kind: 'BANKRUPTCY_CONFIRM' })}
+                onClick={handleOpenForfeit}
                 title="Forfeit match and declare bankruptcy"
               >
                 Forfeit
@@ -525,7 +562,7 @@ export function GameScreen({
                     <button
                       type="button"
                       className={`btn btn-xs ${incoming ? 'btn-success' : 'btn-secondary'}`}
-                      onClick={() => setModal({ kind: 'TRADE_VIEW', tradeId: trade.id })}
+                      onClick={() => handleInspectTrade(trade.id)}
                     >
                       {incoming ? 'Review' : 'View'}
                     </button>
@@ -555,7 +592,7 @@ export function GameScreen({
                     key={prop.tileId}
                     type="button"
                     className="property-mini-row"
-                    onClick={() => setModal({ kind: 'DEED', tileId: prop.tileId })}
+                    onClick={() => handleInspectTile(prop.tileId)}
                   >
                     <span style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                       <span
@@ -611,119 +648,118 @@ export function GameScreen({
 
       {/* ESSENTIAL INTERACTIVE MODALS (lazy-loaded on first open) */}
       <Suspense fallback={<div className="modal-lazy-fallback" />}>
-      {gameState.phase === 'AUCTION_ACTIVE' && gameState.activeAuction && (
-        <AuctionModal
-          auction={gameState.activeAuction}
-          gameState={gameState}
-          myPlayerId={myPlayerId}
-          onAction={onAction}
-        />
-      )}
-
-      {showMandatoryDebtModal && gameState.pendingDebt && (
-        <BankruptcyModal
-          gameState={gameState}
-          myPlayerId={myPlayerId}
-          debt={gameState.pendingDebt}
-          onAction={onAction}
-          onOpenLiquidation={() => setModal({ kind: 'MORTGAGE' })}
-          onClose={() => {
-            // Section 13 — Cancel: dismiss the popup without touching debt.
-            setDismissedDebtSig(currentDebtSig);
-          }}
-        />
-      )}
-
-      {gameState.phase === 'GAME_OVER' && (
-        <GameOverModal
-          gameState={gameState}
-          isHost={isHost}
-          onReturnToLobby={onReturnToLobby}
-          onLeaveRoom={onLeaveRoom}
-        />
-      )}
-
-      {/* USER-OPENED MODALS */}
-      {modal.kind === 'DEED' && (
-        <PropertyDeedModal
-          tileId={modal.tileId}
-          gameState={gameState}
-          myPlayerId={myPlayerId}
-          onAction={onAction}
-          onClose={() => setModal({ kind: 'NONE' })}
-        />
-      )}
-
-      {modal.kind === 'BUILD_ASSETS' && (
-        <BuildAssetsModal
-          gameState={gameState}
-          myPlayerId={myPlayerId}
-          onAction={onAction}
-          onClose={() => setModal({ kind: 'NONE' })}
-        />
-      )}
-
-      {modal.kind === 'TRADE_CREATE' && (
-        <TradeModal
-          gameState={gameState}
-          myPlayerId={myPlayerId}
-          mode="CREATE"
-          initialTargetPlayerId={modal.targetPlayerId}
-          onAction={onAction}
-          onClose={() => setModal({ kind: 'NONE' })}
-        />
-      )}
-
-      {modal.kind === 'TRADE_VIEW' && activeTradeForView && (
-        <TradeModal
-          gameState={gameState}
-          myPlayerId={myPlayerId}
-          mode="VIEW"
-          existingTrade={activeTradeForView}
-          onAction={onAction}
-          onClose={() => setModal({ kind: 'NONE' })}
-        />
-      )}
-
-      {modal.kind === 'MORTGAGE' && (
-        <MortgageModal
-          gameState={gameState}
-          myPlayerId={myPlayerId}
-          onAction={onAction}
-          onClose={() => setModal({ kind: 'NONE' })}
-        />
-      )}
-
-      {modal.kind === 'BANKRUPTCY_CONFIRM' && (
-        <BankruptcyModal
-          gameState={gameState}
-          myPlayerId={myPlayerId}
-          onAction={onAction}
-          onOpenLiquidation={() => setModal({ kind: 'MORTGAGE' })}
-          onClose={() => setModal({ kind: 'NONE' })}
-        />
-      )}
-
-      {modal.kind === 'SETTINGS_VIEW' && (
-        <ModalShell
-          title="Active Room Settings"
-          subtitle={`Room ${room.roomCode}`}
-          wide
-          onClose={() => setModal({ kind: 'NONE' })}
-        >
-          <SettingsPanel
-            settings={room.settings}
-            editable={false}
-            currentPlayerCount={room.players.length}
-            compactBoards
+        {gameState.phase === 'AUCTION_ACTIVE' && gameState.activeAuction && (
+          <AuctionModal
+            auction={gameState.activeAuction}
+            gameState={gameState}
+            myPlayerId={myPlayerId}
+            onAction={onAction}
           />
-          <div className="modal-actions">
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setModal({ kind: 'NONE' })}>
-              Close
-            </button>
-          </div>
-        </ModalShell>
-      )}
+        )}
+
+        {showMandatoryDebtModal && gameState.pendingDebt && (
+          <BankruptcyModal
+            gameState={gameState}
+            myPlayerId={myPlayerId}
+            debt={gameState.pendingDebt}
+            onAction={onAction}
+            onOpenLiquidation={handleOpenMortgage}
+            onClose={() => {
+              setDismissedDebtSig(currentDebtSig);
+            }}
+          />
+        )}
+
+        {gameState.phase === 'GAME_OVER' && (
+          <GameOverModal
+            gameState={gameState}
+            isHost={isHost}
+            onReturnToLobby={onReturnToLobby}
+            onLeaveRoom={onLeaveRoom}
+          />
+        )}
+
+        {/* USER-OPENED MODALS */}
+        {modal.kind === 'DEED' && (
+          <PropertyDeedModal
+            tileId={modal.tileId}
+            gameState={gameState}
+            myPlayerId={myPlayerId}
+            onAction={onAction}
+            onClose={handleCloseModal}
+          />
+        )}
+
+        {modal.kind === 'BUILD_ASSETS' && (
+          <BuildAssetsModal
+            gameState={gameState}
+            myPlayerId={myPlayerId}
+            onAction={onAction}
+            onClose={handleCloseModal}
+          />
+        )}
+
+        {modal.kind === 'TRADE_CREATE' && (
+          <TradeModal
+            gameState={gameState}
+            myPlayerId={myPlayerId}
+            mode="CREATE"
+            initialTargetPlayerId={modal.targetPlayerId}
+            onAction={onAction}
+            onClose={handleCloseModal}
+          />
+        )}
+
+        {modal.kind === 'TRADE_VIEW' && activeTradeForView && (
+          <TradeModal
+            gameState={gameState}
+            myPlayerId={myPlayerId}
+            mode="VIEW"
+            existingTrade={activeTradeForView}
+            onAction={onAction}
+            onClose={handleCloseModal}
+          />
+        )}
+
+        {modal.kind === 'MORTGAGE' && (
+          <MortgageModal
+            gameState={gameState}
+            myPlayerId={myPlayerId}
+            onAction={onAction}
+            onClose={handleCloseModal}
+          />
+        )}
+
+        {modal.kind === 'BANKRUPTCY_CONFIRM' && (
+          <BankruptcyModal
+            gameState={gameState}
+            myPlayerId={myPlayerId}
+            onAction={onAction}
+            onOpenLiquidation={handleOpenMortgage}
+            onClose={handleCloseModal}
+          />
+        )}
+
+        {modal.kind === 'SETTINGS_VIEW' && (
+          <ModalShell
+            title="Active Room Settings"
+            subtitle={`Room ${room.roomCode}`}
+            wide
+            onClose={handleCloseModal}
+          >
+            <SettingsPanel
+              settings={room.settings}
+              editable={false}
+              currentPlayerCount={room.players.length}
+              compactBoards
+            />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleCloseModal}>
+                Close
+              </button>
+            </div>
+          </ModalShell>
+        )}
       </Suspense>
     </div>
   );
