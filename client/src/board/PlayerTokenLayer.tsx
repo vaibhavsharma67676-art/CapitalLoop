@@ -33,6 +33,7 @@ interface TileCenterMetric {
 
 const CORNER_UNITS = 1.38;
 const TOTAL_GRID_UNITS = CORNER_UNITS + 9 + CORNER_UNITS; // 11.76
+const MAX_NORMAL_DICE_STEPS = 12;
 
 function trackCenterPercent(trackIndexZeroBased: number): number {
   if (trackIndexZeroBased === 0) {
@@ -302,12 +303,17 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     };
   }, [boardGridRef, measureTiles]);
 
-  // On-demand token stepper: runs ONLY while a token is actively walking (zero idle CPU)
+  // On-demand token movement:
+  // - Clockwise 1..12 steps (normal dice rolls) walk tile-by-tile along the path.
+  // - Backward card moves (e.g., 5/10 steps back), card teleports (>12 tiles),
+  //   or direct trips to Prison jump straight to the target tile without walking anticlockwise.
   const [displayPositions, setDisplayPositions] = useState<Record<string, number>>(() => {
     const initial: Record<string, number> = {};
     for (const p of players) initial[p.id] = p.position;
     return initial;
   });
+
+  const directJumpIdsRef = useRef<Set<string>>(new Set());
 
   const reducedMotionRef = useRef(
     typeof window !== 'undefined' &&
@@ -317,6 +323,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
 
   useEffect(() => {
     if (reducedMotionRef.current) {
+      directJumpIdsRef.current.clear();
       setDisplayPositions((prev) => {
         let changed = false;
         const next = { ...prev };
@@ -331,31 +338,56 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
       return;
     }
 
-    let missingPlayer = false;
-    let needsStep = false;
+    let hasImmediateUpdate = false;
+    let needsClockwiseStep = false;
+    const immediateJumpIds = new Set<string>();
+
     for (const p of players) {
       const cur = displayPositions[p.id];
       if (cur === undefined) {
-        missingPlayer = true;
+        hasImmediateUpdate = true;
       } else if (cur !== p.position) {
-        needsStep = true;
+        const forward = (p.position - cur + 40) % 40;
+        const shouldDirectJump = p.inJail || forward > MAX_NORMAL_DICE_STEPS;
+        if (shouldDirectJump) {
+          hasImmediateUpdate = true;
+          immediateJumpIds.add(p.id);
+        } else {
+          needsClockwiseStep = true;
+        }
       }
     }
 
-    if (missingPlayer) {
+    if (hasImmediateUpdate) {
+      directJumpIdsRef.current = immediateJumpIds;
       setDisplayPositions((prev) => {
+        let changed = false;
         const next = { ...prev };
         for (const p of players) {
-          if (next[p.id] === undefined) next[p.id] = p.position;
+          const cur = next[p.id];
+          if (cur === undefined) {
+            next[p.id] = p.position;
+            changed = true;
+          } else if (cur !== p.position) {
+            const forward = (p.position - cur + 40) % 40;
+            if (p.inJail || forward > MAX_NORMAL_DICE_STEPS) {
+              next[p.id] = p.position;
+              changed = true;
+            }
+          }
         }
-        return next;
+        return changed ? next : prev;
       });
       return;
     }
 
-    if (!needsStep) return;
+    if (!needsClockwiseStep) {
+      directJumpIdsRef.current.clear();
+      return;
+    }
 
     const timer = window.setTimeout(() => {
+      directJumpIdsRef.current.clear();
       setDisplayPositions((prev) => {
         let changed = false;
         const next = { ...prev };
@@ -366,7 +398,11 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
             changed = true;
           } else if (current !== p.position) {
             const forward = (p.position - current + 40) % 40;
-            next[p.id] = forward <= 20 ? (current + 1) % 40 : (current + 39) % 40;
+            if (p.inJail || forward > MAX_NORMAL_DICE_STEPS) {
+              next[p.id] = p.position;
+            } else {
+              next[p.id] = (current + 1) % 40;
+            }
             changed = true;
           }
         }
@@ -394,6 +430,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
       {activePlayers.map((player) => {
         const renderPos = displayPositions[player.id] ?? player.position;
         const isMoving = !reducedMotionRef.current && renderPos !== player.position;
+        const isDirectJump = !reducedMotionRef.current && directJumpIdsRef.current.has(player.id);
         const peers = occupantsByTile.get(renderPos) ?? [player];
         const peerIndex = peers.findIndex((p) => p.id === player.id);
         const isCurrent = player.id === currentPlayerId;
@@ -435,6 +472,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
                 transform: `translate3d(${finalX}px, ${finalY}px, 0) translate(-50%, -50%)`,
                 width: tokenSize,
                 height: tokenSize,
+                transitionDuration: isDirectJump ? '300ms' : undefined,
               }}
               title={`${player.nickname}${player.inJail ? ' (In Prison)' : ''}`}
               aria-label={`${player.nickname} token${player.inJail ? ' in prison' : ''}`}
@@ -463,6 +501,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
               top: `${baseTop}%`,
               width: 20,
               height: 20,
+              transitionDuration: isDirectJump ? '300ms' : undefined,
             }}
             title={`${player.nickname}${player.inJail ? ' (In Prison)' : ''}`}
             aria-label={`${player.nickname} token${player.inJail ? ' in prison' : ''}`}
