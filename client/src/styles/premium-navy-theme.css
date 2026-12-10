@@ -1,29 +1,31 @@
 /* ==========================================================================
    CapitalLoop Editorial Navy • Cream • Coral Global Theme (60 FPS Optimized)
-   60% Navy (#14213D) | 30% Cream (#F4EDE3) | 10% Coral (#FF6B5B)
-   ZERO heavy backdrop-filter blurs — silky smooth on Windows 7, Linux, Mac & iPhone
+   • Compact desktop Mode Selector box (max-width: 540px)
+   • Pure white board & dark jet-black text in Light theme
+   • High-contrast crisp readable text in Dark theme
+   • Complete property names + 30% ownership strip locked across desktop & mobile
    ========================================================================== */
 
 :root,
 [data-theme='dark'] {
   --tw-navy: #14213d;
   --tw-navy-deep: #0b1326;
-  --tw-navy-surface: #172544;
-  --tw-navy-elevated: #203258;
-  --tw-navy-solid: #192746;
+  --tw-navy-surface: #152340;
+  --tw-navy-elevated: #1f3157;
+  --tw-navy-solid: #162442;
 
-  --tw-cream: #f4ede3;
-  --tw-cream-80: rgba(244, 237, 227, 0.84);
-  --tw-cream-60: rgba(244, 237, 227, 0.64);
-  --tw-cream-40: rgba(244, 237, 227, 0.4);
-  --tw-cream-18: rgba(244, 237, 227, 0.18);
-  --tw-cream-12: rgba(244, 237, 227, 0.13);
-  --tw-cream-07: rgba(244, 237, 227, 0.06);
+  --tw-cream: #ffffff;
+  --tw-cream-80: #ece6dc;
+  --tw-cream-60: #c4ccda;
+  --tw-cream-40: rgba(244, 237, 227, 0.52);
+  --tw-cream-18: rgba(244, 237, 227, 0.22);
+  --tw-cream-12: rgba(244, 237, 227, 0.15);
+  --tw-cream-07: rgba(244, 237, 227, 0.07);
 
   --tw-coral: #ff6b5b;
-  --tw-coral-hover: #f35949;
-  --tw-coral-soft: rgba(255, 107, 91, 0.16);
-  --tw-coral-glow: rgba(255, 107, 91, 0.32);
+  --tw-coral-hover: #f05646;
+  --tw-coral-soft: rgba(255, 107, 91, 0.18);
+  --tw-coral-glow: rgba(255, 107, 91, 0.34);
 
   --tw-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -32,17 +34,18 @@
 .tw-mode-light {
   --tw-navy: #f4ede3;
   --tw-navy-deep: #eae0d2;
-  --tw-navy-surface: #fbf8f3;
+  --tw-navy-surface: #ffffff;
   --tw-navy-elevated: #ffffff;
-  --tw-navy-solid: #faf6f0;
+  --tw-navy-solid: #ffffff;
 
-  --tw-cream: #14213d;
-  --tw-cream-80: rgba(20, 33, 61, 0.82);
-  --tw-cream-60: rgba(20, 33, 61, 0.62);
-  --tw-cream-40: rgba(20, 33, 61, 0.38);
-  --tw-cream-18: rgba(20, 33, 61, 0.18);
-  --tw-cream-12: rgba(20, 33, 61, 0.12);
-  --tw-cream-07: rgba(20, 33, 61, 0.05);
+  /* Rich Deep Blacks for Light Theme */
+  --tw-cream: #090d16;
+  --tw-cream-80: #1e293b;
+  --tw-cream-60: #334155;
+  --tw-cream-40: #475569;
+  --tw-cream-18: rgba(9, 13, 22, 0.22);
+  --tw-cream-12: rgba(9, 13, 22, 0.15);
+  --tw-cream-07: rgba(9, 13, 22, 0.06);
 }
 
 /* ==========================================================================
@@ -138,13 +141,13 @@ h1, h2, h3, h4 {
 .theme-swatch-dark span:last-child { background: #ff6b5b; }
 
 .theme-swatch-light {
-  background: #f4ede3;
+  background: #ffffff;
 }
-.theme-swatch-light span:first-child { background: #14213d; }
+.theme-swatch-light span:first-child { background: #090d16; }
 .theme-swatch-light span:last-child { background: #ff6b5b; }
 
 /* ==========================================================================
-   UNIFIED HIGH-FPS SURFACES (NO BLUR LAG ON ANY SCREEN)
+   UNIFIED HIGH-FPS SURFACES & SHARP TEXT CONTRAST
    ========================================================================== */
 
 .lobby-screen,
@@ -164,11 +167,11 @@ h1, h2, h3, h4 {
 .home-board-showcase-card {
   background: var(--tw-navy-surface);
   border: 1px solid var(--tw-cream-12);
-  border-radius: 18px;
+  border-radius: 16px;
   color: var(--tw-cream);
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  box-shadow: 0 10px 26px rgba(4, 9, 20, 0.26);
+  box-shadow: var(--shadow-panel);
 }
 
 .modal-backdrop,
@@ -178,12 +181,35 @@ h1, h2, h3, h4 {
   -webkit-backdrop-filter: none !important;
 }
 
+/* Sharper Text Across Activity Log, Chat, Players & Mobile HUD */
+.activity-log,
+.activity-log-item,
+.chat-messages,
+.chat-message-text,
+.player-card-row,
+.mobile-top-hud,
+.mobile-action-dock {
+  color: var(--text-primary);
+}
+
+[data-theme='light'] .mobile-top-hud,
+[data-theme='light'] .mobile-action-dock {
+  background: #ffffff;
+  border-color: rgba(9, 13, 22, 0.16);
+  color: #090d16;
+}
+
+[data-theme='light'] .activity-log-item {
+  color: #090d16;
+  font-weight: 500;
+}
+
 /* Game Settings & Lobby Controls */
 .settings-group-title {
   font-family: var(--font-display);
   font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  font-weight: 700;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--tw-coral);
   padding-bottom: 8px;
@@ -193,8 +219,8 @@ h1, h2, h3, h4 {
 .setting-item {
   background: var(--tw-cream-07);
   border: 1px solid var(--tw-cream-12);
-  border-radius: 14px;
-  padding: 12px 14px;
+  border-radius: 12px;
+  padding: 11px 13px;
   transition: border-color 0.16s ease, background 0.16s ease;
 }
 
@@ -205,8 +231,8 @@ h1, h2, h3, h4 {
 
 .setting-label {
   font-family: var(--font-sans);
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: 0.76rem;
+  font-weight: 700;
   color: var(--tw-cream-80);
 }
 
@@ -225,7 +251,7 @@ h1, h2, h3, h4 {
 }
 
 .setting-switch-thumb {
-  background: #fffaf5;
+  background: #ffffff;
 }
 
 input[type='range'],
@@ -238,9 +264,14 @@ input[type='radio'] {
 .select-field {
   background: var(--bg-input);
   border: 1px solid var(--tw-cream-18);
-  border-radius: 12px;
+  border-radius: 10px;
   color: var(--tw-cream);
+  font-weight: 500;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.input-field::placeholder {
+  color: var(--tw-cream-60);
 }
 
 .input-field:focus,
@@ -259,7 +290,7 @@ input[type='radio'] {
 .board-selector-card {
   background: var(--tw-cream-07);
   border: 1px solid var(--tw-cream-12);
-  border-radius: 14px;
+  border-radius: 12px;
   color: var(--tw-cream);
   transition: border-color 0.16s ease, transform 0.16s ease, background 0.16s ease;
 }
@@ -274,7 +305,7 @@ input[type='radio'] {
   background: var(--tw-coral-soft);
 }
 
-/* Global 10% Coral Primary Buttons (Crisp High-Contrast White Text) */
+/* Global 10% Coral Primary Buttons */
 .btn {
   border-radius: 999px;
   font-family: var(--font-sans);
@@ -291,12 +322,12 @@ input[type='radio'] {
   gap: 8px;
   background: #ff6b5b;
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 999px;
   font-weight: 700;
   letter-spacing: -0.01em;
   cursor: pointer;
-  box-shadow: 0 8px 22px rgba(255, 107, 91, 0.34);
+  box-shadow: 0 8px 20px rgba(255, 107, 91, 0.34);
   transition: transform 0.18s var(--tw-ease), background 0.18s ease, box-shadow 0.18s ease;
 }
 
@@ -305,7 +336,7 @@ input[type='radio'] {
 .tw-btn-coral:hover:not(:disabled) {
   background: #f05646;
   transform: translateY(-1px);
-  box-shadow: 0 12px 26px rgba(255, 107, 91, 0.42);
+  box-shadow: 0 10px 24px rgba(255, 107, 91, 0.42);
 }
 
 .btn-primary:active:not(:disabled),
@@ -330,11 +361,11 @@ input[type='radio'] {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: rgba(244, 237, 227, 0.08);
+  background: var(--tw-cream-07);
   color: var(--tw-cream);
   border: 1px solid var(--tw-cream-18);
   border-radius: 999px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   box-shadow: none;
   transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
@@ -352,6 +383,7 @@ input[type='radio'] {
   color: var(--tw-cream-60);
   border: 1px solid transparent;
   border-radius: 999px;
+  font-weight: 600;
   transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
 }
 
@@ -365,13 +397,12 @@ input[type='radio'] {
   border-radius: 999px;
   background: var(--tw-cream-07);
   border: 1px solid var(--tw-cream-12);
-  color: var(--tw-cream-80);
+  color: var(--tw-cream);
 }
 
 .icon-btn:hover {
   background: var(--tw-cream-12);
   border-color: var(--tw-cream-40);
-  color: var(--tw-cream);
 }
 
 .invite-code-big {
@@ -388,7 +419,7 @@ input[type='radio'] {
 .header-account-level {
   background: var(--tw-coral-soft);
   color: var(--tw-coral);
-  border: 1px solid rgba(255, 107, 91, 0.3);
+  border: 1px solid rgba(255, 107, 91, 0.34);
 }
 
 .site-footer {
@@ -400,6 +431,7 @@ input[type='radio'] {
 .site-footer a,
 .site-footer button {
   color: var(--tw-cream-80);
+  font-weight: 500;
 }
 
 .site-footer a:hover,
@@ -449,7 +481,7 @@ input[type='radio'] {
   align-items: center;
   gap: 4px;
   padding: 5px;
-  background: rgba(13, 22, 43, 0.88);
+  background: rgba(13, 22, 43, 0.9);
   border: 1px solid var(--tw-cream-12);
   border-radius: 999px;
   box-shadow: 0 6px 18px rgba(4, 9, 20, 0.24);
@@ -457,7 +489,8 @@ input[type='radio'] {
 
 [data-theme='light'] .tw-nav-pill,
 .tw-mode-light .tw-nav-pill {
-  background: rgba(255, 252, 247, 0.94);
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(9, 13, 22, 0.08);
 }
 
 .tw-nav-item {
@@ -470,7 +503,7 @@ input[type='radio'] {
   background: transparent;
   color: var(--tw-cream-80);
   font-size: 0.84rem;
-  font-weight: 500;
+  font-weight: 600;
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
@@ -495,24 +528,23 @@ input[type='radio'] {
   height: 36px;
   border-radius: 999px;
   border: 1px solid var(--tw-cream-12);
-  background: rgba(13, 22, 43, 0.78);
-  color: var(--tw-cream-80);
+  background: rgba(13, 22, 43, 0.84);
+  color: var(--tw-cream);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  transition: background 0.16s ease, border-color 0.16s ease;
 }
 
 [data-theme='light'] .tw-icon-circle,
 .tw-mode-light .tw-icon-circle {
-  background: rgba(255, 252, 247, 0.92);
+  background: #ffffff;
 }
 
 .tw-icon-circle:hover {
   background: var(--tw-cream-12);
   border-color: var(--tw-cream-40);
-  color: var(--tw-cream);
 }
 
 .tw-account-pill {
@@ -522,16 +554,16 @@ input[type='radio'] {
   padding: 4px 12px 4px 5px;
   border-radius: 999px;
   border: 1px solid var(--tw-cream-18);
-  background: rgba(13, 22, 43, 0.82);
+  background: rgba(13, 22, 43, 0.86);
   color: var(--tw-cream);
   font-size: 0.82rem;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
 }
 
 [data-theme='light'] .tw-account-pill,
 .tw-mode-light .tw-account-pill {
-  background: rgba(255, 252, 247, 0.94);
+  background: #ffffff;
 }
 
 .tw-avatar {
@@ -552,7 +584,7 @@ input[type='radio'] {
 .tw-lvl-tag {
   font-size: 0.72rem;
   color: var(--tw-coral);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* ==========================================================================
@@ -572,7 +604,6 @@ input[type='radio'] {
   overflow-x: clip;
 }
 
-/* Override global.css max-width: 560px on home-mode-section */
 .home-screen.tw-home .home-mode-section {
   max-width: 100%;
   width: 100%;
@@ -593,14 +624,13 @@ input[type='radio'] {
   isolation: isolate;
 }
 
-/* Pure soft radial glow (no backdrop-filter blur needed, zero FPS drop) */
 .tw-hero-glow {
   position: absolute;
   inset: 0;
   z-index: -3;
   background:
-    radial-gradient(ellipse 42% 52% at 55% 56%, rgba(255, 107, 91, 0.36) 0%, rgba(255, 107, 91, 0.12) 45%, transparent 74%),
-    radial-gradient(ellipse 38% 44% at 44% 50%, rgba(244, 237, 227, 0.22) 0%, rgba(244, 237, 227, 0.05) 48%, transparent 74%),
+    radial-gradient(ellipse 42% 52% at 55% 56%, rgba(255, 107, 91, 0.34) 0%, rgba(255, 107, 91, 0.12) 45%, transparent 74%),
+    radial-gradient(ellipse 38% 44% at 44% 50%, rgba(244, 237, 227, 0.2) 0%, rgba(244, 237, 227, 0.05) 48%, transparent 74%),
     radial-gradient(ellipse 52% 48% at 18% 18%, rgba(36, 62, 114, 0.6) 0%, transparent 72%),
     linear-gradient(180deg, #101b33 0%, #14213d 55%, #0c1528 100%);
   animation: twSoftBreathe 10s ease-in-out infinite alternate;
@@ -609,12 +639,10 @@ input[type='radio'] {
 
 .tw-mode-light .tw-hero-glow {
   background:
-    radial-gradient(ellipse 42% 52% at 54% 56%, rgba(255, 107, 91, 0.2) 0%, rgba(255, 107, 91, 0.05) 48%, transparent 74%),
-    radial-gradient(ellipse 44% 48% at 24% 24%, rgba(20, 33, 61, 0.07) 0%, transparent 70%),
-    linear-gradient(180deg, #f6f0e8 0%, #f4ede3 55%, #ece2d4 100%);
+    radial-gradient(ellipse 42% 52% at 54% 56%, rgba(255, 107, 91, 0.18) 0%, rgba(255, 107, 91, 0.04) 48%, transparent 74%),
+    linear-gradient(180deg, #faf6f0 0%, #f4ede3 55%, #ece2d4 100%);
 }
 
-/* Signature Vertical Fluted Glass Ribs (Zero Blur Cost) */
 .tw-hero-fluted {
   position: absolute;
   inset: 0;
@@ -634,11 +662,11 @@ input[type='radio'] {
 .tw-mode-light .tw-hero-fluted {
   background-image: repeating-linear-gradient(
     90deg,
-    rgba(20, 33, 61, 0.04) 0px,
-    rgba(20, 33, 61, 0.04) 1px,
-    rgba(255, 255, 255, 0.28) 2px,
+    rgba(9, 13, 22, 0.035) 0px,
+    rgba(9, 13, 22, 0.035) 1px,
+    rgba(255, 255, 255, 0.3) 2px,
     transparent 7px,
-    rgba(20, 33, 61, 0.02) 11px
+    rgba(9, 13, 22, 0.02) 11px
   );
 }
 
@@ -658,9 +686,9 @@ input[type='radio'] {
 .tw-mode-light .tw-hero-vignette {
   background: linear-gradient(
     180deg,
-    rgba(244, 237, 227, 0.18) 0%,
+    rgba(244, 237, 227, 0.16) 0%,
     transparent 40%,
-    rgba(234, 224, 210, 0.42) 100%
+    rgba(234, 224, 210, 0.36) 100%
   );
 }
 
@@ -690,15 +718,15 @@ input[type='radio'] {
   gap: 8px;
   padding: 7px 14px;
   border-radius: 999px;
-  background: rgba(13, 22, 43, 0.8);
+  background: rgba(13, 22, 43, 0.84);
   border: 1px solid var(--tw-cream-12);
   color: var(--tw-cream-80);
   font-size: 0.78rem;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .tw-mode-light .tw-status-chip {
-  background: rgba(255, 252, 247, 0.92);
+  background: #ffffff;
 }
 
 .tw-live-dot {
@@ -711,33 +739,33 @@ input[type='radio'] {
 
 .tw-glass-card {
   width: 100%;
-  max-width: 340px;
+  max-width: 330px;
   margin-left: auto;
-  padding: 18px 20px;
+  padding: 16px 18px;
   border-radius: 16px;
-  background: rgba(15, 25, 48, 0.9);
+  background: rgba(15, 25, 48, 0.92);
   border: 1px solid var(--tw-cream-18);
   box-shadow: 0 16px 36px rgba(4, 9, 20, 0.34);
-  animation: twFadeUp 0.5s var(--tw-ease) both;
+  animation: twFadeUp 0.45s var(--tw-ease) both;
 }
 
 .tw-mode-light .tw-glass-card {
-  background: rgba(255, 252, 247, 0.96);
-  box-shadow: 0 14px 32px rgba(20, 33, 61, 0.08);
+  background: #ffffff;
+  box-shadow: 0 12px 28px rgba(9, 13, 22, 0.08);
 }
 
 .tw-glass-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 11px;
+  padding-bottom: 10px;
   margin-bottom: 8px;
   border-bottom: 1px solid var(--tw-cream-12);
 }
 
 .tw-eyebrow-micro {
   font-size: 0.68rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--tw-cream-60);
@@ -751,7 +779,7 @@ input[type='radio'] {
   border: none;
   color: var(--tw-coral);
   font-size: 0.76rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   padding: 0;
 }
@@ -769,7 +797,7 @@ input[type='radio'] {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 0;
+  padding: 8px 0;
   border-bottom: 1px solid var(--tw-cream-12);
   font-variant-numeric: tabular-nums;
 }
@@ -788,7 +816,7 @@ input[type='radio'] {
 
 .tw-lb-rank {
   font-size: 0.76rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--tw-cream-60);
   width: 22px;
 }
@@ -798,8 +826,8 @@ input[type='radio'] {
 }
 
 .tw-lb-name {
-  font-size: 0.9rem;
-  font-weight: 500;
+  font-size: 0.88rem;
+  font-weight: 600;
   color: var(--tw-cream);
   white-space: nowrap;
   overflow: hidden;
@@ -808,6 +836,7 @@ input[type='radio'] {
 
 .tw-lb-meta {
   font-size: 0.78rem;
+  font-weight: 600;
   color: var(--tw-cream-60);
   white-space: nowrap;
 }
@@ -823,12 +852,12 @@ input[type='radio'] {
   margin: 0 0 14px;
   font-family: var(--font-display);
   font-size: clamp(2.4rem, 5.2vw, 4.4rem);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.04;
   letter-spacing: -0.035em;
   color: var(--tw-cream);
   max-width: 14ch;
-  animation: twFadeUp 0.5s var(--tw-ease) both;
+  animation: twFadeUp 0.45s var(--tw-ease) both;
 }
 
 .tw-hero-sub {
@@ -895,22 +924,22 @@ input[type='radio'] {
 .tw-strip-item strong {
   display: block;
   color: var(--tw-cream);
-  font-weight: 500;
+  font-weight: 600;
   margin-bottom: 2px;
 }
 
 /* ==========================================================================
-   BELOW THE FOLD — SPACIOUS STACKED PLAY STUDIO (ZERO CRAMPING)
+   BELOW THE FOLD — COMPACT, NEAT DESKTOP MODE BOX (MAX-WIDTH: 540px)
    ========================================================================== */
 
 .tw-main-container {
   width: 100%;
-  max-width: 1160px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: clamp(44px, 5vw, 72px) clamp(18px, 4vw, 40px) 44px;
+  padding: clamp(36px, 4.5vw, 60px) clamp(18px, 4vw, 40px) 40px;
   display: flex;
   flex-direction: column;
-  gap: clamp(48px, 6vw, 76px);
+  gap: clamp(40px, 5vw, 64px);
 }
 
 .tw-section-header {
@@ -919,62 +948,96 @@ input[type='radio'] {
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  margin-bottom: 22px;
+  margin-bottom: 18px;
 }
 
 .tw-section-header--center {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 
 .tw-section-kicker {
   display: block;
-  font-size: 0.72rem;
-  font-weight: 600;
+  font-size: 0.7rem;
+  font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--tw-coral);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .tw-section-title {
   margin: 0;
-  font-size: clamp(1.65rem, 3vw, 2.3rem);
-  font-weight: 500;
+  font-size: clamp(1.45rem, 2.5vw, 2rem);
+  font-weight: 600;
   line-height: 1.12;
   letter-spacing: -0.03em;
   color: var(--tw-cream);
 }
 
 .tw-section-desc {
-  margin: 8px 0 0;
-  max-width: 54ch;
-  font-size: 0.92rem;
-  line-height: 1.55;
+  margin: 6px 0 0;
+  max-width: 50ch;
+  font-size: 0.88rem;
+  line-height: 1.5;
   color: var(--tw-cream-60);
 }
 
-/* Spacious Centered Single-Column Play Studio Card */
+/* Compact Mode Box on Desktop (Not Oversized!) */
 .tw-play-stack {
   width: 100%;
-  max-width: 820px;
+  max-width: 540px;
   margin: 0 auto;
 }
 
 .tw-play-card {
   width: 100%;
-  padding: clamp(22px, 3vw, 32px);
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 14px;
+}
+
+.tw-play-card .input-field,
+.tw-play-card .select-field {
+  padding: 9px 12px;
+  font-size: 0.86rem;
+}
+
+.tw-play-card .board-selector-grid {
+  gap: 8px;
+}
+
+.tw-play-card .board-selector-card {
+  padding: 8px;
+  gap: 6px;
+}
+
+.tw-play-card .board-card-preview {
+  aspect-ratio: 120 / 50;
+}
+
+.tw-play-card .board-card-title {
+  font-size: 0.76rem;
+  line-height: 1.18;
+}
+
+.tw-play-card .board-card-tagline {
+  font-size: 0.65rem;
+  line-height: 1.25;
+}
+
+.tw-play-card .tw-btn-coral {
+  padding: 11px 18px !important;
+  font-size: 0.9rem !important;
 }
 
 .tw-identity-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 14px;
+  gap: 10px;
   align-items: end;
 }
 
@@ -985,8 +1048,8 @@ input[type='radio'] {
 .tw-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  padding: 5px;
+  gap: 5px;
+  padding: 4px;
   border-radius: 999px;
   background: var(--bg-segment);
   border: 1px solid var(--tw-cream-12);
@@ -996,13 +1059,13 @@ input[type='radio'] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 11px 16px;
+  gap: 6px;
+  padding: 8px 10px;
   border-radius: 999px;
   border: none;
   background: transparent;
   color: var(--tw-cream-60);
-  font-size: 0.88rem;
+  font-size: 0.82rem;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -1016,39 +1079,40 @@ input[type='radio'] {
 .tw-tab--active {
   background: var(--tw-navy-elevated);
   color: var(--tw-cream);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2), inset 0 0 0 1px var(--tw-cream-18);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16), inset 0 0 0 1px var(--tw-cream-18);
 }
 
 .tw-mode-panel {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  animation: twFadeUp 0.26s var(--tw-ease) both;
+  gap: 13px;
+  animation: twFadeUp 0.24s var(--tw-ease) both;
 }
 
 .tw-two-col {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 10px;
 }
 
 .tw-join-row {
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }
 
 .tw-join-row .input-field {
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .tw-divider {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 0.74rem;
-  color: var(--tw-cream-40);
+  gap: 10px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--tw-cream-60);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -1063,47 +1127,42 @@ input[type='radio'] {
 
 .tw-helper-note {
   margin: 0;
-  font-size: 0.8rem;
-  line-height: 1.5;
+  font-size: 0.78rem;
+  line-height: 1.45;
   color: var(--tw-cream-60);
 }
 
 .tw-reconnect-btn {
-  padding: 11px 18px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 107, 91, 0.48);
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 107, 91, 0.5);
   background: var(--tw-coral-soft);
   color: var(--tw-cream);
-  font-size: 0.84rem;
+  font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  transition: background 0.16s ease;
-}
-
-.tw-reconnect-btn:hover:not(:disabled) {
-  background: rgba(255, 107, 91, 0.26);
+  gap: 6px;
 }
 
 .tw-searching-box {
-  padding: 24px 18px;
-  border-radius: 14px;
+  padding: 20px 16px;
+  border-radius: 12px;
   background: var(--tw-cream-07);
   border: 1px solid var(--tw-cream-12);
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .tw-spinner {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   border: 2px solid var(--tw-cream-18);
   border-top-color: var(--tw-coral);
@@ -1113,16 +1172,16 @@ input[type='radio'] {
 .tw-guide-strip {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 14px;
 }
 
 .tw-guide-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 22px 24px;
-  border-radius: 16px;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: 14px;
   background: var(--tw-cream-07);
   border: 1px solid var(--tw-cream-12);
   color: var(--tw-cream);
@@ -1139,20 +1198,57 @@ input[type='radio'] {
 
 .tw-guide-card strong {
   display: block;
-  font-size: 0.98rem;
-  font-weight: 500;
-  margin-bottom: 4px;
+  font-size: 0.94rem;
+  font-weight: 600;
+  margin-bottom: 3px;
 }
 
 .tw-guide-card span {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: var(--tw-cream-60);
 }
 
 .tw-utility-row {
   display: flex;
   justify-content: center;
-  padding-top: 4px;
+}
+
+/* ==========================================================================
+   MOBILE BOARD OVERRIDES (COMPLETE NAMES + 30% OWNERSHIP STRIP + WHITE DICE)
+   ========================================================================== */
+
+@media (max-width: 900px) {
+  .tile-flag-spacer {
+    flex: 0 0 8px !important;
+  }
+
+  .tile-edge-left .tile-flag-spacer,
+  .tile-edge-right .tile-flag-spacer {
+    width: 8px !important;
+  }
+
+  .tile-name-zone {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .tile-name,
+  .tile-edge-left .tile-name,
+  .tile-edge-right .tile-name {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    word-break: normal !important;
+    overflow-wrap: break-word !important;
+  }
+
+  .tile-token-gap,
+  .tile-edge-left .tile-token-gap,
+  .tile-edge-right .tile-token-gap {
+    min-height: 0 !important;
+    min-width: 0 !important;
+  }
 }
 
 /* ==========================================================================
@@ -1167,7 +1263,7 @@ input[type='radio'] {
 @keyframes twFadeUp {
   from {
     opacity: 0;
-    transform: translate3d(0, 12px, 0);
+    transform: translate3d(0, 10px, 0);
   }
   to {
     opacity: 1;
