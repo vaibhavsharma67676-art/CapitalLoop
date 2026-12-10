@@ -108,7 +108,6 @@ export class RoomManager {
       };
 
       // Backfill the universal emoji token system onto legacy persisted seats
-      // (pre-emoji saves used the fixed 😎 token for everyone)
       record.players = record.players.map((seat, index) => ({
         ...seat,
         tokenEmoji: resolveTokenEmoji(seat.tokenEmoji, index),
@@ -132,7 +131,6 @@ export class RoomManager {
           ...record.gameState.settings,
           mapId: normalizeMapId(record.gameState.settings.mapId),
         };
-        // Backfill fields introduced after older rooms were persisted
         record.gameState.turnTimeExtensions ??= { grantedBy: [], totalSeconds: 0 };
         reconcileBankSupply(record.gameState);
         for (const p of Object.values(record.gameState.players)) {
@@ -292,7 +290,7 @@ export class RoomManager {
 
   /**
    * Creates an isolated public matchmaking table in MATCH_SETUP stage so matched players
-   * can review and customize settings before launching the match.
+   * can review and customize settings before launching the match manually (no auto-start timer).
    * Never touches or exposes any PRIVATE room.
    */
   createPublicMatchRoom(input: {
@@ -378,7 +376,6 @@ export class RoomManager {
     });
 
     const hostId = players[0]!.id;
-    const setupDeadlineAt = now + 45_000;
     const record: ServerRoomRecord = {
       roomCode,
       status: 'MATCH_SETUP',
@@ -407,7 +404,7 @@ export class RoomManager {
         },
       ],
       gameState: null,
-      setupDeadlineAt,
+      setupDeadlineAt: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -777,12 +774,6 @@ export class RoomManager {
 
   /**
    * Section 17 — Team-Based Multiplayer Game Mode.
-   *
-   * Host-only assignment of a player to a team. Only valid when the room
-   * settings.gameMode === 'TEAM' and the room is in LOBBY or MATCH_SETUP
-   * (i.e. before the game starts). `teamId === null` clears the assignment.
-   * Team state is authoritative on the server and synchronized via the
-   * existing `room:state` event.
    */
   assignPlayerTeam(
     roomCode: string,
@@ -902,11 +893,6 @@ export class RoomManager {
       return { ok: false, code: 'PLAYER_NOT_FOUND', error: 'Player not found.' };
     }
 
-    // Section 14: kicking during an active game marks the seat bankrupt
-    // (preserving active game state integrity) rather than removing the
-    // seat outright. The existing bankruptcy liquidation flow returns
-    // their properties to the bank / creditor safely. The seat remains
-    // as a spectator (so reconnections are handled gracefully).
     if (record.status === 'IN_GAME' && record.gameState) {
       if (target.isBot) {
         return { ok: false, code: 'INVALID_TARGET', error: 'Use the bot remove control for AI seats.' };
@@ -924,7 +910,6 @@ export class RoomManager {
         targetState.consecutiveMissedTurns = 0;
         targetState.autoRemoved = true;
         targetState.isConnected = false;
-        // Liquidate their properties back to the bank so the board is consistent.
         for (const prop of Object.values(record.gameState.properties)) {
           if (prop.ownerId === target.id) {
             prop.ownerId = null;
@@ -932,7 +917,6 @@ export class RoomManager {
             prop.mortgaged = false;
           }
         }
-        // Cancel any pending trades involving the kicked player.
         for (const trade of record.gameState.trades) {
           if (
             trade.status === 'PENDING' &&
