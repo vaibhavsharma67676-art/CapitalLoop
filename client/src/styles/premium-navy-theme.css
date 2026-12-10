@@ -1379,3 +1379,371 @@ input[type='radio'] {
   box-shadow: 0 6px 18px rgba(255, 107, 91, 0.38);
 }
 
+/* ==========================================================================
+   MORTGAGED PROPERTY BADGE — STRICTLY IN PLAYER TOKEN EMPTY SPACE (DARK RED)
+   ========================================================================== */
+
+.tile-token-gap {
+  position: relative;
+}
+
+.tile-mort-center {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  color: #8b0000 !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  padding: 1.5px 4px;
+  border-radius: 4px;
+  background: rgba(254, 226, 226, 0.9);
+  border: 1px solid rgba(139, 0, 0, 0.55);
+  text-shadow: none !important;
+  z-index: 5;
+}
+
+[data-theme='dark'] .tile-mort-center {
+  color: #7f1d1d !important;
+  background: rgba(254, 226, 226, 0.95);
+  border: 1px solid #991b1b;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.tile-edge-left .tile-mort-center,
+.tile-edge-right .tile-mort-center {
+  padding: 4px 1.5px;
+}
+
+/* ==========================================================================
+   OPTIMIZED PARALLEL TRADE MODAL (SIDE-BY-SIDE ON DESKTOP, TABLET & MOBILE)
+   ========================================================================== */
+
+.trade-partner-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.trade-summary-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--tw-cream-07);
+  border: 1px solid var(--tw-cream-12);
+}
+
+.trade-summary-half {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.trade-summary-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tw-cream-60);
+}
+
+.trade-summary-val {
+  color: var(--tw-cream);
+  font-weight: 800;
+}
+
+.trade-summary-items {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--tw-cream);
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.trade-summary-items.is-empty {
+  color: var(--tw-cream-60);
+  font-weight: 500;
+  font-style: italic;
+}
+
+.trade-summary-swap {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--tw-coral-soft);
+  color: var(--tw-coral);
+  border: 1px solid rgba(255, 107, 91, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+/* Strictly Parallel 2-Column Layout on ALL screens */
+.trade-columns.trade-columns-parallel {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  gap: 12px;
+  width: 100%;
+  align-items: stretch;
+}
+
+.trade-columns-parallel .trade-side-card {
+  min-width: 0;
+  padding: 12px;
+  gap: 10px;
+  background: var(--tw-cream-07);
+  border: 1.5px solid var(--tw-cream-12);
+  border-radius: 14px;
+}
+
+.trade-columns-parallel .trade-side-offered {
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.trade-columns-parallel .trade-side-requested {
+  border-color: rgba(255, 107, 91, 0.48);
+}
+
+.trade-player-id {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.trade-player-token {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #0f172a;
+  border: 2px solid var(--tw-coral);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.trade-player-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--tw-cream);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trade-player-bal {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--tw-cream-60);
+}
+
+.trade-cash-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--tw-cream-12);
+}
+
+.trade-cash-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--tw-cream-80);
+}
+
+.trade-cash-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 800;
+  color: var(--tw-cream);
+}
+
+.trade-cash-input {
+  width: 72px !important;
+  padding: 4px 6px !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+  text-align: right;
+  min-height: 28px !important;
+}
+
+.trade-quick-cash-row {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.trade-quick-btn {
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--tw-cream-18);
+  background: var(--tw-cream-07);
+  color: var(--tw-cream);
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.trade-quick-btn:hover {
+  background: var(--tw-coral-soft);
+  border-color: var(--tw-coral);
+}
+
+.trade-readonly-cash {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--tw-cream-12);
+  font-size: 0.84rem;
+  color: var(--tw-cream);
+}
+
+.trade-jail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--tw-cream-80);
+}
+
+.trade-jail-input {
+  width: 54px !important;
+  padding: 3px 6px !important;
+  text-align: center;
+  min-height: 28px !important;
+}
+
+.trade-prop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tw-cream-60);
+}
+
+.trade-prop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 210px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.trade-empty-props {
+  text-align: center;
+  font-size: 0.74rem;
+  color: var(--tw-cream-60);
+  padding: 12px 6px;
+}
+
+.trade-prop-chip {
+  padding: 7px 8px !important;
+  font-size: 0.78rem !important;
+  color: var(--tw-cream);
+}
+
+.trade-prop-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.trade-prop-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trade-prop-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+.trade-mort-tag {
+  font-size: 0.58rem;
+  font-weight: 900;
+  color: #8b0000;
+  background: rgba(254, 226, 226, 0.95);
+  border: 1px solid #991b1b;
+  padding: 1px 4px;
+  border-radius: 4px;
+  line-height: 1;
+}
+
+/* Compact Parallel Polish on Narrow Mobile Phones */
+@media (max-width: 600px) {
+  .modal-card.wide {
+    padding: 12px !important;
+    gap: 10px !important;
+  }
+
+  .trade-columns.trade-columns-parallel {
+    gap: 7px !important;
+  }
+
+  .trade-columns-parallel .trade-side-card {
+    padding: 8px !important;
+    gap: 7px !important;
+  }
+
+  .trade-side-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .trade-player-name {
+    font-size: 0.76rem;
+  }
+
+  .trade-cash-input {
+    width: 56px !important;
+    font-size: 0.76rem !important;
+  }
+
+  .trade-prop-chip {
+    padding: 6px !important;
+    font-size: 0.7rem !important;
+  }
+
+  .trade-summary-strip {
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .trade-summary-items {
+    font-size: 0.72rem;
+  }
+}
