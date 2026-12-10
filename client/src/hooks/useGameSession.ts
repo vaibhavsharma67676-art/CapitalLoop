@@ -2,6 +2,7 @@ import {
   getTileById,
   HOTEL_LEVEL,
   type BotDifficulty,
+  type ChatChannel,
   type ClientGameState,
   type GameAction,
   type GameDomainEvent,
@@ -85,7 +86,7 @@ export interface GameSessionController {
   startGame: () => Promise<void>;
   returnToLobby: () => Promise<void>;
   sendGameAction: (action: GameAction) => Promise<boolean>;
-  sendChat: (text: string) => Promise<boolean>;
+  sendChat: (text: string, channel?: ChatChannel) => Promise<boolean>;
 }
 
 export function useGameSession(): GameSessionController {
@@ -135,10 +136,6 @@ export function useGameSession(): GameSessionController {
     soundTimersRef.current.add(id);
   }, []);
 
-  /**
-   * Deduplicated toast notifier — prevents identical error/warning pop-ups from
-   * stacking 2–3 times if triggered concurrently.
-   */
   const pushToast = useCallback((kind: ToastKind, message: string) => {
     const clean = message.trim();
     if (!clean) return;
@@ -179,7 +176,6 @@ export function useGameSession(): GameSessionController {
     setVacationNotice(null);
   }, []);
 
-  // Load safe public config once on mount
   useEffect(() => {
     let active = true;
     void fetchPublicConfig().then((cfg) => {
@@ -190,7 +186,6 @@ export function useGameSession(): GameSessionController {
     };
   }, []);
 
-  // Clear timers on unmount to prevent memory leaks
   useEffect(() => {
     return () => {
       if (tradeTimerRef.current !== null) window.clearTimeout(tradeTimerRef.current);
@@ -203,8 +198,6 @@ export function useGameSession(): GameSessionController {
   const handleDomainEvents = useCallback(
     (events: GameDomainEvent[], nextState: ClientGameState | null, justStartedGame: boolean) => {
       const myId = credsRef.current?.playerId;
-      // When a dice roll and its landing consequence arrive in the same packet,
-      // play the landing cue right after the dice settle (~500ms) so sounds never clash.
       const hasDiceRoll = events.some((e) => e.type === 'DICE_ROLLED');
       const landingDelay = hasDiceRoll ? 510 : 0;
       let scheduledVacation = false;
@@ -472,7 +465,37 @@ export function useGameSession(): GameSessionController {
 
       prevPlayerCountRef.current = snapshot.players.length;
       prevRoomStatusRef.current = snapshot.status;
-      setRoom(snapshot);
+
+      // Preserve locally received private TEAM chat messages belonging to our current team,
+      // because room-wide `room:state` broadcasts intentionally strip private TEAM messages.
+      const myId = credsRef.current?.playerId;
+      setRoom((prev) => {
+        if (!prev || prev.roomCode !== snapshot.roomCode || !myId) {
+          return snapshot;
+        }
+        const myTeamId =
+          snapshot.gameState?.players[myId]?.teamId ??
+          snapshot.players.find((p) => p.id === myId)?.teamId ??
+          null;
+
+        if (snapshot.settings.gameMode !== 'TEAM' || !myTeamId) {
+          return snapshot;
+        }
+
+        const existingIds = new Set(snapshot.chat.map((m) => m.id));
+        const retainedTeamMessages = prev.chat.filter(
+          (m) => m.channel === 'TEAM' && m.teamId === myTeamId && !existingIds.has(m.id),
+        );
+
+        if (retainedTeamMessages.length === 0) {
+          return snapshot;
+        }
+
+        const mergedChat = [...snapshot.chat, ...retainedTeamMessages].sort(
+          (a, b) => a.timestamp - b.timestamp,
+        );
+        return { ...snapshot, chat: mergedChat };
+      });
     };
 
     const onGameState = (payload: {
@@ -596,7 +619,6 @@ export function useGameSession(): GameSessionController {
     socket,
   ]);
 
-  // Auto-reconnect if browser URL is /room/:code and matching credentials exist
   useEffect(() => {
     const match = window.location.pathname.match(/^\/(?:room|join)\/([A-Za-z0-9]{5})$/i);
     if (match && match[1]) {
@@ -877,7 +899,6 @@ export function useGameSession(): GameSessionController {
     [handleAckError, pushToast, requireAuth, socket],
   );
 
-  // Section 17 — host assigns a player to a team (TEAM mode only).
   const assignTeam = useCallback(
     async (targetPlayerId: string, teamId: string | null) => {
       const auth = requireAuth();
@@ -980,11 +1001,11 @@ export function useGameSession(): GameSessionController {
   );
 
   const sendChat = useCallback(
-    async (text: string): Promise<boolean> => {
+    async (text: string, channel: ChatChannel = 'ALL'): Promise<boolean> => {
       const auth = requireAuth();
       if (!auth) return false;
       return new Promise<boolean>((resolve) => {
-        socket.emit('chat:send', { ...auth, text }, (res) => {
+        socket.emit('chat:send', { ...auth, text, channel }, (res) => {
           resolve(handleAckError(res));
         });
       });
