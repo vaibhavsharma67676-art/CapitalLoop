@@ -1,9 +1,11 @@
 import {
   BOT_DIFFICULTIES,
+  getTeamPreset,
   MIN_PLAYERS,
   PLAYER_COLOR_PRESETS,
   TEAM_COLOR_PRESETS,
   type BotDifficulty,
+  type ChatChannel,
   type PartialGameSettings,
   type PrivateRoomSnapshot,
 } from '@capitalloop/shared';
@@ -34,6 +36,13 @@ function colorNameFor(hex: string): string {
   return preset?.name ?? hex;
 }
 
+function getLobbyTeamMeta(teamId: string | null | undefined) {
+  if (!teamId) return null;
+  const preset = TEAM_COLOR_PRESETS.find((tp) => tp.id === teamId);
+  if (preset) return preset;
+  return getTeamPreset(teamId);
+}
+
 interface LobbyScreenProps {
   room: PrivateRoomSnapshot;
   myPlayerId: string;
@@ -44,14 +53,14 @@ interface LobbyScreenProps {
   onUpdateSettings: (patch: PartialGameSettings) => Promise<void>;
   onToggleLock: (isLocked: boolean) => Promise<void>;
   onKickPlayer: (targetPlayerId: string) => Promise<void>;
-  /** Section 17 — host assigns a player to a team (TEAM mode only). */
+  /** Section 17 — host assigns a player (human or bot) to a team (TEAM mode only). */
   onAssignTeam: (targetPlayerId: string, teamId: string | null) => Promise<void>;
   onAddBot: (difficulty: BotDifficulty, nickname?: string) => Promise<boolean>;
   onRemoveBot: (botId: string) => Promise<boolean>;
   onUpdateBotDifficulty: (botId: string, difficulty: BotDifficulty) => Promise<boolean>;
   onStartGame: () => Promise<void>;
   onLeaveRoom: () => Promise<void>;
-  onSendChat: (text: string) => Promise<boolean>;
+  onSendChat: (text: string, channel?: ChatChannel) => Promise<boolean>;
   onOpenTheme: () => void;
   onOpenInfo: (tab?: InfoModalTab) => void;
   onCopied: (label: string) => void;
@@ -84,6 +93,8 @@ export function LobbyScreen({
 
   const me = room.players.find((p) => p.id === myPlayerId);
   const isHost = room.hostId === myPlayerId;
+  const isTeamMode = room.settings.gameMode === 'TEAM';
+  const myTeamMeta = isTeamMode ? getLobbyTeamMeta(me?.teamId) : null;
   const inviteUrl = `${window.location.origin}/join/${room.roomCode}`;
 
   const usedColors = new Set(
@@ -96,7 +107,14 @@ export function LobbyScreen({
   const allGuestsReady = room.players
     .filter((p) => !p.isHost && !p.isBot)
     .every((p) => p.isReady);
-  const canStart = isHost && room.players.length >= MIN_PLAYERS && allGuestsReady;
+
+  // In TEAM mode, if everyone has a manual team assigned, require at least 2 distinct teams
+  const allAssignedTeams = room.players.every((p) => Boolean(p.teamId));
+  const distinctTeamCount = new Set(room.players.map((p) => p.teamId).filter(Boolean)).size;
+  const invalidSingleTeam = isTeamMode && allAssignedTeams && distinctTeamCount < 2;
+
+  const canStart =
+    isHost && room.players.length >= MIN_PLAYERS && allGuestsReady && !invalidSingleTeam;
   const canAddMoreBots = isHost && room.players.length < room.settings.maxPlayers;
 
   const copyInvite = async () => {
@@ -129,6 +147,11 @@ export function LobbyScreen({
             {room.isLocked ? <LockIcon size={12} /> : <UnlockIcon size={12} />}
             {room.visibility === 'PUBLIC_MATCH' ? 'Play Online' : 'Private Lobby'}
           </span>
+          {isTeamMode && (
+            <span className="badge-pill" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}>
+              Team Mode
+            </span>
+          )}
         </div>
 
         <div className="lobby-header-actions">
@@ -177,6 +200,11 @@ export function LobbyScreen({
               type="button"
               className="btn btn-primary btn-sm"
               disabled={!canStart}
+              title={
+                invalidSingleTeam
+                  ? 'Assign players to at least 2 different teams to start.'
+                  : undefined
+              }
               onClick={() => void onStartGame()}
             >
               Start Game ({room.players.length}/{room.settings.maxPlayers})
@@ -199,7 +227,7 @@ export function LobbyScreen({
       </header>
 
       <div className="lobby-grid">
-        {/* Left Column: Invite, Players, AI Bots & Avatar Picker */}
+        {/* Left Column: Invite, Players, Team Assignment, AI Bots & Avatar Picker */}
         <section className="panel-card lobby-section">
           {room.visibility !== 'PUBLIC_MATCH' && (
             <div className="invite-box">
@@ -226,143 +254,170 @@ export function LobbyScreen({
               <span>
                 Players ({room.players.length}/{room.settings.maxPlayers})
               </span>
-              {room.players.length < MIN_PLAYERS && (
+              {room.players.length < MIN_PLAYERS ? (
                 <span style={{ fontSize: '0.72rem', color: '#f59e0b' }}>
                   Add friend or AI bot
                 </span>
-              )}
+              ) : invalidSingleTeam ? (
+                <span style={{ fontSize: '0.72rem', color: '#ef4444' }}>
+                  Need 2+ teams
+                </span>
+              ) : null}
             </h3>
 
+            {isTeamMode && (
+              <div
+                style={{
+                  fontSize: '0.72rem',
+                  color: 'var(--text-secondary)',
+                  marginBottom: 8,
+                  padding: '6px 9px',
+                  borderRadius: 8,
+                  background: 'rgba(79, 70, 229, 0.08)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <strong>Team Rules:</strong> $0 teammate rent • Shared color sets for building •
+                Whole team wins together • Private Team Chat enabled.
+              </div>
+            )}
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {room.players.map((player) => (
-                <div key={player.id} className="lobby-player-row">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                    <span
-                      className="player-avatar-dot player-avatar-emoji"
-                      style={{ '--token-color': player.color } as CSSProperties}
-                      aria-hidden="true"
-                    >
-                      <span style={{ fontSize: 16 }}>{player.tokenEmoji}</span>
-                    </span>
-                    <div style={{ minWidth: 0 }}>
-                      <div
-                        style={{
-                          fontWeight: 700,
-                          fontSize: '0.86rem',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 5,
-                          flexWrap: 'wrap',
-                        }}
+              {room.players.map((player) => {
+                const playerTeam = isTeamMode ? getLobbyTeamMeta(player.teamId) : null;
+                return (
+                  <div
+                    key={player.id}
+                    className="lobby-player-row"
+                    style={
+                      playerTeam
+                        ? { borderLeft: `3px solid ${playerTeam.color}` }
+                        : undefined
+                    }
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                      <span
+                        className="player-avatar-dot player-avatar-emoji"
+                        style={{ '--token-color': player.color } as CSSProperties}
+                        aria-hidden="true"
                       >
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {player.nickname}
-                        </span>
-                        {player.isHost && <CrownIcon size={13} style={{ color: '#facc15' }} />}
-                        {player.isBot && (
-                          <span className="bot-pill">
-                            <RobotIcon size={11} />
-                            AI
+                        <span style={{ fontSize: 16 }}>{player.tokenEmoji}</span>
+                      </span>
+                      <div style={{ minWidth: 0 }}>
+                        <div
+                          style={{
+                            fontWeight: 700,
+                            fontSize: '0.86rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {player.nickname}
                           </span>
-                        )}
-                        {player.id === myPlayerId && (
-                          <span style={{ fontSize: '0.7rem', color: 'var(--accent)' }}>(You)</span>
-                        )}
-                      </div>
-                      <div
-                        style={{
-                          fontSize: '0.72rem',
-                          color: player.isReady ? '#10b981' : 'var(--text-muted)',
-                        }}
-                      >
-                        {player.isHost
-                          ? 'Host'
-                          : player.isBot
-                            ? `${player.botDifficulty ?? 'MEDIUM'} AI • Ready`
-                            : player.isReady
-                              ? 'Ready'
-                              : 'Not ready'}
-                        {!player.isBot && !player.isConnected ? ' • Reconnecting...' : ''}
-                      </div>
-                      {/* Section 17 — team badge in TEAM mode */}
-                      {room.settings.gameMode === 'TEAM' && player.teamId && (
-                        <div className="player-team-badge" style={{ fontSize: '0.66rem', marginTop: 2 }}>
-                          {(() => {
-                            const t = TEAM_COLOR_PRESETS.find((tp) => tp.id === player.teamId);
-                            return t ? (
-                              <span style={{ color: t.color, fontWeight: 700 }}>
-                                ● {t.name}
-                              </span>
-                            ) : null;
-                          })()}
+                          {player.isHost && <CrownIcon size={13} style={{ color: '#facc15' }} />}
+                          {player.isBot && (
+                            <span className="bot-pill">
+                              <RobotIcon size={11} />
+                              AI
+                            </span>
+                          )}
+                          {player.id === myPlayerId && (
+                            <span style={{ fontSize: '0.7rem', color: 'var(--accent)' }}>(You)</span>
+                          )}
                         </div>
+                        <div
+                          style={{
+                            fontSize: '0.72rem',
+                            color: player.isReady ? '#10b981' : 'var(--text-muted)',
+                          }}
+                        >
+                          {player.isHost
+                            ? 'Host'
+                            : player.isBot
+                              ? `${player.botDifficulty ?? 'MEDIUM'} AI • Ready`
+                              : player.isReady
+                                ? 'Ready'
+                                : 'Not ready'}
+                          {!player.isBot && !player.isConnected ? ' • Reconnecting...' : ''}
+                        </div>
+                        {isTeamMode && playerTeam && (
+                          <div className="player-team-badge" style={{ fontSize: '0.68rem', marginTop: 2 }}>
+                            <span style={{ color: playerTeam.color, fontWeight: 800 }}>
+                              ● {playerTeam.name}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      {/* Host team assignment dropdown (works for BOTH humans and AI bots) */}
+                      {isHost && isTeamMode && (
+                        <select
+                          className="select-field team-assign-select"
+                          aria-label={`Team for ${player.nickname}`}
+                          value={player.teamId ?? ''}
+                          onChange={(e) =>
+                            void onAssignTeam(player.id, e.target.value === '' ? null : e.target.value)
+                          }
+                          style={{ minWidth: 102, fontSize: '0.72rem', padding: '4px 7px' }}
+                        >
+                          <option value="">Auto team</option>
+                          {TEAM_COLOR_PRESETS.map((tp) => (
+                            <option key={tp.id} value={tp.id}>
+                              {tp.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+
+                      {isHost && player.isBot && (
+                        <>
+                          <select
+                            className="select-field bot-diff-select"
+                            aria-label={`Difficulty for ${player.nickname}`}
+                            value={player.botDifficulty ?? 'MEDIUM'}
+                            onChange={(e) =>
+                              void onUpdateBotDifficulty(player.id, e.target.value as BotDifficulty)
+                            }
+                          >
+                            {BOT_DIFFICULTIES.map((diff) => (
+                              <option key={diff} value={diff}>
+                                {diff.charAt(0) + diff.slice(1).toLowerCase()}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-xs"
+                            onClick={() => void onRemoveBot(player.id)}
+                          >
+                            Remove
+                          </button>
+                        </>
+                      )}
+
+                      {isHost && !player.isHost && !player.isBot && (
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-xs"
+                          onClick={() => void onKickPlayer(player.id)}
+                          title={
+                            player.isConnected
+                              ? 'Remove this player from the room'
+                              : 'Player is offline — kick to free their seat'
+                          }
+                        >
+                          {player.isConnected ? 'Remove' : 'Kick (Offline)'}
+                        </button>
                       )}
                     </div>
                   </div>
-
-                  {/* Section 17 — host team assignment dropdown (TEAM mode only) */}
-                  {isHost && room.settings.gameMode === 'TEAM' && !player.isBot && (
-                    <select
-                      className="select-field team-assign-select"
-                      aria-label={`Team for ${player.nickname}`}
-                      value={player.teamId ?? ''}
-                      onChange={(e) =>
-                        void onAssignTeam(player.id, e.target.value === '' ? null : e.target.value)
-                      }
-                      style={{ minWidth: 110, fontSize: '0.72rem', padding: '4px 8px' }}
-                    >
-                      <option value="">No team</option>
-                      {TEAM_COLOR_PRESETS.map((tp) => (
-                        <option key={tp.id} value={tp.id}>
-                          {tp.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-
-                  {/* Section 14 — host can kick offline players (lobby + in-game) */}
-                  {isHost && player.isBot && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
-                      <select
-                        className="select-field bot-diff-select"
-                        aria-label={`Difficulty for ${player.nickname}`}
-                        value={player.botDifficulty ?? 'MEDIUM'}
-                        onChange={(e) =>
-                          void onUpdateBotDifficulty(player.id, e.target.value as BotDifficulty)
-                        }
-                      >
-                        {BOT_DIFFICULTIES.map((diff) => (
-                          <option key={diff} value={diff}>
-                            {diff.charAt(0) + diff.slice(1).toLowerCase()}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-xs"
-                        onClick={() => void onRemoveBot(player.id)}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  )}
-
-                  {isHost && !player.isHost && !player.isBot && (
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-xs"
-                      onClick={() => void onKickPlayer(player.id)}
-                      title={
-                        player.isConnected
-                          ? 'Remove this player from the room'
-                          : 'Player is offline — kick to free their seat'
-                      }
-                    >
-                      {player.isConnected ? 'Remove' : 'Kick (Offline)'}
-                    </button>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {isHost && (
@@ -467,9 +522,14 @@ export function LobbyScreen({
           </div>
         </section>
 
-        {/* Right Column: Room Chat */}
+        {/* Right Column: Room & Team Chat */}
         <div className="lobby-chat-wrap">
-          <ChatPanel messages={room.chat} onSend={onSendChat} />
+          <ChatPanel
+            messages={room.chat}
+            onSend={onSendChat}
+            isTeamMode={isTeamMode}
+            myTeam={myTeamMeta}
+          />
         </div>
       </div>
     </div>
