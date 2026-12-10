@@ -1,3 +1,4 @@
+import { TokenEmojiGlyph } from '../assets/tokenShapes';
 import { QUICK_PICK_EMOJIS } from '../data/emojiCatalog';
 
 interface EmojiPickerProps {
@@ -9,7 +10,7 @@ interface EmojiPickerProps {
 
 /**
  * Clean 10-option emoji token grid (5x2 on desktop & mobile).
- * Search bar removed for a distraction-free, overflow-safe lobby picker.
+ * Uses inline vector SVG glyphs so every token looks identical on Windows 7, Linux, Mac & Mobile.
  */
 export function EmojiPicker({ selected, onSelect, takenEmojis }: EmojiPickerProps) {
   return (
@@ -29,7 +30,9 @@ export function EmojiPicker({ selected, onSelect, takenEmojis }: EmojiPickerProp
               aria-label={taken ? `${emoji} already taken` : `Pick ${emoji}`}
               aria-pressed={isSelected}
             >
-              <span className="emoji-glyph">{emoji}</span>
+              <span className="emoji-glyph">
+                <TokenEmojiGlyph emoji={emoji} size={22} />
+              </span>
               {isSelected && (
                 <span className="emoji-check" aria-hidden="true">
                   ✓
