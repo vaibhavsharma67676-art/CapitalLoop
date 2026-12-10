@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { BrandLogo } from '../assets/BrandLogo';
 import { CountryFlag } from '../assets/countryFlags';
 import { TileCategoryIcon, TradeArrowsIcon } from '../assets/icons';
+import { TokenEmojiGlyph } from '../assets/tokenShapes';
 import { ModalShell } from './ModalShell';
 
 interface TradeModalProps {
@@ -37,6 +38,37 @@ function getTradableTileIds(gameState: ClientGameState, playerId: string): numbe
     result.push(prop.tileId);
   }
   return result.sort((a, b) => a - b);
+}
+
+function computeOfferSummary(
+  gameState: ClientGameState,
+  item: TradeOfferItem,
+): { totalValue: number; text: string; isEmpty: boolean } {
+  let propValue = 0;
+  const parts: string[] = [];
+
+  if (item.cash > 0) {
+    parts.push(`$${item.cash.toLocaleString()}`);
+  }
+
+  if (item.propertyIds.length > 0) {
+    const names = item.propertyIds.map((id) => {
+      const tile = getTileById(gameState.settings.mapId, id);
+      if (isPurchasableTile(tile)) propValue += tile.price;
+      return tile.shortLabel || tile.name;
+    });
+    parts.push(names.join(', '));
+  }
+
+  if (item.jailFreeCards > 0) {
+    parts.push(`${item.jailFreeCards} Prison Card${item.jailFreeCards > 1 ? 's' : ''}`);
+  }
+
+  return {
+    totalValue: item.cash + propValue,
+    text: parts.length > 0 ? parts.join(' + ') : 'Nothing selected',
+    isEmpty: parts.length === 0,
+  };
 }
 
 export function TradeModal({
@@ -90,6 +122,7 @@ export function TradeModal({
     return { cash: 0, propertyIds: [], jailFreeCards: 0 };
   });
 
+  // Always show "You" on the left if you are part of the trade so You Give / You Get is crystal clear
   const leftPlayerId = isViewOnly && existingTrade ? existingTrade.proposerId : myPlayerId;
   const rightPlayerId = isViewOnly && existingTrade ? existingTrade.recipientId : targetPlayerId;
 
@@ -107,6 +140,23 @@ export function TradeModal({
     () => (rightPlayer ? getTradableTileIds(gameState, rightPlayer.id) : []),
     [gameState, rightPlayer],
   );
+
+  const leftSummary = useMemo(() => computeOfferSummary(gameState, leftItems), [gameState, leftItems]);
+  const rightSummary = useMemo(() => computeOfferSummary(gameState, rightItems), [gameState, rightItems]);
+
+  const leftRoleLabel =
+    isViewOnly && existingTrade
+      ? leftPlayerId === myPlayerId
+        ? 'You Give'
+        : `${leftPlayer?.nickname ?? 'Sender'} Gives`
+      : 'You Give';
+
+  const rightRoleLabel =
+    isViewOnly && existingTrade
+      ? rightPlayerId === myPlayerId
+        ? 'You Give'
+        : `${rightPlayer?.nickname ?? 'Partner'} Gives`
+      : 'You Receive';
 
   const toggleProperty = (side: 'left' | 'right', tileId: number) => {
     if (isViewOnly) return;
@@ -157,20 +207,22 @@ export function TradeModal({
   const title = isCountering
     ? 'Counter Trade Offer'
     : isViewOnly
-      ? `Trade Offer (${existingTrade?.status ?? 'PENDING'})`
-      : 'Create Trade Offer';
+      ? `Trade Offer • ${existingTrade?.status ?? 'PENDING'}`
+      : 'Trade Deal';
 
   const subtitle =
     leftPlayer && rightPlayer
       ? `${leftPlayer.nickname} ⇄ ${rightPlayer.nickname}`
       : undefined;
 
+  const canSend = Boolean(rightPlayer && (!leftSummary.isEmpty || !rightSummary.isEmpty));
+
   return (
     <ModalShell title={title} subtitle={subtitle} wide onClose={onClose}>
       {!isViewOnly && !isCountering && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <label className="setting-label" htmlFor="trade-partner-select" style={{ whiteSpace: 'nowrap' }}>
-            Trade With:
+        <div className="trade-partner-bar">
+          <label className="setting-label" htmlFor="trade-partner-select" style={{ marginBottom: 0, whiteSpace: 'nowrap' }}>
+            Trade Partner
           </label>
           <select
             id="trade-partner-select"
@@ -191,33 +243,65 @@ export function TradeModal({
       )}
 
       {leftPlayer && rightPlayer ? (
-        <div className="trade-columns">
-          <TradeColumn
-            roleLabel="Offering"
-            roleTone="offered"
-            player={leftPlayer}
-            gameState={gameState}
-            tradableIds={leftTradable}
-            items={leftItems}
-            readOnly={isViewOnly}
-            onCashChange={(cash) => setMyOffer((prev) => ({ ...prev, cash }))}
-            onJailCardChange={(jailFreeCards) => setMyOffer((prev) => ({ ...prev, jailFreeCards }))}
-            onToggleProperty={(id) => toggleProperty('left', id)}
-          />
+        <>
+          {/* Crystal-Clear Live Trade Summary Bar */}
+          <div className="trade-summary-strip" aria-live="polite">
+            <div className="trade-summary-half trade-summary-give">
+              <div className="trade-summary-label">
+                <span>{leftPlayer.nickname} gives</span>
+                <span className="trade-summary-val">${leftSummary.totalValue.toLocaleString()}</span>
+              </div>
+              <div className={`trade-summary-items ${leftSummary.isEmpty ? 'is-empty' : ''}`}>
+                {leftSummary.text}
+              </div>
+            </div>
 
-          <TradeColumn
-            roleLabel="Requesting"
-            roleTone="requested"
-            player={rightPlayer}
-            gameState={gameState}
-            tradableIds={rightTradable}
-            items={rightItems}
-            readOnly={isViewOnly}
-            onCashChange={(cash) => setTheirOffer((prev) => ({ ...prev, cash }))}
-            onJailCardChange={(jailFreeCards) => setTheirOffer((prev) => ({ ...prev, jailFreeCards }))}
-            onToggleProperty={(id) => toggleProperty('right', id)}
-          />
-        </div>
+            <div className="trade-summary-swap" aria-hidden="true">
+              ⇄
+            </div>
+
+            <div className="trade-summary-half trade-summary-get">
+              <div className="trade-summary-label">
+                <span>{rightPlayer.nickname} gives</span>
+                <span className="trade-summary-val">${rightSummary.totalValue.toLocaleString()}</span>
+              </div>
+              <div className={`trade-summary-items ${rightSummary.isEmpty ? 'is-empty' : ''}`}>
+                {rightSummary.text}
+              </div>
+            </div>
+          </div>
+
+          {/* Strictly Parallel Side-by-Side Columns (Desktop + Tablet + Mobile) */}
+          <div className="trade-columns trade-columns-parallel">
+            <TradeColumn
+              roleLabel={leftRoleLabel}
+              roleTone="offered"
+              player={leftPlayer}
+              gameState={gameState}
+              tradableIds={leftTradable}
+              items={leftItems}
+              totalValue={leftSummary.totalValue}
+              readOnly={isViewOnly}
+              onCashChange={(cash) => setMyOffer((prev) => ({ ...prev, cash }))}
+              onJailCardChange={(jailFreeCards) => setMyOffer((prev) => ({ ...prev, jailFreeCards }))}
+              onToggleProperty={(id) => toggleProperty('left', id)}
+            />
+
+            <TradeColumn
+              roleLabel={rightRoleLabel}
+              roleTone="requested"
+              player={rightPlayer}
+              gameState={gameState}
+              tradableIds={rightTradable}
+              items={rightItems}
+              totalValue={rightSummary.totalValue}
+              readOnly={isViewOnly}
+              onCashChange={(cash) => setTheirOffer((prev) => ({ ...prev, cash }))}
+              onJailCardChange={(jailFreeCards) => setTheirOffer((prev) => ({ ...prev, jailFreeCards }))}
+              onToggleProperty={(id) => toggleProperty('right', id)}
+            />
+          </div>
+        </>
       ) : (
         <div style={{ color: 'var(--text-secondary)', textAlign: 'center', padding: 16 }}>
           No active players available for trading.
@@ -231,24 +315,24 @@ export function TradeModal({
               <>
                 <button
                   type="button"
-                  className="btn btn-success"
+                  className="btn btn-success btn-sm"
                   disabled={busy}
                   onClick={() => void handleTradeDecision({ type: 'ACCEPT_TRADE', tradeId: existingTrade.id })}
                 >
-                  Accept Trade
+                  Accept Deal
                 </button>
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-primary btn-sm"
                   disabled={busy}
                   onClick={() => setIsCountering(true)}
                 >
-                  <TradeArrowsIcon size={15} />
+                  <TradeArrowsIcon size={14} />
                   Counteroffer
                 </button>
                 <button
                   type="button"
-                  className="btn btn-danger"
+                  className="btn btn-danger btn-sm"
                   disabled={busy}
                   onClick={() => void handleTradeDecision({ type: 'REJECT_TRADE', tradeId: existingTrade.id })}
                 >
@@ -259,29 +343,29 @@ export function TradeModal({
             {amProposer && existingTrade.status === 'PENDING' && (
               <button
                 type="button"
-                className="btn btn-danger"
+                className="btn btn-danger btn-sm"
                 disabled={busy}
                 onClick={() => void handleTradeDecision({ type: 'CANCEL_TRADE', tradeId: existingTrade.id })}
               >
                 Cancel Trade
               </button>
             )}
-            <button type="button" className="btn btn-secondary" onClick={onClose}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
               Close
             </button>
           </>
         ) : (
           <>
-            <button type="button" className="btn btn-secondary" onClick={onClose}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
               Cancel
             </button>
             <button
               type="button"
-              className="btn btn-primary"
-              disabled={busy || !rightPlayer}
+              className="btn btn-primary btn-sm"
+              disabled={busy || !canSend}
               onClick={() => void handleSubmit()}
             >
-              <TradeArrowsIcon size={15} />
+              <TradeArrowsIcon size={14} />
               {isCountering ? 'Send Counteroffer' : 'Send Trade Offer'}
             </button>
           </>
@@ -298,6 +382,7 @@ function TradeColumn({
   gameState,
   tradableIds,
   items,
+  totalValue,
   readOnly,
   onCashChange,
   onJailCardChange,
@@ -309,6 +394,7 @@ function TradeColumn({
   gameState: ClientGameState;
   tradableIds: number[];
   items: TradeOfferItem;
+  totalValue: number;
   readOnly: boolean;
   onCashChange: (cash: number) => void;
   onJailCardChange: (cards: number) => void;
@@ -341,80 +427,124 @@ function TradeColumn({
     onCashChange(clamped);
   };
 
+  const addQuickCash = (delta: number) => {
+    if (readOnly || maxCash === 0) return;
+    onCashChange(Math.max(0, Math.min(maxCash, items.cash + delta)));
+  };
+
   return (
     <div className={`trade-side-card trade-side-${roleTone}`}>
+      {/* Player Identity + Role Badge */}
       <div className="trade-side-header">
-        <span className={`trade-side-badge trade-side-badge-${roleTone}`}>{roleLabel}</span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-          <span className="color-dot" style={{ background: player.color }} />
-          <strong style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {player.nickname}
-          </strong>
+        <div className="trade-player-id">
+          <span
+            className="trade-player-token"
+            style={{ borderColor: player.color }}
+            aria-hidden="true"
+          >
+            <TokenEmojiGlyph emoji={player.tokenEmoji} size={15} />
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div className="trade-player-name">{player.nickname}</div>
+            <div className="trade-player-bal">Bal: ${maxCash.toLocaleString()}</div>
+          </div>
         </div>
+        <span className={`trade-side-badge trade-side-badge-${roleTone}`}>{roleLabel}</span>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-          <span>Cash ($0 – ${maxCash.toLocaleString()})</span>
+      {/* Cash Section */}
+      {readOnly ? (
+        <div className="trade-readonly-cash">
+          <span>Cash</span>
           <strong>${items.cash.toLocaleString()}</strong>
         </div>
-        <div className="slider-number-row">
+      ) : (
+        <div className="trade-cash-box">
+          <div className="trade-cash-top">
+            <span>Cash</span>
+            <div className="trade-cash-input-wrap">
+              <span>$</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                className="input-field trade-cash-input"
+                disabled={maxCash === 0}
+                value={cashText}
+                aria-label={`${player.nickname} cash amount`}
+                onChange={(e) => handleManualCashChange(e.target.value)}
+                onBlur={handleManualCashBlur}
+              />
+            </div>
+          </div>
+
           <input
             type="range"
             className="trade-range-slider"
             min={0}
             max={maxCash}
             step={10}
-            disabled={readOnly || maxCash === 0}
+            disabled={maxCash === 0}
             value={Math.min(items.cash, maxCash)}
             aria-label={`${player.nickname} cash slider`}
             onChange={(e) => onCashChange(Number(e.target.value))}
           />
-          <div className="numeric-input-box">
-            <span className="numeric-input-prefix" aria-hidden="true">
-              $
-            </span>
-            <input
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              className="input-field numeric-manual-input"
-              disabled={readOnly || maxCash === 0}
-              value={cashText}
-              aria-label={`${player.nickname} exact cash amount`}
-              onChange={(e) => handleManualCashChange(e.target.value)}
-              onBlur={handleManualCashBlur}
-            />
-          </div>
-        </div>
-      </div>
 
-      {player.jailFreeCards > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.8rem' }}>
-          <span>Prison Free Cards ({player.jailFreeCards})</span>
-          <input
-            type="number"
-            className="input-field"
-            style={{ width: 64, padding: '4px 8px', textAlign: 'center' }}
-            min={0}
-            max={player.jailFreeCards}
-            disabled={readOnly}
-            value={items.jailFreeCards}
-            onChange={(e) =>
-              onJailCardChange(Math.max(0, Math.min(player.jailFreeCards, Number(e.target.value) || 0)))
-            }
-          />
+          {maxCash > 0 && (
+            <div className="trade-quick-cash-row">
+              <button type="button" className="trade-quick-btn" onClick={() => addQuickCash(50)}>
+                +$50
+              </button>
+              <button type="button" className="trade-quick-btn" onClick={() => addQuickCash(100)}>
+                +$100
+              </button>
+              {items.cash > 0 && (
+                <button type="button" className="trade-quick-btn" onClick={() => onCashChange(0)}>
+                  Clear
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
+      {/* Prison Free Cards */}
+      {(readOnly ? items.jailFreeCards > 0 : player.jailFreeCards > 0) && (
+        <div className="trade-jail-row">
+          <span>Prison Card ({player.jailFreeCards})</span>
+          {readOnly ? (
+            <strong>×{items.jailFreeCards}</strong>
+          ) : (
+            <input
+              type="number"
+              className="input-field trade-jail-input"
+              min={0}
+              max={player.jailFreeCards}
+              value={items.jailFreeCards}
+              onChange={(e) =>
+                onJailCardChange(Math.max(0, Math.min(player.jailFreeCards, Number(e.target.value) || 0)))
+              }
+            />
+          )}
+        </div>
+      )}
+
+      {/* Properties List */}
+      <div className="trade-prop-header">
+        <span>Properties ({items.propertyIds.length})</span>
+        <span>Total: ${totalValue.toLocaleString()}</span>
+      </div>
+
+      <div className="trade-prop-list">
         {displayTileIds.length === 0 ? (
-          <div style={{ textAlign: 'center', fontSize: '0.78rem', color: 'var(--text-muted)', padding: 10 }}>
-            {readOnly ? 'No properties included' : 'No unimproved properties'}
+          <div className="trade-empty-props">
+            {readOnly ? 'No properties included' : 'No tradable properties'}
           </div>
         ) : (
           displayTileIds.map((tileId) => {
             const tile = getTileById(gameState.settings.mapId, tileId);
+            const propState = gameState.properties[tileId];
+            const isMortgaged = Boolean(propState?.mortgaged);
             const selected = items.propertyIds.includes(tileId);
             const price = isPurchasableTile(tile) ? tile.price : 0;
             const dotColor =
@@ -428,25 +558,26 @@ function TradeColumn({
                 disabled={readOnly}
                 onClick={() => onToggleProperty(tileId)}
               >
-                <span style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                <span className="trade-prop-left">
                   <span className="color-dot" style={{ background: dotColor }} />
                   {tile.brandKey ? (
                     <BrandLogo
                       brandKey={tile.brandKey}
                       brandColor={tile.brandColor}
                       badgeCode={tile.badgeCode}
-                      size={16}
+                      size={14}
                     />
                   ) : (tile.type === 'STREET' || tile.type === 'TRANSIT') && tile.countryCode ? (
-                    <CountryFlag code={tile.countryCode} countryName={tile.country} size={15} />
+                    <CountryFlag code={tile.countryCode} countryName={tile.country} size={14} />
                   ) : (
-                    <TileCategoryIcon kind={tile.iconKind} size={14} />
+                    <TileCategoryIcon kind={tile.iconKind} size={13} />
                   )}
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {tile.name}
-                  </span>
+                  <span className="trade-prop-name">{tile.name}</span>
                 </span>
-                <span style={{ flexShrink: 0 }}>{'$'}{price}</span>
+                <span className="trade-prop-right">
+                  {isMortgaged && <span className="trade-mort-tag">MORT</span>}
+                  <span>${price}</span>
+                </span>
               </button>
             );
           })
