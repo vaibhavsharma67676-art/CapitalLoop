@@ -1,14 +1,34 @@
 import type { CSSProperties } from 'react';
 
+interface TokenEmojiGlyphProps {
+  emoji: string;
+  size?: number;
+  className?: string;
+}
+
 /**
- * Universal emoji player token.
- *
- * Every player picks ANY emoji as their token; the player color renders as a
- * bold colored ring + outer aura + dark inner disc so the emoji stays crisp
- * and readable on every player color (including bright yellow/lime).
- *
- * `size` is the overall token diameter in pixels. The emoji glyph scales
- * proportionally. `isCurrent` adds a pulsing aura for the active mover.
+ * Renders the original native emoji character everywhere (Lobby, Player List,
+ * Emoji Picker & Trade Modal) while keeping existing imports intact.
+ */
+export function TokenEmojiGlyph({ emoji, size = 18, className = '' }: TokenEmojiGlyphProps) {
+  return (
+    <span
+      className={`emoji-player-token-face ${className}`.trim()}
+      style={{
+        fontSize: size,
+        lineHeight: 1,
+        display: 'inline-block',
+        fontFamily: "'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI', sans-serif",
+      }}
+      aria-hidden="true"
+    >
+      {emoji}
+    </span>
+  );
+}
+
+/**
+ * Original universal emoji player token.
  */
 interface EmojiPlayerTokenProps {
   emoji: string;
