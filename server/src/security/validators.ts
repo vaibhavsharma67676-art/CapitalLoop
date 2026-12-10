@@ -201,6 +201,7 @@ export const chatSendSchema = authEnvelopeSchema.extend({
     .min(1, 'Message cannot be empty.')
     .max(CHAT_MAX_LENGTH)
     .refine((v) => !controlCharsRegex.test(v), 'Message contains invalid control characters.'),
+  channel: z.enum(['ALL', 'TEAM']).optional(),
 });
 
 const tileIdSchema = z.number().int().min(0).max(BOARD_TILE_COUNT - 1);
