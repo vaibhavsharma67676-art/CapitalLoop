@@ -29,27 +29,20 @@ export function SettingsPanel({
 
   return (
     <div className="settings-panel-stack">
-      {/* 1. Board Edition */}
+      {/* Group 1: Board Selection */}
       <div className="settings-group">
-        <div className="settings-group-header">
-          <span className="settings-group-title">Game Board Edition</span>
-        </div>
-        <div className="settings-board-section">
-          <BoardSelectorCards
-            selectedMapId={settings.mapId}
-            disabled={!editable}
-            compact={compactBoards}
-            onSelect={(mapId) => update({ mapId })}
-          />
-        </div>
+        <div className="settings-group-title">Game Board Edition</div>
+        <BoardSelectorCards
+          selectedMapId={settings.mapId}
+          disabled={!editable}
+          compact={compactBoards}
+          onSelect={(mapId) => update({ mapId })}
+        />
       </div>
 
-      {/* 2. Economy & Match Pace */}
+      {/* Group 2: Economy & Match Pace */}
       <div className="settings-group">
-        <div className="settings-group-header">
-          <span className="settings-group-title">Economy &amp; Match Setup</span>
-        </div>
-
+        <div className="settings-group-title">Economy &amp; Match Setup</div>
         <div className="settings-grid">
           <SliderNumberSetting
             id="set-starting-cash"
@@ -155,18 +148,17 @@ export function SettingsPanel({
               value={settings.gameMode ?? 'INDIVIDUAL'}
               onChange={(e) => update({ gameMode: e.target.value as 'INDIVIDUAL' | 'TEAM' })}
             >
-              <option value="INDIVIDUAL">Individual</option>
-              <option value="TEAM">Team</option>
+              <option value="INDIVIDUAL">Individual (Classic)</option>
+              <option value="TEAM">Team Mode</option>
             </select>
-            <span className="setting-hint">Optional team play — individual play unchanged.</span>
           </div>
 
           <div className="setting-item">
-            <label className="setting-label" htmlFor="set-idle-remove">
+            <label className="setting-label" htmlFor="set-auto-remove">
               Auto-Remove Idle Players
             </label>
             <select
-              id="set-idle-remove"
+              id="set-auto-remove"
               className="select-field"
               disabled={!editable}
               value={String(settings.autoRemoveMissedTurns ?? 2)}
@@ -174,21 +166,12 @@ export function SettingsPanel({
             >
               {(SETTINGS_BOUNDS.autoRemoveMissedTurnsOptions as readonly number[]).map((opt) => (
                 <option key={opt} value={String(opt)}>
-                  {opt === 0 ? 'Off' : `${opt} missed turns`}
+                  {opt === 0 ? 'Off' : `After ${opt} missed turns`}
                 </option>
               ))}
             </select>
           </div>
-        </div>
-      </div>
 
-      {/* 3. Rules & House Options */}
-      <div className="settings-group">
-        <div className="settings-group-header">
-          <span className="settings-group-title">Rules &amp; House Options</span>
-        </div>
-
-        <div className="settings-grid">
           <div className="setting-item">
             <label className="setting-label" htmlFor="set-tax">
               Income Tax Mode
@@ -246,7 +229,13 @@ export function SettingsPanel({
               <option value="BANK">Return to Bank</option>
             </select>
           </div>
+        </div>
+      </div>
 
+      {/* Group 3: House Rules & Gameplay Toggles */}
+      <div className="settings-group">
+        <div className="settings-group-title">House Rules &amp; Mechanics</div>
+        <div className="settings-grid">
           <ToggleSetting
             label="Vacation Cash Pot"
             hint="Taxes & fines grow the Vacation reward"
@@ -340,6 +329,9 @@ export function SettingsPanel({
   );
 }
 
+/**
+ * Synchronized Range Slider + Manual Numeric Input with debounced network commit.
+ */
 function SliderNumberSetting({
   id,
   label,
@@ -507,7 +499,7 @@ function ToggleSetting({
       className={`setting-item setting-item-toggle ${disabled ? 'is-disabled' : ''}`}
       style={{ cursor: disabled ? 'default' : 'pointer' }}
     >
-      <div className="setting-toggle-copy">
+      <div style={{ minWidth: 0, paddingRight: 8 }}>
         <div className="setting-label">{label}</div>
         <div className="setting-hint">{hint}</div>
       </div>
@@ -519,7 +511,9 @@ function ToggleSetting({
           disabled={disabled}
           onChange={(e) => onToggle(e.target.checked)}
         />
-        <span className="setting-switch-thumb" aria-hidden="true" />
+        <span className="setting-switch-track" aria-hidden="true">
+          <span className="setting-switch-thumb" />
+        </span>
       </span>
     </label>
   );
