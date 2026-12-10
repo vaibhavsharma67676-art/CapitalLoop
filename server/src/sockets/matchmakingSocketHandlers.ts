@@ -1,9 +1,6 @@
 import type { ClientToServerEvents, ServerToClientEvents } from '@capitalloop/shared';
 import type { Server, Socket } from 'socket.io';
-import {
-  QUICK_MATCH_SETUP_TIMEOUT_MS,
-  type GameController,
-} from '../game/gameController';
+import type { GameController } from '../game/gameController';
 import type { MatchmakingManager } from '../rooms/matchmakingManager';
 import type { RoomManager } from '../rooms/roomManager';
 import type { SlidingWindowRateLimiter } from '../security/rateLimiter';
@@ -15,7 +12,7 @@ export function registerMatchmakingSocketHandlers(
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
   roomManager: RoomManager,
   matchmakingManager: MatchmakingManager,
-  gameController: GameController,
+  _gameController: GameController,
   joinRateLimiter: SlidingWindowRateLimiter,
   trustProxy = 0,
 ): void {
@@ -66,6 +63,7 @@ export function registerMatchmakingSocketHandlers(
     }
 
     // Match formed: place all matched players into the MATCH_SETUP settings confirmation stage
+    // (manual start only — no auto-start countdown timer)
     const { roomCode, assignments } = outcome.match;
     for (const assignment of assignments) {
       const peerSocket = io.sockets.sockets.get(assignment.socketId);
@@ -84,7 +82,6 @@ export function registerMatchmakingSocketHandlers(
       return;
     }
 
-    gameController.scheduleQuickMatchSetupTimeout(roomCode, QUICK_MATCH_SETUP_TIMEOUT_MS);
     const snapshot = roomManager.toSnapshot(record);
 
     for (const assignment of assignments) {
