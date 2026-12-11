@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import { SiteFooter } from '../components/SiteFooter';
 import { SiteHeader } from '../components/SiteHeader';
 import {
   compressAvatarFile,
+  deleteAccount,
   fetchProfile,
   uploadAvatar,
   type ClientUser,
@@ -29,6 +30,45 @@ const MAP_LABELS: Record<string, string> = {
   'luxury-empire': 'Wealth & Luxury',
   'global-capitals': 'Global Capitals',
 };
+
+function EyeIcon({ visible }: { visible: boolean }) {
+  if (visible) {
+    return (
+      <svg
+        width="17"
+        height="17"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+        <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+        <line x1="1" y1="1" x2="23" y2="23" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
 
 function formatDate(ms: number): string {
   return new Date(ms).toLocaleDateString(undefined, {
@@ -67,6 +107,11 @@ export function ProfilePage({
   const [history, setHistory] = useState<MatchHistoryRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [showDeletePassword, setShowDeletePassword] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -105,6 +150,31 @@ export function ProfilePage({
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
+  };
+
+  const handleDeleteAccount = async (e: FormEvent) => {
+    e.preventDefault();
+    if (deleting) return;
+    setDeleteError(null);
+
+    if (!deletePassword) {
+      setDeleteError('Please enter your password to confirm account deletion.');
+      return;
+    }
+
+    setDeleting(true);
+    const res = await deleteAccount(deletePassword);
+    setDeleting(false);
+
+    if (!res.ok) {
+      setDeleteError(res.error ?? 'Could not delete account. Please try again.');
+      return;
+    }
+
+    setProfile(null);
+    onLogout();
+    pushToast('success', 'Your account has been permanently deleted.');
+    onNavigateHome();
   };
 
   const winRate =
@@ -318,6 +388,91 @@ export function ProfilePage({
                 </tbody>
               </table>
             </div>
+          )}
+        </section>
+
+        {/* ---- Danger Zone: Delete Account ---- */}
+        <section className="panel-card profile-danger-zone" aria-label="Account deletion">
+          <div className="profile-danger-head">
+            <div>
+              <h2>Delete account</h2>
+              <p className="profile-danger-copy">
+                Permanently remove your account, avatar, XP level, stats, and match history. This
+                action cannot be undone.
+              </p>
+            </div>
+            {!showDeleteConfirm && (
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={() => {
+                  setShowDeleteConfirm(true);
+                  setDeleteError(null);
+                  setDeletePassword('');
+                  setShowDeletePassword(false);
+                }}
+              >
+                Delete Account
+              </button>
+            )}
+          </div>
+
+          {showDeleteConfirm && (
+            <form
+              className="profile-delete-confirm"
+              onSubmit={(e) => void handleDeleteAccount(e)}
+            >
+              <div className="auth-field">
+                <label htmlFor="delete-account-password">
+                  Enter your password to permanently delete <strong>{profile.username}</strong>
+                </label>
+                <div className="auth-password-wrap">
+                  <input
+                    id="delete-account-password"
+                    type={showDeletePassword ? 'text' : 'password'}
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    placeholder="Current password"
+                    autoComplete="current-password"
+                    maxLength={200}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="auth-password-toggle"
+                    onClick={() => setShowDeletePassword((prev) => !prev)}
+                    aria-label={showDeletePassword ? 'Hide password' : 'Show password'}
+                    title={showDeletePassword ? 'Hide password' : 'Show password'}
+                  >
+                    <EyeIcon visible={showDeletePassword} />
+                  </button>
+                </div>
+              </div>
+
+              {deleteError && (
+                <p className="auth-error" role="alert">
+                  {deleteError}
+                </p>
+              )}
+
+              <div className="profile-delete-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={deleting}
+                  onClick={() => {
+                    setShowDeleteConfirm(false);
+                    setDeletePassword('');
+                    setDeleteError(null);
+                  }}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-danger btn-sm" disabled={deleting}>
+                  {deleting ? 'Deleting…' : 'Permanently Delete Account'}
+                </button>
+              </div>
+            </form>
           )}
         </section>
       </main>
