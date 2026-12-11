@@ -105,6 +105,8 @@ export function SiteHeader({
   onOpenLogin,
   onLogout,
 }: SiteHeaderProps) {
+  const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
+
   return (
     <header className="site-header tw-site-header" role="banner">
       <button
@@ -117,15 +119,24 @@ export function SiteHeader({
       </button>
 
       <nav className="tw-nav-pill" aria-label="Primary">
-        <a className="tw-nav-item" href="/leaderboard">
+        <a
+          className={`tw-nav-item ${currentPath === '/leaderboard' ? 'tw-nav-item--active' : ''}`}
+          href="/leaderboard"
+        >
           <NavTrophyIcon />
           <span>Leaderboard</span>
         </a>
-        <a className="tw-nav-item" href="/how-to-play">
+        <a
+          className={`tw-nav-item ${currentPath === '/how-to-play' ? 'tw-nav-item--active' : ''}`}
+          href="/how-to-play"
+        >
           <NavGuideIcon />
           <span>Guide</span>
         </a>
-        <a className="tw-nav-item" href="/rules">
+        <a
+          className={`tw-nav-item ${currentPath === '/rules' ? 'tw-nav-item--active' : ''}`}
+          href="/rules"
+        >
           <NavRulesIcon />
           <span>Rules</span>
         </a>
@@ -148,7 +159,7 @@ export function SiteHeader({
                   {user.username.slice(0, 2).toUpperCase()}
                 </span>
               )}
-              <span>{user.username}</span>
+              <span className="tw-account-name">{user.username}</span>
               <span className="tw-lvl-tag">Lv {user.level}</span>
             </button>
             {onLogout && (
