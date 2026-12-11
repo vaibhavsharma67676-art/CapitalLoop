@@ -1,19 +1,22 @@
 {
-  "name": "CapitalLoop — Multiplayer Strategy Board Game",
+  "name": "CapitalLoop – Free Monopoly Style Multiplayer Board Game",
   "short_name": "CapitalLoop",
-  "description": "Premium dark blue themed multiplayer strategy board game with three unique boards, Play Online matchmaking, private rooms, fair cryptographic dice, and AI bots.",
+  "description": "100% free Monopoly-style multiplayer strategy board game online with 3 boards, free private rooms, fair cryptographic dice and smart AI bots.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#080F1F",
-  "theme_color": "#080F1F",
-  "lang": "en",
-  "categories": ["games", "entertainment"],
+  "background_color": "#0B1326",
+  "theme_color": "#14213D",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080F1F'/%3E%3Cpath d='M32 14a18 18 0 1 0 15.6 27' fill='none' stroke='%233B82F6' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
     }
   ]
 }
