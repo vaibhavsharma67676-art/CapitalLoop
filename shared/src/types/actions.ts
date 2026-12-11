@@ -12,6 +12,7 @@ export type GameAction =
   | { type: 'SELL_HOUSE'; tileId: number }
   | { type: 'MORTGAGE_PROPERTY'; tileId: number }
   | { type: 'UNMORTGAGE_PROPERTY'; tileId: number }
+  | { type: 'SELL_PROPERTY'; tileId: number }
   | { type: 'PAY_JAIL_BAIL' }
   | { type: 'USE_JAIL_CARD' }
   | { type: 'CHOOSE_TAX_OPTION'; choice: 'FLAT' | 'PERCENT' }
