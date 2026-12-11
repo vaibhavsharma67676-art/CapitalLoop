@@ -5,6 +5,11 @@ body,
   overflow-x: hidden;
 }
 
+/* Mobile-only live player cash strip (hidden on desktop where right rail is visible) */
+.mobile-cash-strip {
+  display: none;
+}
+
 /* Large & Ultrawide Desktop Screens (1600px–2560px+) — Spacious Board Proportions */
 @media (min-width: 1600px) {
   .game-shell {
@@ -219,7 +224,7 @@ body,
     gap: 6px;
     padding: 6px 9px;
     flex-shrink: 0;
-    min-height: 54px;
+    min-height: 52px;
   }
 
   .mobile-hud-left {
@@ -275,6 +280,115 @@ body,
     min-width: 44px;
     min-height: 44px;
     border-radius: var(--radius-sm);
+  }
+
+  /* Slim Live Player Cash Strip Directly Above the Board */
+  .mobile-cash-strip {
+    display: flex;
+    align-items: stretch;
+    gap: 5px;
+    width: 100%;
+    padding: 0 2px;
+    flex-shrink: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mobile-cash-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mobile-cash-chip {
+    flex: 1 0 auto;
+    min-width: 78px;
+    max-width: 148px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 10px;
+    background: var(--tw-navy-surface, var(--bg-surface));
+    border: 1px solid var(--tw-cream-12, var(--border-subtle));
+    color: var(--tw-cream, var(--text-primary));
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+
+  [data-theme='light'] .mobile-cash-chip {
+    background: #ffffff;
+    border-color: rgba(9, 13, 22, 0.15);
+    color: #090d16;
+  }
+
+  .mobile-cash-chip.is-turn {
+    border-color: var(--chip-color, var(--accent));
+    box-shadow: inset 0 0 0 1px var(--chip-color, var(--accent));
+  }
+
+  .mobile-cash-chip.is-bankrupt {
+    opacity: 0.46;
+  }
+
+  .mobile-cash-token {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #0f172a;
+    border: 2px solid var(--chip-color, #ff6b5b);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .mobile-cash-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.12;
+    gap: 1px;
+  }
+
+  .mobile-cash-name {
+    font-size: 0.64rem;
+    font-weight: 700;
+    color: var(--tw-cream-80, var(--text-secondary));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  [data-theme='light'] .mobile-cash-name {
+    color: #334155;
+  }
+
+  .mobile-cash-amount {
+    font-size: 0.74rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #10b981;
+    white-space: nowrap;
+  }
+
+  [data-theme='light'] .mobile-cash-amount {
+    color: #059669;
+  }
+
+  .mobile-cash-amount.is-low {
+    color: #f59e0b;
+  }
+
+  [data-theme='light'] .mobile-cash-amount.is-low {
+    color: #d97706;
+  }
+
+  .mobile-cash-amount.is-out {
+    color: #ef4444;
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
   }
 
   .game-rail.mobile-hidden,
@@ -744,6 +858,25 @@ body,
 
 /* Small Portrait Phones (<= 375px width) */
 @media (max-width: 375px) {
+  .mobile-cash-chip {
+    min-width: 72px;
+    padding: 3px 6px;
+    gap: 5px;
+  }
+
+  .mobile-cash-token {
+    width: 19px;
+    height: 19px;
+  }
+
+  .mobile-cash-name {
+    font-size: 0.6rem;
+  }
+
+  .mobile-cash-amount {
+    font-size: 0.69rem;
+  }
+
   .tile-center-badge {
     width: 15px;
     height: 15px;
@@ -833,6 +966,7 @@ body,
   }
 
   .mobile-top-hud,
+  .mobile-cash-strip,
   .mobile-action-dock,
   .mobile-event-slot,
   .mobile-drawer-bar {
