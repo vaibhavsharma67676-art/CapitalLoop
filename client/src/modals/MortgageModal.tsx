@@ -8,7 +8,7 @@ import {
   type ClientGameState,
   type GameAction,
 } from '@capitalloop/shared';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BrandLogo } from '../assets/BrandLogo';
 import { CountryFlag } from '../assets/countryFlags';
 import { TileCategoryIcon } from '../assets/icons';
@@ -28,7 +28,14 @@ export function MortgageModal({
   onClose,
 }: MortgageModalProps) {
   const [busyTile, setBusyTile] = useState<number | null>(null);
+  const [confirmDeleteTile, setConfirmDeleteTile] = useState<number | null>(null);
   const [buyingPending, setBuyingPending] = useState(false);
+
+  useEffect(() => {
+    if (confirmDeleteTile === null) return;
+    const timer = window.setTimeout(() => setConfirmDeleteTile(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [confirmDeleteTile]);
 
   const me = gameState.players[myPlayerId];
   const currentPlayerId = gameState.turnOrder[gameState.currentPlayerIndex] ?? '';
@@ -67,6 +74,15 @@ export function MortgageModal({
     }
   };
 
+  const handleDeleteTile = async (tileId: number) => {
+    if (confirmDeleteTile !== tileId) {
+      setConfirmDeleteTile(tileId);
+      return;
+    }
+    setConfirmDeleteTile(null);
+    await run(tileId, { type: 'SELL_PROPERTY', tileId });
+  };
+
   const handleBuyPendingNow = async () => {
     setBuyingPending(true);
     try {
@@ -79,7 +95,7 @@ export function MortgageModal({
 
   return (
     <ModalShell
-      title={pendingTile ? 'Mortgage Properties to Raise Cash' : 'Property & Mortgage Manager'}
+      title={pendingTile ? 'Mortgage or Delete Properties for Cash' : 'Property & Mortgage Manager'}
       subtitle={`Available Cash: $${me?.cash ?? 0} • Unmortgage Interest: ${gameState.settings.mortgageInterestPercent}%`}
       wide
       onClose={onClose}
@@ -93,7 +109,7 @@ export function MortgageModal({
             <div className="mortgage-purchase-sub">
               {canAffordPendingNow
                 ? `You now have $${me?.cash ?? 0} — ready to buy ${pendingTile.name}!`
-                : `Need $${pendingShortfall} more cash. Mortgage eligible properties below without losing your turn.`}
+                : `Need $${pendingShortfall} more cash. Mortgage or delete properties below without losing your turn.`}
             </div>
           </div>
 
@@ -112,13 +128,15 @@ export function MortgageModal({
 
       {!gameState.settings.mortgageEnabled && (
         <div className="mortgage-notice-warn">
-          Mortgaging is disabled in this room&apos;s settings.
+          Mortgaging is disabled in this room&apos;s settings. You can still delete properties to
+          return them to the Bank.
         </div>
       )}
 
       {!canLiquidateNow && (
         <div className="mortgage-notice-warn">
-          You can mortgage or sell buildings during your own turn (or while settling debt).
+          You can mortgage, delete properties, or sell buildings during your own turn (or while
+          settling debt).
         </div>
       )}
 
@@ -133,6 +151,9 @@ export function MortgageModal({
             if (!isPurchasableTile(tile)) return null;
 
             const unmortgageCost = getUnmortgageCost(tile, gameState.settings.mortgageInterestPercent);
+            const deleteRefund = prop.mortgaged
+              ? Math.max(0, tile.price - tile.mortgageValue)
+              : tile.price;
             const dotColor =
               tile.type === 'STREET' ? `var(--group-${tile.colorGroup})` : '#94a3b8';
 
@@ -156,11 +177,16 @@ export function MortgageModal({
               prop.mortgaged &&
               (me?.cash ?? 0) >= unmortgageCost;
 
+            const canDeleteTile =
+              canLiquidateNow && prop.houses === 0 && !groupHasBuildings;
+
+            const isConfirmingDelete = confirmDeleteTile === prop.tileId;
+
             return (
               <div
                 key={prop.tileId}
                 className="lobby-player-row"
-                style={{ opacity: prop.mortgaged ? 0.8 : 1 }}
+                style={{ opacity: prop.mortgaged ? 0.88 : 1 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                   <span className="color-dot" style={{ background: dotColor }} />
@@ -200,17 +226,17 @@ export function MortgageModal({
                     </div>
                     <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
                       {prop.mortgaged
-                        ? `Redeem cost: $${unmortgageCost} (incl. ${gameState.settings.mortgageInterestPercent}% interest)`
+                        ? `Redeem: $${unmortgageCost} (${gameState.settings.mortgageInterestPercent}% int.) • Delete: +$${deleteRefund} (50% rem.)`
                         : groupHasBuildings
                           ? prop.houses > 0
-                            ? `${prop.houses === HOTEL_LEVEL ? '1 Hotel' : `${prop.houses} House${prop.houses > 1 ? 's' : ''}`} — Sell buildings in group to mortgage`
-                            : 'Group has buildings — sell group buildings first to mortgage'
-                          : `Mortgage Value: +$${tile.mortgageValue}`}
+                            ? `${prop.houses === HOTEL_LEVEL ? '1 Hotel' : `${prop.houses} House${prop.houses > 1 ? 's' : ''}`} — Sell buildings in group first`
+                            : 'Group has buildings — sell group buildings first to mortgage or delete'
+                          : `Mortgage: +$${tile.mortgageValue} • Delete Refund: +$${tile.price}`}
                     </div>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                <div style={{ display: 'flex', gap: 6, flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                   {tile.type === 'STREET' && prop.houses > 0 && (
                     <button
                       type="button"
@@ -218,11 +244,15 @@ export function MortgageModal({
                       disabled={busyTile === prop.tileId || !canLiquidateNow}
                       onClick={() => void run(prop.tileId, { type: 'SELL_HOUSE', tileId: prop.tileId })}
                     >
-                      Sell (+${Math.floor(tile.houseCost / 2)})
+                      Sell (+$
+                      {Math.floor(
+                        (prop.houses === HOTEL_LEVEL ? tile.hotelCost : tile.houseCost) / 2,
+                      )}
+                      )
                     </button>
                   )}
 
-                  {!prop.mortgaged && prop.houses === 0 && (
+                  {gameState.settings.mortgageEnabled && !prop.mortgaged && prop.houses === 0 && (
                     <button
                       type="button"
                       className="btn btn-warning btn-xs"
@@ -235,7 +265,7 @@ export function MortgageModal({
                     </button>
                   )}
 
-                  {prop.mortgaged && (
+                  {gameState.settings.mortgageEnabled && prop.mortgaged && (
                     <button
                       type="button"
                       className="btn btn-primary btn-xs"
@@ -245,6 +275,39 @@ export function MortgageModal({
                       }
                     >
                       Unmortgage (-${unmortgageCost})
+                    </button>
+                  )}
+
+                  {prop.houses === 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-xs"
+                      disabled={busyTile === prop.tileId || !canDeleteTile}
+                      onClick={() => void handleDeleteTile(prop.tileId)}
+                      title={
+                        groupHasBuildings
+                          ? 'Sell all group buildings first'
+                          : prop.mortgaged
+                            ? `Return mortgaged property to Bank for remaining $${deleteRefund}`
+                            : `Return property to Bank for full $${deleteRefund} refund`
+                      }
+                      style={
+                        isConfirmingDelete
+                          ? {
+                              background: '#dc2626',
+                              color: '#ffffff',
+                              border: '1px solid #ef4444',
+                            }
+                          : {
+                              background: 'rgba(225, 29, 72, 0.16)',
+                              color: '#f43f5e',
+                              border: '1px solid rgba(244, 63, 94, 0.45)',
+                            }
+                      }
+                    >
+                      {isConfirmingDelete
+                        ? `Confirm (+$${deleteRefund})`
+                        : `Delete (+$${deleteRefund})`}
                     </button>
                   )}
                 </div>
