@@ -1284,6 +1284,77 @@ export function applyGameAction(
       return { ok: true, state, events };
     }
 
+    case 'SELL_PROPERTY': {
+      const isDebtorRaisingFunds =
+        state.phase === 'DEBT_RESOLUTION' && state.pendingDebt?.debtorId === actorId;
+      if (!canLiquidateInPhase(state.phase, isCurrentTurn, isDebtorRaisingFunds)) {
+        if (!isDebtorRaisingFunds && !isCurrentTurn) {
+          return fail('NOT_YOUR_TURN', 'You can only delete properties on your turn or to pay debt.');
+        }
+        return fail('INVALID_PHASE', 'Cannot delete properties right now.');
+      }
+
+      const tile = getTileById(state.settings.mapId, action.tileId);
+      const prop = state.properties[action.tileId];
+      if (!isPurchasableTile(tile) || !prop || prop.ownerId !== actorId) {
+        return fail('INVALID_TARGET', 'You do not own this property.');
+      }
+
+      if (prop.houses > 0) {
+        return fail('RULE_VIOLATION', 'Sell all buildings on this property before deleting it.');
+      }
+
+      if (tile.type === 'STREET') {
+        const groupHasBuildings = Object.values(state.properties).some((otherProp) => {
+          if (otherProp.houses <= 0) return false;
+          const otherTile = getTileById(state.settings.mapId, otherProp.tileId);
+          return otherTile.type === 'STREET' && otherTile.colorGroup === tile.colorGroup;
+        });
+        if (groupHasBuildings) {
+          return fail(
+            'RULE_VIOLATION',
+            'Sell all houses and hotels in this color group before deleting this property.',
+          );
+        }
+      }
+
+      const player = state.players[actorId]!;
+      const wasMortgaged = prop.mortgaged;
+      const refund = wasMortgaged
+        ? Math.max(0, tile.price - tile.mortgageValue)
+        : tile.price;
+
+      prop.ownerId = null;
+      prop.mortgaged = false;
+      prop.houses = 0;
+      player.cash += refund;
+
+      // Auto-cancel any pending trades referencing this returned property
+      for (const trade of state.trades) {
+        if (
+          trade.status === 'PENDING' &&
+          (trade.offered.propertyIds.includes(action.tileId) ||
+            trade.requested.propertyIds.includes(action.tileId))
+        ) {
+          trade.status = 'CANCELLED';
+          events.push({ type: 'TRADE_UPDATED', tradeId: trade.id, status: 'CANCELLED' });
+        }
+      }
+
+      appendLog(
+        state,
+        rng,
+        'PURCHASE',
+        wasMortgaged
+          ? `${player.nickname} returned mortgaged ${tile.name} to the Bank for $${refund} (remaining 50%).`
+          : `${player.nickname} returned ${tile.name} to the Bank for a full $${refund} refund.`,
+        { actorId: player.id, tileId: tile.id, amount: refund },
+      );
+
+      state.version += 1;
+      return { ok: true, state, events };
+    }
+
     case 'PAY_JAIL_BAIL': {
       if (!isCurrentTurn || state.phase !== 'WAITING_FOR_ROLL') {
         return fail('INVALID_PHASE', 'You can only pay bail at the start of your turn.');
@@ -1714,7 +1785,7 @@ export function applyGameAction(
       if (debtor.cash < debt.amount) {
         return fail(
           'INSUFFICIENT_FUNDS',
-          `Need $${debt.amount} to pay debt (you have $${debtor.cash}). Sell buildings, mortgage properties, or declare bankruptcy.`,
+          `Need $${debt.amount} to pay debt (you have $${debtor.cash}). Sell buildings, mortgage or delete properties, or declare bankruptcy.`,
         );
       }
 
