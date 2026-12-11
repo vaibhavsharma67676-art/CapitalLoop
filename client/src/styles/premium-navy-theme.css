@@ -1040,21 +1040,53 @@ input[type='radio'] {
 .tw-hero-headline {
   margin: 0 0 14px;
   font-family: var(--font-display);
-  font-size: clamp(2.4rem, 5.2vw, 4.4rem);
+  font-size: clamp(2.2rem, 4.8vw, 4.1rem);
   font-weight: 600;
-  line-height: 1.04;
+  line-height: 1.05;
   letter-spacing: -0.035em;
   color: var(--tw-cream);
-  max-width: 14ch;
+  max-width: 16ch;
   animation: twFadeUp 0.45s var(--tw-ease) both;
 }
 
 .tw-hero-sub {
   margin: 0;
-  max-width: 48ch;
-  font-size: clamp(0.95rem, 1.25vw, 1.05rem);
+  max-width: 54ch;
+  font-size: clamp(0.95rem, 1.25vw, 1.04rem);
   line-height: 1.56;
   color: var(--tw-cream-80);
+}
+
+.tw-hero-sub strong {
+  color: var(--tw-cream);
+  font-weight: 700;
+}
+
+.tw-hero-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.tw-free-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.34);
+}
+
+[data-theme='light'] .tw-free-pill,
+.tw-mode-light .tw-free-pill {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(5, 150, 105, 0.34);
 }
 
 .tw-hero-cta-group {
@@ -1168,7 +1200,7 @@ input[type='radio'] {
 
 .tw-section-desc {
   margin: 6px 0 0;
-  max-width: 50ch;
+  max-width: 52ch;
   font-size: 0.88rem;
   line-height: 1.5;
   color: var(--tw-cream-60);
@@ -1358,6 +1390,122 @@ input[type='radio'] {
   animation: twSpin 0.8s linear infinite;
 }
 
+/* ==========================================================================
+   HOMEPAGE COMPETITOR ADVANTAGES & ON-PAGE SEO FAQ
+   ========================================================================== */
+
+.tw-seo-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.tw-advantage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.tw-advantage-card {
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: var(--tw-navy-surface);
+  border: 1px solid var(--tw-cream-12);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--shadow-panel);
+}
+
+.tw-advantage-badge {
+  align-self: flex-start;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tw-coral);
+  background: var(--tw-coral-soft);
+  border: 1px solid rgba(255, 107, 91, 0.34);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.tw-advantage-card h3 {
+  margin: 2px 0 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--tw-cream);
+}
+
+.tw-advantage-fix {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--tw-cream-80);
+}
+
+.tw-advantage-pain {
+  margin: auto 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--tw-cream-12);
+  font-size: 0.74rem;
+  line-height: 1.44;
+  color: var(--tw-cream-60);
+}
+
+.tw-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tw-faq-item {
+  border-radius: 14px;
+  background: var(--tw-navy-surface);
+  border: 1px solid var(--tw-cream-12);
+  padding: 14px 18px;
+  transition: border-color 0.16s ease;
+}
+
+.tw-faq-item[open] {
+  border-color: var(--tw-cream-40);
+}
+
+.tw-faq-question {
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--tw-cream);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tw-faq-question::-webkit-details-marker {
+  display: none;
+}
+
+.tw-faq-question::after {
+  content: '+';
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--tw-coral);
+  flex-shrink: 0;
+}
+
+.tw-faq-item[open] .tw-faq-question::after {
+  content: '−';
+}
+
+.tw-faq-answer {
+  margin: 10px 0 2px;
+  font-size: 0.84rem;
+  line-height: 1.58;
+  color: var(--tw-cream-80);
+}
+
 .tw-guide-strip {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1492,6 +1640,10 @@ input[type='radio'] {
   .tw-hero-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .tw-advantage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 680px) {
@@ -1597,7 +1749,7 @@ input[type='radio'] {
   }
 
   .tw-hero-headline {
-    font-size: clamp(2.05rem, 10vw, 2.75rem);
+    font-size: clamp(1.95rem, 9.2vw, 2.65rem);
   }
 
   .tw-hero-cta-group {
@@ -1613,7 +1765,8 @@ input[type='radio'] {
   .tw-identity-row,
   .tw-hero-strip,
   .tw-guide-strip,
-  .tw-two-col {
+  .tw-two-col,
+  .tw-advantage-grid {
     grid-template-columns: 1fr;
   }
 
