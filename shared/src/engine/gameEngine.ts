@@ -78,6 +78,14 @@ function describeTradeBundle(state: GameState, item: TradeOfferItem): string {
   return parts.length > 0 ? parts.join(' + ') : 'nothing';
 }
 
+function formatDurationLabel(seconds: number): string {
+  if (seconds % 60 === 0) {
+    const mins = seconds / 60;
+    return mins === 1 ? '1m' : `${mins}m`;
+  }
+  return `${seconds}s`;
+}
+
 function fail(code: ActionErrorCode, error: string): ActionResult {
   return { ok: false, code, error };
 }
@@ -136,6 +144,7 @@ function finishTurnTransition(
     const now = refreshDeadlineNow ?? Date.now();
     state.turnStartedAt = now;
     state.turnDeadlineAt = computeTurnDeadline(state.settings, now);
+    state.turnTimeExtensions = { grantedBy: [], totalSeconds: 0, requested: false };
     return;
   }
 
@@ -189,7 +198,7 @@ function advanceToNextPlayerTurn(
   const now = rng.now();
   state.turnStartedAt = now;
   state.turnDeadlineAt = computeTurnDeadline(state.settings, now);
-  state.turnTimeExtensions = { grantedBy: [], totalSeconds: 0 };
+  state.turnTimeExtensions = { grantedBy: [], totalSeconds: 0, requested: false };
 
   const nextPlayerId = getCurrentPlayerId(state);
   events.push({ type: 'TURN_CHANGED', nextPlayerId, turnNumber: state.turnNumber });
@@ -1571,6 +1580,54 @@ export function applyGameAction(
       return { ok: true, state, events };
     }
 
+    case 'REQUEST_EXTRA_TIME': {
+      if (state.phase === 'GAME_OVER' || state.phase === 'AUCTION_ACTIVE') {
+        return fail(
+          'INVALID_PHASE',
+          state.phase === 'AUCTION_ACTIVE'
+            ? 'Extra time cannot be requested during an auction.'
+            : 'Extra time cannot be requested now.',
+        );
+      }
+      if (!isCurrentTurn) {
+        return fail('NOT_YOUR_TURN', 'Only the active player can request extra time.');
+      }
+      if (state.turnDeadlineAt === null) {
+        return fail('FEATURE_DISABLED', 'The turn timer is disabled in this room.');
+      }
+
+      const extensions = state.turnTimeExtensions ?? {
+        grantedBy: [],
+        totalSeconds: 0,
+        requested: false,
+      };
+      state.turnTimeExtensions = extensions;
+
+      if (extensions.requested) {
+        return fail('RULE_VIOLATION', 'You already requested extra time.');
+      }
+      if (extensions.totalSeconds + EXTRA_TIME_GRANT_SECONDS > EXTRA_TIME_MAX_PER_TURN_SECONDS) {
+        return fail(
+          'RULE_VIOLATION',
+          `The +${formatDurationLabel(EXTRA_TIME_MAX_PER_TURN_SECONDS)} per-turn extension limit has been reached.`,
+        );
+      }
+
+      const requester = state.players[actorId]!;
+      extensions.requested = true;
+
+      appendLog(
+        state,
+        rng,
+        'SYSTEM',
+        `${requester.nickname} requested +${formatDurationLabel(EXTRA_TIME_GRANT_SECONDS)} extra time.`,
+        { actorId: requester.id, amount: EXTRA_TIME_GRANT_SECONDS },
+      );
+
+      state.version += 1;
+      return { ok: true, state, events };
+    }
+
     case 'GRANT_EXTRA_TIME': {
       if (state.phase === 'GAME_OVER' || state.phase === 'AUCTION_ACTIVE') {
         return fail(
@@ -1587,17 +1644,29 @@ export function applyGameAction(
         return fail('FEATURE_DISABLED', 'The turn timer is disabled in this room.');
       }
 
-      const extensions = state.turnTimeExtensions;
+      const extensions = state.turnTimeExtensions ?? {
+        grantedBy: [],
+        totalSeconds: 0,
+        requested: false,
+      };
+      state.turnTimeExtensions = extensions;
+
+      if (!extensions.requested) {
+        return fail(
+          'RULE_VIOLATION',
+          'Extra time can only be granted when the active player requests it.',
+        );
+      }
       if (extensions.grantedBy.includes(actorId)) {
         return fail(
           'RULE_VIOLATION',
-          `You already granted extra time this turn. Each player can grant +${EXTRA_TIME_GRANT_SECONDS}s once per turn.`,
+          `You already granted extra time this turn. Each player can grant +${formatDurationLabel(EXTRA_TIME_GRANT_SECONDS)} once per turn.`,
         );
       }
       if (extensions.totalSeconds + EXTRA_TIME_GRANT_SECONDS > EXTRA_TIME_MAX_PER_TURN_SECONDS) {
         return fail(
           'RULE_VIOLATION',
-          `The +${EXTRA_TIME_MAX_PER_TURN_SECONDS}s per-turn extension limit has been reached.`,
+          `The +${formatDurationLabel(EXTRA_TIME_MAX_PER_TURN_SECONDS)} per-turn extension limit has been reached.`,
         );
       }
 
@@ -1611,12 +1680,13 @@ export function applyGameAction(
       state.turnDeadlineAt = (state.turnDeadlineAt ?? 0) + EXTRA_TIME_GRANT_SECONDS * 1000;
       extensions.grantedBy.push(actorId);
       extensions.totalSeconds += EXTRA_TIME_GRANT_SECONDS;
+      extensions.requested = false;
 
       appendLog(
         state,
         rng,
         'SYSTEM',
-        `${granter.nickname} granted ${recipient.nickname} +${EXTRA_TIME_GRANT_SECONDS}s extra time (+${extensions.totalSeconds}s total this turn).`,
+        `${granter.nickname} granted ${recipient.nickname} +${formatDurationLabel(EXTRA_TIME_GRANT_SECONDS)} extra time (+${formatDurationLabel(extensions.totalSeconds)} total this turn).`,
         { actorId: granter.id, amount: EXTRA_TIME_GRANT_SECONDS },
       );
       events.push({
