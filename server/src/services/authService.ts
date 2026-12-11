@@ -107,6 +107,74 @@ export class AuthService {
     return { ok: true, data: authed };
   }
 
+  async resetPasswordInApp(
+    username: string,
+    email: string,
+    newPassword: string,
+  ): Promise<AuthResult<{ reset: true }>> {
+    const cleanUsername = username.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanUsername || !cleanEmail) {
+      return {
+        ok: false,
+        code: 'MISSING_FIELDS',
+        error: 'Enter both your username and registered email address.',
+      };
+    }
+    if (!EMAIL_REGEX.test(cleanEmail) || cleanEmail.length > EMAIL_MAX) {
+      return { ok: false, code: 'INVALID_EMAIL', error: 'Please enter a valid email address.' };
+    }
+    if (newPassword.length < PASSWORD_MIN || newPassword.length > 200) {
+      return {
+        ok: false,
+        code: 'WEAK_PASSWORD',
+        error: `New password must be at least ${PASSWORD_MIN} characters.`,
+      };
+    }
+
+    const user = await this.db.getUserByUsername(cleanUsername);
+    if (!user || user.email_lower !== cleanEmail) {
+      return {
+        ok: false,
+        code: 'RECOVERY_MISMATCH',
+        error: 'Username and registered email do not match any account.',
+      };
+    }
+
+    const record = await hashPassword(newPassword);
+    await this.db.updateUserPassword(user.id, record.salt, record.hash);
+    await this.db.deleteUserSessions(user.id);
+
+    return { ok: true, data: { reset: true } };
+  }
+
+  async deleteAccount(
+    userId: string,
+    password: string,
+  ): Promise<AuthResult<{ deleted: true; avatarRef: string | null }>> {
+    if (!password) {
+      return {
+        ok: false,
+        code: 'INVALID_PASSWORD',
+        error: 'Enter your current password to delete your account.',
+      };
+    }
+
+    const user = await this.db.getUserById(userId);
+    if (!user) {
+      return { ok: false, code: 'NOT_FOUND', error: 'Account not found.' };
+    }
+
+    const valid = await verifyPassword(password, user.password_salt, user.password_hash);
+    if (!valid) {
+      return { ok: false, code: 'INVALID_PASSWORD', error: 'Incorrect password.' };
+    }
+
+    const avatarRef = await this.db.deleteUserAccount(userId);
+    return { ok: true, data: { deleted: true, avatarRef } };
+  }
+
   async logout(token: string): Promise<void> {
     const payload = verifyJwt(token, this.jwtSecret);
     if (payload) {
