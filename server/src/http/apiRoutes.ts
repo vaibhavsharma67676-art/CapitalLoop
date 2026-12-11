@@ -25,6 +25,7 @@ export function createApiRouter(deps: {
   const router = Router();
 
   const authBurstLimiter = new SlidingWindowRateLimiter(12, 60_000);
+  const resetBurstLimiter = new SlidingWindowRateLimiter(5, 15 * 60_000);
 
   const requireAuth = async (req: Request, res: Response): Promise<string | null> => {
     const token = auth.extractSessionToken(req);
@@ -78,6 +79,36 @@ export function createApiRouter(deps: {
     })();
   });
 
+  router.post('/auth/reset-password', (req, res) => {
+    void (async () => {
+      const ip = req.ip ?? 'unknown';
+      if (!resetBurstLimiter.consume(`reset:${ip}`).allowed) {
+        res.status(429).json({
+          ok: false,
+          code: 'RATE_LIMITED',
+          error: 'Too many reset attempts. Please try again in 15 minutes.',
+        });
+        return;
+      }
+      const body = (req.body ?? {}) as {
+        username?: string;
+        email?: string;
+        newPassword?: string;
+      };
+      const result = await auth.resetPasswordInApp(
+        String(body.username ?? ''),
+        String(body.email ?? ''),
+        String(body.newPassword ?? ''),
+      );
+      if (!result.ok) {
+        res.status(400).json(result);
+        return;
+      }
+      auth.clearSessionCookie(res);
+      res.json({ ok: true, data: { reset: true } });
+    })();
+  });
+
   router.post('/auth/logout', (req, res) => {
     void (async () => {
       const token = auth.extractSessionToken(req);
@@ -114,6 +145,45 @@ export function createApiRouter(deps: {
       }
       res.json({ ok: true, data: full });
     })();
+  });
+
+  const handleDeleteAccount = async (req: Request, res: Response): Promise<void> => {
+    const userId = await requireAuth(req, res);
+    if (!userId) return;
+
+    const ip = req.ip ?? 'unknown';
+    if (!authBurstLimiter.consume(`delete:${ip}`).allowed) {
+      res.status(429).json({
+        ok: false,
+        code: 'RATE_LIMITED',
+        error: 'Too many attempts. Try again shortly.',
+      });
+      return;
+    }
+
+    const body = (req.body ?? {}) as { password?: string };
+    const result = await auth.deleteAccount(userId, String(body.password ?? ''));
+    if (!result.ok) {
+      const status = result.code === 'INVALID_PASSWORD' ? 401 : 400;
+      res.status(status).json({ ok: false, code: result.code, error: result.error });
+      return;
+    }
+
+    if (result.data.avatarRef && AVATAR_REF_REGEX.test(result.data.avatarRef)) {
+      await unlink(path.join(avatarsDir, result.data.avatarRef)).catch(() => undefined);
+    }
+
+    auth.clearSessionCookie(res);
+    logger.info('User account deleted', { userId });
+    res.json({ ok: true, data: { deleted: true } });
+  };
+
+  router.post('/profile/delete', (req, res) => {
+    void handleDeleteAccount(req, res);
+  });
+
+  router.delete('/profile', (req, res) => {
+    void handleDeleteAccount(req, res);
   });
 
   router.post('/profile/avatar', (req, res) => {
