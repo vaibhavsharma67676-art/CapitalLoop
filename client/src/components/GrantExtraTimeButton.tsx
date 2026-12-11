@@ -11,13 +11,14 @@ interface GrantExtraTimeButtonProps {
   gameState: ClientGameState;
   myPlayerId: string;
   onAction: (action: GameAction) => Promise<boolean>;
-  /** Compact icon-only rendering for space-constrained mobile HUDs. */
+  /** Compact rendering for space-constrained mobile HUDs. */
   compact?: boolean;
 }
 
 /**
- * Lets any non-active player grant +15s to the current player's turn timer.
- * Server-authoritative: each player may grant once per turn, capped at +90s total.
+ * Request-first extra-time control (+1 minute per grant):
+ * - Active player clicks "Ask +1m" to request extra time.
+ * - Non-active players only see "Give +1m" while the active player is actively requesting it.
  */
 export const GrantExtraTimeButton = memo(function GrantExtraTimeButton({
   gameState,
@@ -30,29 +31,43 @@ export const GrantExtraTimeButton = memo(function GrantExtraTimeButton({
   const currentPlayerId = gameState.turnOrder[gameState.currentPlayerIndex];
   const currentPlayer = currentPlayerId ? gameState.players[currentPlayerId] : undefined;
   const me = gameState.players[myPlayerId];
-  const extensions = gameState.turnTimeExtensions ?? { grantedBy: [], totalSeconds: 0 };
-  const grantedThisTurn = extensions.grantedBy.includes(myPlayerId);
+  const extensions = gameState.turnTimeExtensions ?? {
+    grantedBy: [],
+    totalSeconds: 0,
+    requested: false,
+  };
 
-  const available =
+  const timerActive =
     gameState.phase !== 'GAME_OVER' &&
     gameState.phase !== 'AUCTION_ACTIVE' &&
     Boolean(me) &&
     !me!.isBankrupt &&
-    currentPlayerId !== myPlayerId &&
-    gameState.turnDeadlineAt !== null &&
-    !grantedThisTurn &&
-    extensions.totalSeconds < EXTRA_TIME_MAX_PER_TURN_SECONDS;
+    Boolean(currentPlayer) &&
+    gameState.turnDeadlineAt !== null;
 
-  if (!available || !currentPlayer) return null;
+  if (!timerActive || !currentPlayer) return null;
 
-  const remainingCap = EXTRA_TIME_MAX_PER_TURN_SECONDS - extensions.totalSeconds;
-  const label = `+${EXTRA_TIME_GRANT_SECONDS}s`;
-  const title = grantedThisTurn
-    ? 'You already granted extra time this turn'
-    : `Grant +${EXTRA_TIME_GRANT_SECONDS}s extra time to ${currentPlayer.nickname} (up to +${EXTRA_TIME_MAX_PER_TURN_SECONDS}s per turn, once per player)`;
+  const isMyTurn = currentPlayerId === myPlayerId;
+  const hasCapRemaining =
+    extensions.totalSeconds + EXTRA_TIME_GRANT_SECONDS <= EXTRA_TIME_MAX_PER_TURN_SECONDS;
+  const isRequested = Boolean(extensions.requested);
+  const unitLabel =
+    EXTRA_TIME_GRANT_SECONDS % 60 === 0
+      ? `${EXTRA_TIME_GRANT_SECONDS / 60}m`
+      : `${EXTRA_TIME_GRANT_SECONDS}s`;
+
+  const handleRequest = async () => {
+    if (busy || isRequested || !hasCapRemaining) return;
+    setBusy(true);
+    try {
+      await onAction({ type: 'REQUEST_EXTRA_TIME' });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleGrant = async () => {
-    if (busy) return;
+    if (busy || !isRequested || !hasCapRemaining) return;
     setBusy(true);
     try {
       await onAction({ type: 'GRANT_EXTRA_TIME' });
@@ -61,34 +76,53 @@ export const GrantExtraTimeButton = memo(function GrantExtraTimeButton({
     }
   };
 
-  if (compact) {
+  // Active player: can request +1m extra time from opponents
+  if (isMyTurn) {
+    if (!hasCapRemaining && !isRequested) return null;
+
+    const activeOpponentCanGrant = Object.values(gameState.players).some(
+      (p) => !p.isBankrupt && p.id !== myPlayerId && !extensions.grantedBy.includes(p.id),
+    );
+    if (!activeOpponentCanGrant && !isRequested) return null;
+
+    const title = isRequested
+      ? `Waiting for another player to grant +${unitLabel} extra time`
+      : `Request +${unitLabel} extra time from other players`;
+
     return (
       <button
         type="button"
-        className="icon-btn mobile-hud-icon-btn grant-time-btn"
-        onClick={() => void handleGrant()}
-        disabled={busy}
+        className={`btn btn-xs grant-time-btn ${isRequested ? 'btn-secondary' : 'btn-secondary'}`}
+        onClick={() => void handleRequest()}
+        disabled={busy || isRequested}
         aria-label={title}
         title={title}
+        style={compact ? { padding: '0 8px', minHeight: 32, fontSize: '0.7rem', gap: 4 } : undefined}
       >
-        <ClockIcon size={13} />
+        <ClockIcon size={12} />
+        <span>{isRequested ? (compact ? 'Asked…' : `Asked +${unitLabel}…`) : `+${unitLabel}?`}</span>
       </button>
     );
   }
 
+  // Non-active players: ONLY show button when the active player has requested extra time
+  const grantedThisTurn = extensions.grantedBy.includes(myPlayerId);
+  if (!isRequested || grantedThisTurn || !hasCapRemaining) return null;
+
+  const grantTitle = `${currentPlayer.nickname} requested extra time — click to grant +${unitLabel}`;
+
   return (
     <button
       type="button"
-      className="btn btn-secondary btn-xs grant-time-btn"
+      className="btn btn-warning btn-xs grant-time-btn"
       onClick={() => void handleGrant()}
       disabled={busy}
-      title={title}
+      aria-label={grantTitle}
+      title={grantTitle}
+      style={compact ? { padding: '0 8px', minHeight: 32, fontSize: '0.7rem', gap: 4 } : undefined}
     >
-      <ClockIcon size={13} />
-      {label}
-      {extensions.totalSeconds > 0 && (
-        <span className="grant-time-remaining">+{remainingCap}s left</span>
-      )}
+      <ClockIcon size={12} />
+      <span>{compact ? `Give +${unitLabel}` : `Give +${unitLabel}`}</span>
     </button>
   );
 });
