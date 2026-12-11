@@ -1,5 +1,4 @@
 import { SiteFooter } from '../components/SiteFooter';
-import { SiteHeader } from '../components/SiteHeader';
 import type { ThemeMode } from '../types/theme';
 
 interface HowToPlayPageProps {
@@ -15,27 +14,11 @@ interface HowToPlayPageProps {
 
 /** Public, crawlable step-by-step guide (unique H1, semantic sections). */
 export function HowToPlayPage({
-  themeMode,
-  onToggleTheme,
   onNavigateHome,
   onOpenRules,
-  headerUser,
-  onOpenProfile,
-  onOpenLogin,
-  onLogout,
 }: HowToPlayPageProps) {
   return (
     <>
-      <SiteHeader
-        themeMode={themeMode}
-        onToggleTheme={onToggleTheme}
-        onOpenInfo={() => undefined}
-        onNavigateHome={onNavigateHome}
-        user={headerUser}
-        onOpenProfile={onOpenProfile}
-        onOpenLogin={onOpenLogin}
-        onLogout={onLogout}
-      />
       <main className="content-page">
         <header className="content-page-hero">
           <h1>How to Play CapitalLoop</h1>
