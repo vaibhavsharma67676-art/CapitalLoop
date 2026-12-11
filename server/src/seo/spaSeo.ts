@@ -16,105 +16,111 @@ interface RouteSeo {
 }
 
 const SITE_NAME = 'CapitalLoop';
-const SITE_URL = 'https://capitalloop.game';
-const OG_IMAGE = `${SITE_URL}/og-image.svg`;
+const SITE_URL = 'https://playcapitalloop.xyz';
+const OG_IMAGE = `${SITE_URL}/og-image.png`;
 
-const FAQ_JSONLD = JSON.stringify(
-  {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: [
-      {
-        '@type': 'Question',
-        name: 'Do I need an account to play CapitalLoop?',
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: 'No. You can play instantly as a guest — Quick Match, private rooms and AI bots all work without signing up. Creating a free account only adds persistent stats, XP levels, match history and leaderboard ranking.',
-        },
-      },
-      {
-        '@type': 'Question',
-        name: 'Is CapitalLoop free to play?',
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: 'Yes. CapitalLoop is completely free with fictional in-game currency only. There are no real-money prizes, ads or paywalls.',
-        },
-      },
-      {
-        '@type': 'Question',
-        name: 'Can I play with friends in a private room?',
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: 'Yes. Create a private room, share the 5-character invite code or link, and play together on any of the three boards. The host can add AI bots, customize rules and lock the room.',
-        },
-      },
-      {
-        '@type': 'Question',
-        name: 'Is the dice roll fair?',
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: 'Yes. The server is fully authoritative and rolls dice with cryptographic randomness (crypto.randomInt). No client can influence rolls, rent or any game outcome.',
-        },
-      },
-      {
-        '@type': 'Question',
-        name: 'Which boards can I play?',
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: 'Three premium boards: Global World Edition (22 iconic cities), Corporate Empire Edition (22 global industries) and Wealth & Luxury Empire (22 prestige assets).',
-        },
-      },
-      {
-        '@type': 'Question',
-        name: 'Does CapitalLoop work on mobile?',
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: 'Yes. The game is mobile-first and works on phones, tablets and desktop browsers in portrait and landscape orientations.',
-        },
-      },
-    ],
+const VIDEOGAME_NODE = {
+  '@type': 'VideoGame',
+  name: SITE_NAME,
+  alternateName: 'CapitalLoop Online Monopoly-Style Board Game',
+  url: `${SITE_URL}/`,
+  description:
+    '100% free Monopoly-style multiplayer strategy board game online with all premium features unlocked: 3 playable boards, free private rooms with 20+ custom rules, fair cryptographic dice, 2v2 Team Mode, anti-stall turn timer, and smart AI bots — no login or download required.',
+  genre: ['Strategy', 'Board Game', 'Multiplayer', 'Property Trading'],
+  gamePlatform: ['Web browser', 'Mobile web', 'Desktop web'],
+  applicationCategory: 'GameApplication',
+  playMode: ['MultiPlayer', 'SinglePlayer', 'CoOp'],
+  numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 2, maxValue: 8 },
+  author: { '@type': 'Person', name: 'Vaibhav Kumar Sharma' },
+  publisher: { '@type': 'Person', name: 'Vaibhav Kumar Sharma' },
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'USD',
+    availability: 'https://schema.org/InStock',
   },
-  null,
-  2,
-);
+  isAccessibleForFree: true,
+  operatingSystem: 'Any modern web browser',
+  image: OG_IMAGE,
+  inLanguage: 'en',
+};
 
-const WEBSITE_JSONLD = JSON.stringify(
-  {
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    name: SITE_NAME,
-    url: `${SITE_URL}/`,
-    description:
-      'Premium multiplayer strategy board game with three unique boards, Play Online matchmaking, private rooms, fair cryptographic dice and AI bots.',
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: `${SITE_URL}/leaderboard`,
-      'query-input': 'required name=search_term_string',
+const WEBSITE_NODE = {
+  '@type': 'WebSite',
+  name: SITE_NAME,
+  url: `${SITE_URL}/`,
+  description:
+    'Free online Monopoly-style multiplayer board game with all 3 maps, private rooms, Team Mode, AI bots and fair cryptographic dice unlocked at $0.',
+};
+
+const HOME_FAQ_NODE = {
+  '@type': 'FAQPage',
+  mainEntity: [
+    {
+      '@type': 'Question',
+      name: 'Is CapitalLoop really a free Monopoly-style board game with no paywalls?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'Yes. Every premium feature in CapitalLoop is 100% free forever — all 3 boards (Global World, Corporate Empire, Wealth & Luxury), private rooms, 20+ custom rules, Team Mode, custom emoji tokens, theme colors, and AI bots are unlocked from day one with zero coins, ads, or subscriptions.',
+      },
     },
+    {
+      '@type': 'Question',
+      name: 'Can I play Monopoly online with friends without login or download?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'Yes. Just enter a nickname and create a free private room to get a 5-character code and shareable link. Your friends can join in one tap from Android, iPhone, Windows, Mac, or Linux with zero signup or app install.',
+      },
+    },
+    {
+      '@type': 'Question',
+      name: 'How is CapitalLoop different from Richup.io, Business Tour, and other online Monopoly alternatives?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'Unlike alternatives that lock extra maps, skins, or private rooms behind paywalls or coin grinds, CapitalLoop unlocks every board and customization for free. Every dice roll is generated server-side with cryptographic RNG to prevent rigged rolls or client cheats, and anti-stall turn timers auto-remove AFK players.',
+      },
+    },
+    {
+      '@type': 'Question',
+      name: 'Are the dice rolls fair and cheat-proof?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'Yes. CapitalLoop is 100% server-authoritative. Every dice roll uses cryptographic randomness on the server, hidden card decks are never sent to browsers, and every trade, rent, and auction is verified server-side.',
+      },
+    },
+    {
+      '@type': 'Question',
+      name: 'Can I play solo against AI bots or in 2v2 Team Mode?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'Yes. You can play solo matches against 1 to 5 AI bots (Easy, Medium, Hard, or Expert) using the exact same fair dice, or enable Team Mode for $0 teammate rent, shared color-set building, private team chat, and shared team victories.',
+      },
+    },
+  ],
+};
+
+const HOME_GRAPH_JSONLD = JSON.stringify(
+  {
+    '@context': 'https://schema.org',
+    '@graph': [VIDEOGAME_NODE, WEBSITE_NODE, HOME_FAQ_NODE],
   },
   null,
   2,
 );
 
-const VIDEOGAME_JSONLD = JSON.stringify(
+const DEFAULT_GAME_JSONLD = JSON.stringify(
   {
     '@context': 'https://schema.org',
-    '@type': 'VideoGame',
-    name: SITE_NAME,
-    url: `${SITE_URL}/`,
-    description:
-      'Multiplayer Monopoly-style strategy board game with 3 unique boards, Play Online matchmaking, private rooms, AI bots and fair cryptographic dice.',
-    genre: ['Strategy', 'Board Game', 'Multiplayer'],
-    gamePlatform: ['Web browser', 'Mobile web', 'Desktop web'],
-    applicationCategory: 'Game',
-    playMode: ['MultiPlayer', 'SinglePlayer'],
-    numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 2, maxValue: 8 },
-    author: { '@type': 'Person', name: 'Vaibhav Kumar Sharma' },
-    publisher: { '@type': 'Person', name: 'Vaibhav Kumar Sharma' },
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-    operatingSystem: 'Any modern web browser',
-    image: OG_IMAGE,
-    inLanguage: 'en',
+    ...VIDEOGAME_NODE,
+  },
+  null,
+  2,
+);
+
+const FAQ_PAGE_JSONLD = JSON.stringify(
+  {
+    '@context': 'https://schema.org',
+    ...HOME_FAQ_NODE,
   },
   null,
   2,
@@ -122,11 +128,11 @@ const VIDEOGAME_JSONLD = JSON.stringify(
 
 export const SEO_ROUTE_META: Record<string, RouteSeo> = {
   '/': {
-    title: 'CapitalLoop — Premium Multiplayer Strategy Board Game',
+    title: 'CapitalLoop – Free Monopoly Style Multiplayer Board Game Online (No Login)',
     description:
-      'Play CapitalLoop free: a premium multiplayer Monopoly-style strategy board game with 3 unique boards, Play Online matchmaking, private rooms, fair cryptographic dice and smart AI bots. Play instantly as a guest — no login required.',
+      'Play CapitalLoop — a 100% free Monopoly-style multiplayer board game online with all premium features unlocked. No login, no download, no paid maps. Enjoy 3 boards, free private rooms with friends, fair cryptographic dice, team mode, anti-stall timer & smart AI bots.',
     path: '/',
-    jsonLd: `${VIDEOGAME_JSONLD}\n${WEBSITE_JSONLD}`,
+    jsonLd: HOME_GRAPH_JSONLD,
   },
   '/leaderboard': {
     title: 'Live Leaderboard — Top CapitalLoop Players',
@@ -135,28 +141,28 @@ export const SEO_ROUTE_META: Record<string, RouteSeo> = {
     path: '/leaderboard',
   },
   '/how-to-play': {
-    title: 'How to Play CapitalLoop — Step-by-Step Guide',
+    title: 'How to Play CapitalLoop — Free Online Monopoly-Style Guide',
     description:
-      'Learn how to play CapitalLoop in minutes: create or join a room, roll the dice, buy properties, charge rent, build houses & hotels, trade, mortgage and bankrupt your rivals to win.',
+      'Learn how to play CapitalLoop in minutes: create a free private room, roll fair dice, buy properties, charge rent, build houses & hotels, trade, mortgage and bankrupt rivals to win.',
     path: '/how-to-play',
   },
   '/rules': {
-    title: 'Complete Game Rules — CapitalLoop',
+    title: 'Complete Game Rules — CapitalLoop Multiplayer Board Game',
     description:
-      'The complete, engine-accurate rules of CapitalLoop: turn sequence, timers & extra time, dice and movement, rent math, auctions, trading, mortgages, bankruptcy, taxes and victory conditions.',
+      'The complete, engine-accurate rules of CapitalLoop: turn sequence, anti-stall timers, request-based extra time, dice and movement, rent math, auctions, trading, mortgages, team mode and victory conditions.',
     path: '/rules',
   },
   '/faq': {
-    title: 'FAQ — Frequently Asked Questions | CapitalLoop',
+    title: 'FAQ — Free Monopoly-Style Board Game Online | CapitalLoop',
     description:
-      'CapitalLoop FAQ: guest play without login, private rooms, Play Online matchmaking, AI bots, boards, fairness, accounts, XP levels, leaderboard and safety.',
+      'CapitalLoop FAQ: 100% free play with all boards unlocked, no login required, free private rooms, fair cryptographic dice, Team Mode, AI bots and mobile browser support.',
     path: '/faq',
-    jsonLd: FAQ_JSONLD,
+    jsonLd: FAQ_PAGE_JSONLD,
   },
   '/about': {
-    title: 'About CapitalLoop',
+    title: 'About CapitalLoop — Free Online Monopoly Alternative',
     description:
-      'About CapitalLoop — a premium multiplayer strategy board game with three unique boards (Global World, Corporate Empire, Wealth & Luxury), Play Online matchmaking, private rooms and AI bots.',
+      'About CapitalLoop — a 100% free Monopoly-style multiplayer board game built with zero paywalls, 3 unlocked boards, fair server dice, Team Mode, private rooms and smart AI bots.',
     path: '/about',
   },
   '/privacy': {
@@ -194,12 +200,23 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function replaceMetaTag(html: string, attr: 'name' | 'property', key: string, content: string): string {
+function escapeRegexLiteral(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function replaceMetaTag(
+  html: string,
+  attr: 'name' | 'property',
+  key: string,
+  content: string,
+): string {
+  const safeAttr = escapeRegexLiteral(attr);
+  const safeKey = escapeRegexLiteral(key);
   const regex = new RegExp(
-    `<meta\\s+${attr}=["']${key}["'][^>]*>`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    `<meta\\s+[^>]*${safeAttr}=["']${safeKey}["'][^>]*>`,
     'i',
   );
-  const tag = `<meta ${attr}="${key}" content="${escapeHtml(content)}">`;
+  const tag = `<meta ${attr}="${key}" content="${escapeHtml(content)}" />`;
   return regex.test(html) ? html.replace(regex, tag) : html;
 }
 
@@ -209,37 +226,48 @@ function replaceMetaTag(html: string, attr: 'name' | 'property', key: string, co
  */
 export function renderSpaHtml(indexHtml: string, routePath: string | null): string | null {
   if (routePath === null) return null;
-  const normalized = routePath.length > 1 && routePath.endsWith('/')
-    ? routePath.slice(0, -1)
-    : routePath;
+  const normalized =
+    routePath.length > 1 && routePath.endsWith('/') ? routePath.slice(0, -1) : routePath;
   const seo = SEO_ROUTE_META[normalized];
   if (!seo || !indexHtml.includes('<head>')) return null;
 
+  const canonicalUrl = `${SITE_URL}${normalized === '/' ? '' : normalized}`;
   let html = indexHtml;
 
   // <title>
-  html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(seo.title)}</title>`);
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(seo.title)}</title>`);
 
-  // Meta description
+  // Description, Open Graph & Twitter tags
   html = replaceMetaTag(html, 'name', 'description', seo.description);
-
-  // Canonical + og:url (use absolute site URL for crawler consistency)
-  html = html.replace(
-    /<link\s+rel=["']canonical["'][^>]*>/i,
-    `<link rel="canonical" href="${SITE_URL}${normalized === '/' ? '' : normalized}">`,
-  );
-  html = replaceMetaTag(html, 'property', 'og:url', `${SITE_URL}${normalized === '/' ? '' : normalized}`);
+  html = replaceMetaTag(html, 'property', 'og:url', canonicalUrl);
   html = replaceMetaTag(html, 'property', 'og:title', seo.title);
   html = replaceMetaTag(html, 'property', 'og:description', seo.description);
   html = replaceMetaTag(html, 'property', 'og:type', 'website');
+  html = replaceMetaTag(html, 'property', 'og:image', OG_IMAGE);
   html = replaceMetaTag(html, 'name', 'twitter:title', seo.title);
   html = replaceMetaTag(html, 'name', 'twitter:description', seo.description);
+  html = replaceMetaTag(html, 'name', 'twitter:image', OG_IMAGE);
 
-  // Per-route JSON-LD (replace the default WebApplication block if present).
-  const jsonLd = seo.jsonLd ? seo.jsonLd : VIDEOGAME_JSONLD;
-  const scriptTag =
-    `<script type="application/ld+json">\n${jsonLd}\n    </script>`;
-  html = html.replace(/<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/, scriptTag);
+  // Canonical link
+  html = html.replace(
+    /<link\s+[^>]*rel=["']canonical["'][^>]*>/i,
+    `<link rel="canonical" href="${canonicalUrl}" />`,
+  );
+
+  // Strip existing JSON-LD scripts and inject one clean, valid block for this route
+  const jsonLd = seo.jsonLd ?? DEFAULT_GAME_JSONLD;
+  const scriptTag = `<script type="application/ld+json">\n${jsonLd}\n    </script>`;
+  const jsonLdRegex = /<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi;
+  if (jsonLdRegex.test(html)) {
+    let replaced = false;
+    html = html.replace(jsonLdRegex, () => {
+      if (replaced) return '';
+      replaced = true;
+      return scriptTag;
+    });
+  } else {
+    html = html.replace('</head>', `    ${scriptTag}\n  </head>`);
+  }
 
   return html;
 }
