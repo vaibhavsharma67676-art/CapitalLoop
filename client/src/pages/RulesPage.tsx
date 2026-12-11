@@ -1,5 +1,4 @@
 import { SiteFooter } from '../components/SiteFooter';
-import { SiteHeader } from '../components/SiteHeader';
 import type { ThemeMode } from '../types/theme';
 
 interface RulesPageProps {
@@ -15,27 +14,11 @@ interface RulesPageProps {
 
 /** Public, crawlable complete rulebook (engine-accurate, unique H1). */
 export function RulesPage({
-  themeMode,
-  onToggleTheme,
   onNavigateHome,
   onOpenGuide,
-  headerUser,
-  onOpenProfile,
-  onOpenLogin,
-  onLogout,
 }: RulesPageProps) {
   return (
     <>
-      <SiteHeader
-        themeMode={themeMode}
-        onToggleTheme={onToggleTheme}
-        onOpenInfo={() => undefined}
-        onNavigateHome={onNavigateHome}
-        user={headerUser}
-        onOpenProfile={onOpenProfile}
-        onOpenLogin={onOpenLogin}
-        onLogout={onLogout}
-      />
       <main className="content-page">
         <header className="content-page-hero">
           <h1>CapitalLoop — Complete Game Rules</h1>
