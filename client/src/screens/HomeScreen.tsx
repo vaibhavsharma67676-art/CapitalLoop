@@ -343,15 +343,20 @@ export function HomeScreen({
 
   const scrollToPlaySection = (targetMode?: HomeModeTab, focusInput = false) => {
     if (targetMode) setMode(targetMode);
-    requestAnimationFrame(() => {
-      const section = document.getElementById('play-studio');
-      if (section) {
-        section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-      if (focusInput) {
-        const input = document.getElementById('home-nickname');
-        if (input) input.focus({ preventScroll: true });
-      }
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        const target =
+          document.getElementById('home-mode-card') ?? document.getElementById('play-studio');
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        if (focusInput) {
+          const input = document.getElementById('home-nickname');
+          if (input) {
+            window.setTimeout(() => input.focus({ preventScroll: true }), 260);
+          }
+        }
+      });
     });
   };
 
@@ -378,6 +383,17 @@ export function HomeScreen({
       return;
     }
     if (isBusy || isSearching) return;
+    await onStartQuickMatch({
+      nickname: nickname.trim(),
+      mapId: matchMapId,
+      gameSpeed: matchSpeed,
+      targetPlayers: matchTargetPlayers,
+    });
+  };
+
+  const handleHeroPlayOnline = async () => {
+    scrollToPlaySection('match', !validNickname);
+    if (!validNickname || isBusy || isSearching) return;
     await onStartQuickMatch({
       nickname: nickname.trim(),
       mapId: matchMapId,
@@ -450,7 +466,7 @@ export function HomeScreen({
                       {authUser.username.slice(0, 2).toUpperCase()}
                     </span>
                   )}
-                  <span>{authUser.username}</span>
+                  <span className="tw-account-name">{authUser.username}</span>
                   <span className="tw-lvl-tag">Lv {authUser.level}</span>
                 </button>
                 <button
@@ -527,10 +543,10 @@ export function HomeScreen({
                 type="button"
                 className="tw-btn-coral tw-cta-primary"
                 disabled={isBusy || !isConnected || !publicConfig.matchmakingEnabled}
-                onClick={() => void handleStartMatch()}
+                onClick={() => void handleHeroPlayOnline()}
                 aria-label="Play Online — start matchmaking"
               >
-                <span>Play Online</span>
+                <span>{isSearching ? 'Searching...' : 'Play Online'}</span>
                 <IconArrowRight size={16} />
               </button>
 
@@ -592,7 +608,7 @@ export function HomeScreen({
               </p>
             </div>
 
-            <div className="panel-card tw-play-card">
+            <div id="home-mode-card" className="panel-card tw-play-card">
               {/* Nickname + Optional Reconnect */}
               <div className={`tw-identity-row ${savedReconnectCreds ? '' : 'tw-identity-row--single'}`}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
