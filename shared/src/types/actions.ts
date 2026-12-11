@@ -31,6 +31,7 @@ export type GameAction =
       offered: TradeOfferItem;
       requested: TradeOfferItem;
     }
+  | { type: 'REQUEST_EXTRA_TIME' }
   | { type: 'GRANT_EXTRA_TIME' }
   | { type: 'PAY_DEBT' }
   | { type: 'DECLARE_BANKRUPTCY' }
