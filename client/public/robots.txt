@@ -10,10 +10,11 @@ Allow: /about
 Allow: /contact
 Allow: /disclaimer
 
-# Private room codes (/join/:code, /room/:code) are intentionally not crawled
-# because each one is a transient, non-indexable game session.
+# Private room codes (/join/:code, /room/:code) and account views are not indexed
+# because each room is a transient, live multiplayer session.
 Disallow: /join/
 Disallow: /room/
 Disallow: /profile
+Disallow: /auth
 
-Sitemap: https://capitalloop.game/sitemap.xml
+Sitemap: https://playcapitalloop.xyz/sitemap.xml
