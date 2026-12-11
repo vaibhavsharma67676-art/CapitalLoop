@@ -6,6 +6,7 @@ import {
   type ChatChannel,
   type ClientGameState,
   type GameAction,
+  type PlayerGameState,
   type PrivateRoomSnapshot,
 } from '@capitalloop/shared';
 import {
@@ -16,6 +17,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from 'react';
 import { BrandLogo } from '../assets/BrandLogo';
@@ -32,6 +34,7 @@ import {
   SunMoonIcon,
   TileCategoryIcon,
 } from '../assets/icons';
+import { TokenEmojiGlyph } from '../assets/tokenShapes';
 import { GameBoard } from '../board/GameBoard';
 import { HouseIndicators } from '../board/HouseIndicators';
 import { ActionBar } from '../components/ActionBar';
@@ -184,6 +187,15 @@ export function GameScreen({
   const isMyTurn = currentPlayerId === myPlayerId;
   const activeDeadline = gameState.phase === 'GAME_OVER' ? null : gameState.turnDeadlineAt;
   const inviteUrl = `${window.location.origin}/join/${room.roomCode}`;
+
+  const orderedPlayers = useMemo(() => {
+    const list: PlayerGameState[] = [];
+    for (const id of gameState.turnOrder) {
+      const p = gameState.players[id];
+      if (p) list.push(p);
+    }
+    return list;
+  }, [gameState.turnOrder, gameState.players]);
 
   const myProperties = useMemo(
     () =>
@@ -396,6 +408,47 @@ export function GameScreen({
         </div>
       </header>
 
+      {/* MOBILE BOARD LIVE PLAYER CASH STRIP (ALWAYS VISIBLE ON BOARD TAB) */}
+      {mobileTab === 'board' && orderedPlayers.length > 0 && (
+        <div className="mobile-cash-strip" role="region" aria-label="All players live cash">
+          {orderedPlayers.map((player) => {
+            const isTurn = player.id === currentPlayerId && gameState.phase !== 'GAME_OVER';
+            const isSelf = player.id === myPlayerId;
+            const isLowCash = !player.isBankrupt && player.cash < 100;
+            return (
+              <button
+                key={player.id}
+                type="button"
+                className={`mobile-cash-chip ${isTurn ? 'is-turn' : ''} ${isSelf ? 'is-self' : ''} ${player.isBankrupt ? 'is-bankrupt' : ''}`}
+                style={{ '--chip-color': player.color } as CSSProperties}
+                onClick={() => setMobileTab('players')}
+                title={`${player.nickname}: $${player.cash.toLocaleString()} — tap for details`}
+                aria-label={`${player.nickname}${isSelf ? ' (You)' : ''}, ${
+                  player.isBankrupt ? 'Bankrupt' : `$${player.cash.toLocaleString()}`
+                }`}
+              >
+                <span className="mobile-cash-token" aria-hidden="true">
+                  <TokenEmojiGlyph emoji={player.tokenEmoji} size={13} />
+                </span>
+                <span className="mobile-cash-info">
+                  <span className="mobile-cash-name">
+                    {isSelf ? 'You' : player.nickname}
+                    {player.inJail && !player.isBankrupt ? ' 🔒' : ''}
+                  </span>
+                  <span
+                    className={`mobile-cash-amount ${
+                      player.isBankrupt ? 'is-out' : isLowCash ? 'is-low' : ''
+                    }`}
+                  >
+                    {player.isBankrupt ? 'OUT' : `$${player.cash.toLocaleString()}`}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* LEFT RAIL: Brand Bar, Room Info, Room/Team Chat */}
       <aside
         className={`game-rail rail-left ${
@@ -439,7 +492,11 @@ export function GameScreen({
           {room.visibility !== 'PUBLIC_MATCH' && (
             <div className="invite-url-row">
               <span className="invite-url-text">{inviteUrl}</span>
-              <button type="button" className="btn btn-secondary btn-xs" onClick={() => void copyInvite()}>
+              <button
+                type="button"
+                className={`btn btn-copy btn-xs ${copied ? 'is-copied' : ''}`}
+                onClick={() => void copyInvite()}
+              >
                 {copied ? <CheckIcon size={12} /> : <CopyIcon size={12} />}
                 {copied ? 'Copied' : 'Copy'}
               </button>
