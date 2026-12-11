@@ -230,6 +230,31 @@ export class AppDatabase {
     await this.adapter.run('UPDATE users SET avatar_ref = ? WHERE id = ?', [avatarRef, userId]);
   }
 
+  async updateUserPassword(
+    userId: string,
+    passwordSalt: string,
+    passwordHash: string,
+  ): Promise<void> {
+    await this.adapter.run(
+      'UPDATE users SET password_salt = ?, password_hash = ? WHERE id = ?',
+      [passwordSalt, passwordHash, userId],
+    );
+  }
+
+  async deleteUserAccount(userId: string): Promise<string | null> {
+    const existing = await this.getUserById(userId);
+    const avatarRef = existing?.avatar_ref ?? null;
+
+    await this.adapter.run('DELETE FROM auth_sessions WHERE user_id = ?', [userId]);
+    await this.adapter.run('DELETE FROM match_participants WHERE user_id = ?', [userId]);
+    await this.adapter.run('UPDATE matches SET winner_user_id = NULL WHERE winner_user_id = ?', [
+      userId,
+    ]);
+    await this.adapter.run('DELETE FROM users WHERE id = ?', [userId]);
+
+    return avatarRef;
+  }
+
   // ---- auth sessions ---------------------------------------------------------
 
   async createSession(tokenHash: string, userId: string, expiresAt: number): Promise<void> {
