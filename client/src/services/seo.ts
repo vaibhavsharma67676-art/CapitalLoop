@@ -26,41 +26,46 @@ function upsertLink(rel: string, href: string): void {
   let el = document.head.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
   if (!el) {
     el = document.createElement('link');
-    el.setAttribute('rel', rel);
+    el.setAttribute(rel, rel);
     document.head.appendChild(el);
   }
   el.setAttribute('href', href);
 }
 
-const BASE_TITLE = 'CapitalLoop — Premium Multiplayer Strategy Board Game';
+const SITE_ORIGIN = 'https://playcapitalloop.xyz';
+const HOME_TITLE = 'CapitalLoop – Free Monopoly Style Multiplayer Board Game Online (No Login)';
+const HOME_DESCRIPTION =
+  'Play CapitalLoop — a 100% free Monopoly-style multiplayer board game online with all premium features unlocked. No login, no download, no paid maps. Enjoy 3 boards, free private rooms with friends, fair cryptographic dice, team mode, anti-stall timer & smart AI bots.';
 
 export function applySeoMeta(input: SeoMetaInput): void {
   const { title, description, path, ogType = 'website' } = input;
   const fullTitle = title.includes('CapitalLoop') ? title : `${title} | CapitalLoop`;
   document.title = fullTitle;
 
+  const origin =
+    typeof window !== 'undefined' && window.location.hostname !== 'localhost'
+      ? window.location.origin
+      : SITE_ORIGIN;
+  const canonical = `${origin}${path === '/' ? '' : path}`;
+  const ogImage = `${origin}/og-image.png`;
+
   upsertMeta('name', 'description', description);
   upsertMeta('property', 'og:title', fullTitle);
   upsertMeta('property', 'og:description', description);
   upsertMeta('property', 'og:type', ogType);
-  upsertMeta('property', 'og:image', '/og-image.png');
+  upsertMeta('property', 'og:url', canonical);
+  upsertMeta('property', 'og:image', ogImage);
   upsertMeta('name', 'twitter:card', 'summary_large_image');
   upsertMeta('name', 'twitter:title', fullTitle);
   upsertMeta('name', 'twitter:description', description);
-  upsertMeta('name', 'twitter:image', '/og-image.png');
-
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://capitalloop.game';
-  const canonical = `${origin}${path === '/' ? '' : path}`;
+  upsertMeta('name', 'twitter:image', ogImage);
   upsertLink('canonical', canonical);
-  upsertMeta('property', 'og:url', canonical);
 }
 
 export function resetSeoMetaToHome(): void {
   applySeoMeta({
-    title: BASE_TITLE,
-    description:
-      'CapitalLoop — a premium multiplayer strategy board game with 3 unique boards, fair cryptographic dice, private rooms, Play Online matchmaking, AI bots and any-emoji player tokens. Play instantly as a guest — free optional account adds XP levels, stats and the live leaderboard.',
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
     path: '/',
   });
 }
