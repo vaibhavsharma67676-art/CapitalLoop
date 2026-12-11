@@ -1,5 +1,5 @@
 import type { ColorGroup } from '@capitalloop/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useState } from 'react';
 import { loadThemeConfig, saveThemeConfig } from '../services/sessionStorage';
 import {
   DARK_THEME_PRESET,
@@ -139,9 +139,6 @@ function resolveInitialTheme(): ThemeConfig {
   const saved = loadThemeConfig();
   if (!saved) return STUDIO_DARK_PRESET;
 
-  const mode: ThemeMode = saved.mode === 'light' ? 'light' : 'dark';
-  const preset = getPresetForMode(mode);
-
   const isLegacyCached =
     LEGACY_COLORS.has(normalizeHex(saved.mainBg)) ||
     LEGACY_COLORS.has(normalizeHex(saved.surfaceBg)) ||
@@ -149,12 +146,16 @@ function resolveInitialTheme(): ThemeConfig {
     LEGACY_COLORS.has(normalizeHex(saved.buttonColor)) ||
     LEGACY_COLORS.has(normalizeHex(saved.accentColor));
 
+  // Migrate legacy cached themes cleanly into the default Dark Studio theme
   if (isLegacyCached) {
     return {
-      ...preset,
-      groupColors: { ...preset.groupColors, ...(saved.groupColors ?? {}) },
+      ...STUDIO_DARK_PRESET,
+      groupColors: { ...STUDIO_DARK_PRESET.groupColors, ...(saved.groupColors ?? {}) },
     };
   }
+
+  const mode: ThemeMode = saved.mode === 'light' ? 'light' : 'dark';
+  const preset = getPresetForMode(mode);
 
   return {
     ...preset,
@@ -167,7 +168,7 @@ function resolveInitialTheme(): ThemeConfig {
 export function useTheme() {
   const [theme, setTheme] = useState<ThemeConfig>(resolveInitialTheme);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyThemeToDocument(theme);
     saveThemeConfig(theme);
   }, [theme]);
@@ -208,7 +209,7 @@ export function useTheme() {
   }, []);
 
   const resetTheme = useCallback(() => {
-    setTheme((prev) => getPresetForMode(prev.mode));
+    setTheme(STUDIO_DARK_PRESET);
   }, []);
 
   return {
