@@ -31,9 +31,24 @@ interface TileCenterMetric {
   edge: string | null;
 }
 
-const CORNER_UNITS = 1.38;
-const TOTAL_GRID_UNITS = CORNER_UNITS + 9 + CORNER_UNITS; // 11.76
+interface ActiveTokenAnimation {
+  startX: number;
+  startY: number;
+  intermediateTiles: number[];
+  toTile: number;
+  startTime: number;
+  duration: number;
+  currentX: number;
+  currentY: number;
+}
+
+const CORNER_UNITS = 1.58;
+const TOTAL_GRID_UNITS = CORNER_UNITS + 9 + CORNER_UNITS; // 12.16
 const MAX_NORMAL_DICE_STEPS = 12;
+
+function easeInOutSine(t: number): number {
+  return -(Math.cos(Math.PI * t) - 1) / 2;
+}
 
 function trackCenterPercent(trackIndexZeroBased: number): number {
   if (trackIndexZeroBased === 0) {
@@ -146,12 +161,70 @@ function clampTokenBetweenNameAndStrip(
   return [x, clampedY];
 }
 
+function samplePolyline(
+  points: ReadonlyArray<readonly [number, number]>,
+  fraction: number,
+): [number, number] {
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (!first || !last) return [0, 0];
+  if (points.length === 1 || fraction <= 0) return [first[0], first[1]];
+  if (fraction >= 1) return [last[0], last[1]];
+
+  const segLengths: number[] = [];
+  let totalLength = 0;
+
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const a = points[i];
+    const b = points[i + 1];
+    if (!a || !b) continue;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    segLengths.push(len);
+    totalLength += len;
+  }
+
+  if (totalLength < 0.01) {
+    return [last[0], last[1]];
+  }
+
+  let remaining = fraction * totalLength;
+  for (let i = 0; i < segLengths.length; i += 1) {
+    const segLen = segLengths[i] ?? 0;
+    const a = points[i];
+    const b = points[i + 1];
+    if (!a || !b) continue;
+
+    if (remaining <= segLen || i === segLengths.length - 1) {
+      const localT = segLen > 0.001 ? Math.min(1, Math.max(0, remaining / segLen)) : 1;
+      return [a[0] + (b[0] - a[0]) * localT, a[1] + (b[1] - a[1]) * localT];
+    }
+    remaining -= segLen;
+  }
+
+  return [last[0], last[1]];
+}
+
 export const PlayerTokenLayer = memo(function PlayerTokenLayer({
   players,
   currentPlayerId,
   boardGridRef,
 }: PlayerTokenLayerProps) {
   const [tileCenters, setTileCenters] = useState<Record<number, TileCenterMetric>>({});
+  const tileCentersRef = useRef<Record<number, TileCenterMetric>>({});
+  tileCentersRef.current = tileCenters;
+
+  const tokenElRefs = useRef>(new Map());
+  const activeAnimsRef = useRef>(new Map());
+  const lastTileByPlayerRef = useRef>(new Map());
+  const lastVisualPosRef = useRef>(new Map());
+  const latestTargetsRef = useRef>(new Map());
+  const rafLoopIdRef = useRef<number | null>(null);
+
+  const reducedMotionRef = useRef(
+    typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
 
   const measureTiles = useCallback(() => {
     const gridEl = boardGridRef.current;
@@ -294,171 +367,296 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     };
   }, [boardGridRef, measureTiles]);
 
-  const [displayPositions, setDisplayPositions] = useState<Record<string, number>>(() => {
-    const initial: Record<string, number> = {};
-    for (const p of players) initial[p.id] = p.position;
-    return initial;
-  });
+  // Continuous 60/120 FPS requestAnimationFrame glide loop
+  const ensureRafLoop = useCallback(() => {
+    if (rafLoopIdRef.current !== null) return;
 
-  const directJumpIdsRef = useRef<Set<string>>(new Set());
+    const tick = (now: number) => {
+      const anims = activeAnimsRef.current;
+      const centers = tileCentersRef.current;
+      const finishedIds: string[] = [];
 
-  const reducedMotionRef = useRef(
-    typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  );
+      anims.forEach((anim, playerId) => {
+        const el = tokenElRefs.current.get(playerId);
+        const endPt = latestTargetsRef.current.get(playerId) ?? (() => {
+          const destMetric = centers[anim.toTile];
+          return destMetric ? ([destMetric.safeZoneX, destMetric.safeZoneY] as [number, number]) : null;
+        })();
 
-  useEffect(() => {
-    if (reducedMotionRef.current) {
-      directJumpIdsRef.current.clear();
-      setDisplayPositions((prev) => {
-        let changed = false;
-        const next = { ...prev };
-        for (const p of players) {
-          if (next[p.id] !== p.position) {
-            next[p.id] = p.position;
-            changed = true;
+        if (!endPt) {
+          finishedIds.push(playerId);
+          return;
+        }
+
+        const rawT = anim.duration > 0 ? Math.min(1, Math.max(0, (now - anim.startTime) / anim.duration)) : 1;
+        const easedT = easeInOutSine(rawT);
+
+        const waypoints: Array<readonly [number, number]> = [[anim.startX, anim.startY]];
+        for (const tileId of anim.intermediateTiles) {
+          const m = centers[tileId];
+          if (m) {
+            waypoints.push([m.safeZoneX, m.safeZoneY]);
           }
         }
-        return changed ? next : prev;
+        waypoints.push(endPt);
+
+        const [x, y] = rawT >= 1 ? endPt : samplePolyline(waypoints, easedT);
+        anim.currentX = x;
+        anim.currentY = y;
+        lastVisualPosRef.current.set(playerId, [x, y]);
+
+        if (el) {
+          el.style.transition = 'none';
+          el.style.zIndex = '24';
+          el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+        }
+
+        if (rawT >= 1) {
+          finishedIds.push(playerId);
+        }
       });
-      return;
+
+      for (const id of finishedIds) {
+        anims.delete(id);
+        const el = tokenElRefs.current.get(id);
+        if (el) {
+          el.classList.remove('is-moving');
+          // Restore smooth formation transitions on the following frame so the landing frame never eases back
+          window.requestAnimationFrame(() => {
+            if (!activeAnimsRef.current.has(id)) {
+              el.style.transition = '';
+              el.style.zIndex = '';
+            }
+          });
+        }
+      }
+
+      if (anims.size > 0) {
+        rafLoopIdRef.current = window.requestAnimationFrame(tick);
+      } else {
+        rafLoopIdRef.current = null;
+      }
+    };
+
+    rafLoopIdRef.current = window.requestAnimationFrame(tick);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (rafLoopIdRef.current !== null) {
+        window.cancelAnimationFrame(rafLoopIdRef.current);
+        rafLoopIdRef.current = null;
+      }
+    };
+  }, []);
+
+  const { activePlayers, playerLayouts } = useMemo(() => {
+    const active = players.filter((p) => !p.isBankrupt);
+    const grouped = new Map<number, PlayerGameState[]>();
+
+    for (const player of active) {
+      const list = grouped.get(player.position) ?? [];
+      list.push(player);
+      grouped.set(player.position, list);
     }
 
-    let hasImmediateUpdate = false;
-    let needsClockwiseStep = false;
-    const immediateJumpIds = new Set<string>();
+    const layouts = new Map<
+      string,
+      {
+        targetX: number;
+        targetY: number;
+        tokenSize: number;
+        useCompactStyle: boolean;
+        hasMetric: boolean;
+      }
+    >();
 
-    for (const p of players) {
-      const cur = displayPositions[p.id];
-      if (cur === undefined) {
-        hasImmediateUpdate = true;
-      } else if (cur !== p.position) {
-        const forward = (p.position - cur + 40) % 40;
-        const shouldDirectJump = p.inJail || forward > MAX_NORMAL_DICE_STEPS;
-        if (shouldDirectJump) {
-          hasImmediateUpdate = true;
-          immediateJumpIds.add(p.id);
-        } else {
-          needsClockwiseStep = true;
-        }
+    for (const player of active) {
+      const peers = grouped.get(player.position) ?? [player];
+      const peerIndex = peers.findIndex((p) => p.id === player.id);
+      const metric = tileCenters[player.position];
+
+      if (!metric) {
+        layouts.set(player.id, {
+          targetX: 0,
+          targetY: 0,
+          tokenSize: 20,
+          useCompactStyle: false,
+          hasMetric: false,
+        });
+        continue;
+      }
+
+      const tileShortAxis = Math.min(metric.width, metric.height);
+      const bandDepth =
+        metric.minBound !== null && metric.maxBound !== null && metric.maxBound > metric.minBound
+          ? metric.maxBound - metric.minBound
+          : Math.min(metric.safeWidth, metric.safeHeight);
+
+      const baseSize = metric.edge
+        ? Math.max(13, Math.min(23, tileShortAxis * 0.44, bandDepth * 0.92))
+        : Math.max(19, Math.min(28, tileShortAxis * 0.42));
+
+      const tokenSize =
+        peers.length > 2
+          ? Math.max(12, Math.round(baseSize * 0.8))
+          : peers.length === 2
+            ? Math.max(13, Math.round(baseSize * 0.9))
+            : Math.round(baseSize);
+
+      const [dx, dy] = getFormationOffsetPx(peerIndex, peers.length, metric, tokenSize);
+      const [finalX, finalY] = clampTokenBetweenNameAndStrip(
+        metric.safeZoneX + dx,
+        metric.safeZoneY + dy,
+        tokenSize,
+        metric,
+      );
+      const useCompactStyle = peers.length > 2 || tokenSize <= 17;
+
+      layouts.set(player.id, {
+        targetX: finalX,
+        targetY: finalY,
+        tokenSize,
+        useCompactStyle,
+        hasMetric: true,
+      });
+    }
+
+    return { activePlayers: active, playerLayouts: layouts };
+  }, [players, tileCenters]);
+
+  // Synchronously launch continuous path glides BEFORE browser paint (zero 1-frame flash)
+  useLayoutEffect(() => {
+    const activeIdSet = new Set(activePlayers.map((p) => p.id));
+
+    // Clean up bankrupt or removed players
+    for (const id of Array.from(activeAnimsRef.current.keys())) {
+      if (!activeIdSet.has(id)) {
+        activeAnimsRef.current.delete(id);
+      }
+    }
+    for (const id of Array.from(lastTileByPlayerRef.current.keys())) {
+      if (!activeIdSet.has(id)) {
+        lastTileByPlayerRef.current.delete(id);
+        lastVisualPosRef.current.delete(id);
+        latestTargetsRef.current.delete(id);
       }
     }
 
-    if (hasImmediateUpdate) {
-      directJumpIdsRef.current = immediateJumpIds;
-      setDisplayPositions((prev) => {
-        let changed = false;
-        const next = { ...prev };
-        for (const p of players) {
-          const cur = next[p.id];
-          if (cur === undefined) {
-            next[p.id] = p.position;
-            changed = true;
-          } else if (cur !== p.position) {
-            const forward = (p.position - cur + 40) % 40;
-            if (p.inJail || forward > MAX_NORMAL_DICE_STEPS) {
-              next[p.id] = p.position;
-              changed = true;
-            }
-          }
+    if (Object.keys(tileCenters).length === 0) return;
+
+    let startedAny = false;
+    const now = performance.now();
+
+    for (const player of activePlayers) {
+      const layout = playerLayouts.get(player.id);
+      if (!layout || !layout.hasMetric) continue;
+
+      latestTargetsRef.current.set(player.id, [layout.targetX, layout.targetY]);
+      const prevTile = lastTileByPlayerRef.current.get(player.id);
+
+      // First measurement for this player — snap cleanly without animating
+      if (prevTile === undefined || reducedMotionRef.current) {
+        lastTileByPlayerRef.current.set(player.id, player.position);
+        lastVisualPosRef.current.set(player.id, [layout.targetX, layout.targetY]);
+        continue;
+      }
+
+      if (prevTile === player.position) {
+        // Not changing tile: keep visual pos synced when idle
+        if (!activeAnimsRef.current.has(player.id)) {
+          lastVisualPosRef.current.set(player.id, [layout.targetX, layout.targetY]);
         }
-        return changed ? next : prev;
-      });
-      return;
-    }
+        continue;
+      }
 
-    if (!needsClockwiseStep) {
-      directJumpIdsRef.current.clear();
-      return;
-    }
+      // Tile changed! Build continuous path from exact current visual position
+      const existingAnim = activeAnimsRef.current.get(player.id);
+      const prevMetric = tileCenters[prevTile];
+      const fallbackStart: [number, number] = prevMetric
+        ? [prevMetric.safeZoneX, prevMetric.safeZoneY]
+        : [layout.targetX, layout.targetY];
+      const [startX, startY] = existingAnim
+        ? [existingAnim.currentX, existingAnim.currentY]
+        : (lastVisualPosRef.current.get(player.id) ?? fallbackStart);
 
-    const timer = window.setTimeout(() => {
-      directJumpIdsRef.current.clear();
-      setDisplayPositions((prev) => {
-        let changed = false;
-        const next = { ...prev };
-        for (const p of players) {
-          const current = next[p.id];
-          if (current === undefined) {
-            next[p.id] = p.position;
-            changed = true;
-          } else if (current !== p.position) {
-            const forward = (p.position - current + 40) % 40;
-            if (p.inJail || forward > MAX_NORMAL_DICE_STEPS) {
-              next[p.id] = p.position;
-            } else {
-              next[p.id] = (current + 1) % 40;
-            }
-            changed = true;
-          }
+      const forwardSteps = (player.position - prevTile + 40) % 40;
+      const shouldDirectJump = player.inJail || forwardSteps > MAX_NORMAL_DICE_STEPS;
+
+      const intermediateTiles: number[] = [];
+      if (!shouldDirectJump && forwardSteps > 1) {
+        if (existingAnim) {
+          intermediateTiles.push(prevTile);
         }
-        return changed ? next : prev;
-      });
-    }, 105);
+        for (let step = 1; step < forwardSteps; step += 1) {
+          intermediateTiles.push((prevTile + step) % 40);
+        }
+      }
 
-    return () => window.clearTimeout(timer);
-  }, [players, displayPositions]);
+      const duration = shouldDirectJump
+        ? 320
+        : Math.min(900, Math.max(220, 155 + forwardSteps * 62));
 
-  const { activePlayers, occupantsByTile } = useMemo(() => {
-    const active = players.filter((p) => !p.isBankrupt);
-    const grouped = new Map<number, PlayerGameState[]>();
-    for (const player of active) {
-      const renderPos = displayPositions[player.id] ?? player.position;
-      const list = grouped.get(renderPos) ?? [];
-      list.push(player);
-      grouped.set(renderPos, list);
+      const anim: ActiveTokenAnimation = {
+        startX,
+        startY,
+        intermediateTiles,
+        toTile: player.position,
+        startTime: now,
+        duration,
+        currentX: startX,
+        currentY: startY,
+      };
+
+      activeAnimsRef.current.set(player.id, anim);
+      lastTileByPlayerRef.current.set(player.id, player.position);
+      lastVisualPosRef.current.set(player.id, [startX, startY]);
+
+      const el = tokenElRefs.current.get(player.id);
+      if (el) {
+        el.classList.add('is-moving');
+        el.style.transition = 'none';
+        el.style.zIndex = '24';
+        el.style.transform = `translate3d(${startX}px, ${startY}px, 0) translate(-50%, -50%)`;
+      }
+
+      startedAny = true;
     }
-    return { activePlayers: active, occupantsByTile: grouped };
-  }, [players, displayPositions]);
+
+    if (startedAny || activeAnimsRef.current.size > 0) {
+      ensureRafLoop();
+    }
+  }, [activePlayers, playerLayouts, tileCenters, ensureRafLoop]);
 
   return (
     <div className="token-overlay-layer" aria-label="Player positions">
       {activePlayers.map((player) => {
-        const renderPos = displayPositions[player.id] ?? player.position;
-        const isMoving = !reducedMotionRef.current && renderPos !== player.position;
-        const isDirectJump = !reducedMotionRef.current && directJumpIdsRef.current.has(player.id);
-        const peers = occupantsByTile.get(renderPos) ?? [player];
-        const peerIndex = peers.findIndex((p) => p.id === player.id);
         const isCurrent = player.id === currentPlayerId;
-        const metric = tileCenters[renderPos];
+        const layout = playerLayouts.get(player.id);
+        const activeAnim = activeAnimsRef.current.get(player.id);
+        const isMoving = Boolean(activeAnim);
 
-        if (metric) {
-          const tileShortAxis = Math.min(metric.width, metric.height);
-          const bandDepth =
-            metric.minBound !== null && metric.maxBound !== null && metric.maxBound > metric.minBound
-              ? metric.maxBound - metric.minBound
-              : Math.min(metric.safeWidth, metric.safeHeight);
-
-          const baseSize = metric.edge
-            ? Math.max(13, Math.min(23, tileShortAxis * 0.44, bandDepth * 0.92))
-            : Math.max(19, Math.min(28, tileShortAxis * 0.42));
-
-          const tokenSize =
-            peers.length > 2
-              ? Math.max(12, Math.round(baseSize * 0.8))
-              : peers.length === 2
-                ? Math.max(13, Math.round(baseSize * 0.9))
-                : Math.round(baseSize);
-
-          const [dx, dy] = getFormationOffsetPx(peerIndex, peers.length, metric, tokenSize);
-          const [finalX, finalY] = clampTokenBetweenNameAndStrip(
-            metric.safeZoneX + dx,
-            metric.safeZoneY + dy,
-            tokenSize,
-            metric,
-          );
-          const useCompactStyle = peers.length > 2 || tokenSize <= 17;
+        if (layout && layout.hasMetric) {
+          const renderX = activeAnim ? activeAnim.currentX : layout.targetX;
+          const renderY = activeAnim ? activeAnim.currentY : layout.targetY;
 
           return (
             <div
               key={player.id}
-              className={`board-player-token emoji-token-wrap ${isCurrent ? 'active-mover' : ''} ${useCompactStyle ? 'compact-token' : ''} ${isMoving ? 'is-moving' : ''}`}
+              ref={(node) => {
+                if (node) {
+                  tokenElRefs.current.set(player.id, node);
+                } else {
+                  tokenElRefs.current.delete(player.id);
+                }
+              }}
+              className={`board-player-token emoji-token-wrap ${isCurrent ? 'active-mover' : ''} ${layout.useCompactStyle ? 'compact-token' : ''} ${isMoving ? 'is-moving' : ''}`}
               style={{
-                transform: `translate3d(${finalX}px, ${finalY}px, 0) translate(-50%, -50%)`,
-                width: tokenSize,
-                height: tokenSize,
-                transitionDuration: isDirectJump ? '260ms' : undefined,
+                transform: `translate3d(${renderX}px, ${renderY}px, 0) translate(-50%, -50%)`,
+                width: layout.tokenSize,
+                height: layout.tokenSize,
+                transition: isMoving ? 'none' : undefined,
+                zIndex: isMoving ? 24 : undefined,
               }}
               title={`${player.nickname}${player.inJail ? ' (In Prison)' : ''}`}
               aria-label={`${player.nickname} token${player.inJail ? ' in prison' : ''}`}
@@ -466,28 +664,34 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
               <EmojiPlayerToken
                 emoji={player.tokenEmoji}
                 color={player.color}
-                size={tokenSize}
+                size={layout.tokenSize}
                 isCurrent={isCurrent}
-                compact={useCompactStyle}
+                compact={layout.useCompactStyle}
               />
             </div>
           );
         }
 
-        const { colIndex, rowIndex } = getTileGridCoords(renderPos);
+        const { colIndex, rowIndex } = getTileGridCoords(player.position);
         const baseLeft = trackCenterPercent(colIndex);
         const baseTop = trackCenterPercent(rowIndex);
 
         return (
           <div
             key={player.id}
+            ref={(node) => {
+              if (node) {
+                tokenElRefs.current.set(player.id, node);
+              } else {
+                tokenElRefs.current.delete(player.id);
+              }
+            }}
             className={`board-player-token emoji-token-wrap fallback-pos ${isCurrent ? 'active-mover' : ''}`}
             style={{
               left: `${baseLeft}%`,
               top: `${baseTop}%`,
               width: 20,
               height: 20,
-              transitionDuration: isDirectJump ? '260ms' : undefined,
             }}
             title={`${player.nickname}${player.inJail ? ' (In Prison)' : ''}`}
             aria-label={`${player.nickname} token${player.inJail ? ' in prison' : ''}`}
