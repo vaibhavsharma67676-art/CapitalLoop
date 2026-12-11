@@ -318,9 +318,9 @@ function HeroGlassCard({
 
   useEffect(() => {
     let active = true;
-    void fetchLeaderboard('wins', 3).then((res) => {
+    void fetchLeaderboard('wins', 5).then((res) => {
       if (active && res.ok && res.data && res.data.rows.length > 0) {
-        setRows(res.data.rows);
+        setRows(res.data.rows.slice(0, 5));
       }
     });
     return () => {
@@ -345,7 +345,7 @@ function HeroGlassCard({
           {rows.map((row) => (
             <li key={row.userId} className="tw-lb-item">
               <div className="tw-lb-left">
-                <span className="tw-lb-rank">0{row.rank}</span>
+                <span className="tw-lb-rank">{String(row.rank).padStart(2, '0')}</span>
                 {row.avatarUrl ? (
                   <img src={row.avatarUrl} alt="" width={24} height={24} className="tw-avatar" />
                 ) : (
@@ -355,7 +355,9 @@ function HeroGlassCard({
                 )}
                 <span className="tw-lb-name">{row.username}</span>
               </div>
-              <span className="tw-lb-meta">{row.wins} wins</span>
+              <span className="tw-lb-meta">
+                Lv {row.level} · {row.wins} wins
+              </span>
             </li>
           ))}
         </ol>
