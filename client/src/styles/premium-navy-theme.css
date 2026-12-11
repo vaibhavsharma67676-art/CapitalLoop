@@ -4,6 +4,7 @@
    • Pure white board & dark jet-black text in Light theme
    • High-contrast crisp readable text in Dark theme
    • Complete property names + 30% ownership strip locked across desktop & mobile
+   • Zero-overflow responsive header on all phones (320px–430px+)
    ========================================================================== */
 
 :root,
@@ -645,6 +646,8 @@ input[type='radio'] {
   border: 1px solid var(--tw-cream-12);
   border-radius: 999px;
   box-shadow: 0 6px 18px rgba(4, 9, 20, 0.24);
+  box-sizing: border-box;
+  max-width: 100%;
 }
 
 [data-theme='light'] .tw-nav-pill,
@@ -680,6 +683,7 @@ input[type='radio'] {
   justify-self: end;
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
   min-width: 0;
   max-width: 100%;
@@ -723,7 +727,9 @@ input[type='radio'] {
   font-weight: 600;
   cursor: pointer;
   min-width: 0;
+  max-width: 100%;
   white-space: nowrap;
+  flex: 0 1 auto;
 }
 
 [data-theme='light'] .tw-account-pill,
@@ -731,7 +737,8 @@ input[type='radio'] {
   background: #ffffff;
 }
 
-.tw-account-name {
+.tw-account-name,
+.tw-account-pill > span:not(.tw-avatar):not(.tw-lvl-tag) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1457,7 +1464,7 @@ input[type='radio'] {
   .site-header.tw-site-header {
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: 8px;
-    row-gap: 12px;
+    row-gap: 10px;
   }
 
   .tw-nav-pill {
@@ -1468,9 +1475,9 @@ input[type='radio'] {
   }
 
   .tw-nav-item {
-    flex: 1;
+    flex: 1 1 auto;
     justify-content: center;
-    padding: 8px 10px;
+    padding: 8px 8px;
   }
 
   .tw-hero-bottom-row {
@@ -1488,47 +1495,100 @@ input[type='radio'] {
 }
 
 @media (max-width: 680px) {
-  .tw-header,
+  .tw-hero-shell {
+    min-height: auto;
+    padding: calc(10px + env(safe-area-inset-top)) 12px 0;
+  }
+
   .site-header.tw-site-header {
-    padding: calc(10px + env(safe-area-inset-top)) 10px 12px;
+    padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
     column-gap: 6px;
     row-gap: 10px;
   }
 
-  .tw-header-actions {
+  .tw-hero-shell .tw-header {
+    padding: 2px 0 10px;
+    column-gap: 6px;
+    row-gap: 10px;
+  }
+
+  .tw-brand-btn {
+    padding: 2px 0;
     gap: 5px;
+  }
+
+  .tw-brand-btn svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .tw-brand-btn .cl-logo-wordmark {
+    font-size: 0.92rem;
+  }
+
+  .tw-header-actions {
+    gap: 4px;
   }
 
   .tw-icon-circle,
-  .tw-header-actions .icon-btn {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    min-height: 32px;
+  .tw-header-actions .icon-btn,
+  .tw-header-actions button.icon-btn {
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+    min-height: 30px !important;
+    padding: 0 !important;
+    flex-shrink: 0;
+  }
+
+  .tw-icon-circle svg,
+  .tw-header-actions .icon-btn svg {
+    width: 14px;
+    height: 14px;
   }
 
   .tw-account-pill {
-    gap: 5px;
-    padding: 3px 8px 3px 4px;
-    font-size: 0.76rem;
+    gap: 4px;
+    padding: 3px 7px 3px 3px;
+    font-size: 0.72rem;
+    min-height: 30px;
   }
 
   .tw-avatar {
     width: 22px;
     height: 22px;
-    font-size: 0.64rem;
+    font-size: 0.62rem;
   }
 
-  .tw-account-name {
-    max-width: 62px;
+  .tw-account-name,
+  .tw-account-pill > span:not(.tw-avatar):not(.tw-lvl-tag) {
+    max-width: 54px;
   }
 
   .tw-lvl-tag {
-    font-size: 0.68rem;
+    font-size: 0.66rem;
+    white-space: nowrap;
   }
 
-  .tw-hero-shell {
-    min-height: auto;
+  .tw-nav-pill {
+    padding: 3px;
+    gap: 2px;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .tw-nav-item {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 4px;
+    padding: 7px 6px;
+    font-size: 0.73rem;
+  }
+
+  .tw-nav-item svg {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
   }
 
   .tw-glass-card {
@@ -1573,13 +1633,41 @@ input[type='radio'] {
   }
 }
 
-@media (max-width: 400px) {
-  .tw-account-name {
+/* Narrow Android & iPhone Screens (<= 420px) — Zero Clipping Guarantee */
+@media (max-width: 420px) {
+  .tw-brand-btn .cl-logo-wordmark {
+    font-size: 0.86rem;
+  }
+
+  .tw-icon-circle,
+  .tw-header-actions .icon-btn,
+  .tw-header-actions button.icon-btn {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    min-height: 28px !important;
+  }
+
+  .tw-account-name,
+  .tw-account-pill > span:not(.tw-avatar):not(.tw-lvl-tag) {
+    max-width: 44px;
+  }
+
+  .tw-nav-item {
+    padding: 6px 4px;
+    font-size: 0.7rem;
+    gap: 3px;
+  }
+}
+
+@media (max-width: 360px) {
+  .tw-account-name,
+  .tw-account-pill > span:not(.tw-avatar):not(.tw-lvl-tag) {
     display: none;
   }
 
-  .tw-brand-btn .cl-logo-wordmark {
-    font-size: 0.96rem;
+  .tw-nav-item svg {
+    display: none;
   }
 }
 
