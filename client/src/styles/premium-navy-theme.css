@@ -603,16 +603,18 @@ input[type='radio'] {
 .site-header.tw-site-header {
   width: 100%;
   max-width: 1200px;
+  height: auto;
   margin: 0 auto;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 14px;
-  padding: calc(14px + env(safe-area-inset-top)) clamp(16px, 3vw, 32px) 16px;
+  padding: calc(14px + env(safe-area-inset-top)) clamp(12px, 3vw, 32px) 16px;
   background: transparent;
   border-bottom: none;
   position: relative;
   z-index: 30;
+  box-sizing: border-box;
 }
 
 .tw-hero-shell .tw-header {
@@ -623,12 +625,14 @@ input[type='radio'] {
   justify-self: start;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   background: transparent;
   border: none;
   padding: 4px 2px;
   color: var(--tw-cream);
   cursor: pointer;
+  min-width: 0;
+  flex-shrink: 0;
 }
 
 .tw-nav-pill {
@@ -677,11 +681,14 @@ input[type='radio'] {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .tw-icon-circle {
   width: 36px;
   height: 36px;
+  flex-shrink: 0;
   border-radius: 999px;
   border: 1px solid var(--tw-cream-12);
   background: rgba(13, 22, 43, 0.84);
@@ -706,8 +713,8 @@ input[type='radio'] {
 .tw-account-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 12px 4px 5px;
+  gap: 7px;
+  padding: 4px 11px 4px 5px;
   border-radius: 999px;
   border: 1px solid var(--tw-cream-18);
   background: rgba(13, 22, 43, 0.86);
@@ -715,11 +722,20 @@ input[type='radio'] {
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 [data-theme='light'] .tw-account-pill,
 .tw-mode-light .tw-account-pill {
   background: #ffffff;
+}
+
+.tw-account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 110px;
 }
 
 .tw-avatar {
@@ -741,6 +757,16 @@ input[type='radio'] {
   font-size: 0.72rem;
   color: var(--tw-coral);
   font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Prevent double top whitespace under the in-flow editorial header on content pages */
+.site-header.tw-site-header + .content-page,
+.site-header.tw-site-header + .leaderboard-page,
+.site-header.tw-site-header + .profile-page,
+.site-header.tw-site-header + .auth-page {
+  padding-top: 24px;
 }
 
 /* ==========================================================================
@@ -1429,7 +1455,8 @@ input[type='radio'] {
 @media (max-width: 960px) {
   .tw-header,
   .site-header.tw-site-header {
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 8px;
     row-gap: 12px;
   }
 
@@ -1461,6 +1488,45 @@ input[type='radio'] {
 }
 
 @media (max-width: 680px) {
+  .tw-header,
+  .site-header.tw-site-header {
+    padding: calc(10px + env(safe-area-inset-top)) 10px 12px;
+    column-gap: 6px;
+    row-gap: 10px;
+  }
+
+  .tw-header-actions {
+    gap: 5px;
+  }
+
+  .tw-icon-circle,
+  .tw-header-actions .icon-btn {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+  }
+
+  .tw-account-pill {
+    gap: 5px;
+    padding: 3px 8px 3px 4px;
+    font-size: 0.76rem;
+  }
+
+  .tw-avatar {
+    width: 22px;
+    height: 22px;
+    font-size: 0.64rem;
+  }
+
+  .tw-account-name {
+    max-width: 62px;
+  }
+
+  .tw-lvl-tag {
+    font-size: 0.68rem;
+  }
+
   .tw-hero-shell {
     min-height: auto;
   }
@@ -1502,9 +1568,18 @@ input[type='radio'] {
     min-height: 44px;
   }
 
-  .tw-icon-circle,
   .tw-tab {
     min-height: 42px;
+  }
+}
+
+@media (max-width: 400px) {
+  .tw-account-name {
+    display: none;
+  }
+
+  .tw-brand-btn .cl-logo-wordmark {
+    font-size: 0.96rem;
   }
 }
 
