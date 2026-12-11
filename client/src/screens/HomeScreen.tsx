@@ -409,7 +409,7 @@ export function HomeScreen({
 
   const [matchMapId, setMatchMapId] = useState<MapId>('classic-metro');
   const [matchSpeed, setMatchSpeed] = useState<GameSpeed>('NORMAL');
-  const [matchTargetPlayers, setMatchTargetPlayers] = useState<number>(2);
+  const [matchTargetPlayers, setMatchTargetPlayers] = useState<number>(4);
 
   const [botCount, setBotCount] = useState<number>(1);
   const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('MEDIUM');
