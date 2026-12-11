@@ -95,6 +95,17 @@ export function login(
   });
 }
 
+export function resetPassword(
+  username: string,
+  email: string,
+  newPassword: string,
+): Promise<ApiResult<{ reset: boolean }>> {
+  return callApi('/api/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ username, email, newPassword }),
+  });
+}
+
 export function logout(): Promise<ApiResult<{ loggedOut: boolean }>> {
   return callApi('/api/auth/logout', { method: 'POST' });
 }
@@ -103,6 +114,13 @@ export function fetchProfile(): Promise<
   ApiResult<{ profile: ClientUser; history: MatchHistoryRow[] }>
 > {
   return callApi('/api/profile');
+}
+
+export function deleteAccount(password: string): Promise<ApiResult<{ deleted: boolean }>> {
+  return callApi('/api/profile/delete', {
+    method: 'POST',
+    body: JSON.stringify({ password }),
+  });
 }
 
 export function uploadAvatar(dataUrl: string): Promise<ApiResult<{ avatarUrl: string }>> {
