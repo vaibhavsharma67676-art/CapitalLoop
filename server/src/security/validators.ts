@@ -113,7 +113,7 @@ export const matchmakingJoinSchema = z.object({
   nickname: nicknameSchema,
   mapId: mapIdSchema.default('classic-metro'),
   gameSpeed: z.enum(['NORMAL', 'FAST']).default('NORMAL'),
-  targetPlayers: z.number().int().min(MIN_PLAYERS).max(4).default(2),
+  targetPlayers: z.number().int().min(MIN_PLAYERS).max(4).default(4),
   preferredColor: colorHexSchema.optional(),
   preferredTokenEmoji: tokenEmojiSchema.optional(),
 });
