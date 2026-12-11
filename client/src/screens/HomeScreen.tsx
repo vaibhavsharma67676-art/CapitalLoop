@@ -55,6 +55,75 @@ interface PublicAppConfig {
   matchmakingEnabled: boolean;
 }
 
+interface AdvantageItem {
+  badge: string;
+  title: string;
+  othersPain: string;
+  ourFix: string;
+}
+
+const COMPETITOR_ADVANTAGES: readonly AdvantageItem[] = [
+  {
+    badge: '$0 Forever',
+    title: 'All 3 Boards & Skins Unlocked',
+    othersPain: 'Other Monopoly-style sites lock extra maps & tokens behind coin grinds or paid stores.',
+    ourFix: 'Global World, Corporate Empire, Wealth & Luxury, emoji tokens & themes are 100% free from match one.',
+  },
+  {
+    badge: 'Zero Paywall',
+    title: 'Free Private Rooms & 20+ Rules',
+    othersPain: 'Many online business games paywall private lobbies or force app downloads.',
+    ourFix: 'Host unlimited rooms with a 5-character code, custom cash, auctions, taxes & mortgage rates right in your browser.',
+  },
+  {
+    badge: 'Cheat-Proof',
+    title: 'Fair Cryptographic Server Dice',
+    othersPain: 'Players constantly complain about rigged dice streaks and client-side cheat scripts.',
+    ourFix: 'Every roll runs server-side via cryptographic RNG, hidden card decks stay off-client, and every trade is verified.',
+  },
+  {
+    badge: 'Anti-Stall',
+    title: 'Zero AFK & Stalling Griefers',
+    othersPain: 'Losing opponents stall turns forever until everyone quits the lobby.',
+    ourFix: 'Server-synced turn timers, safe auto-play, auto-remove for idle players, and request-based +1 min extra time.',
+  },
+  {
+    badge: 'Co-Op & Solo',
+    title: 'Built-In Team Mode & Smart Bots',
+    othersPain: 'Most browser board clones skip team play or run predictable, unfair bots.',
+    ourFix: 'Play 2v2 / Team Mode ($0 teammate rent, shared color sets, team chat) or vs 4 fair AI bot tiers.',
+  },
+  {
+    badge: 'No Login',
+    title: 'Instant Guest Play on Any Device',
+    othersPain: 'Mandatory signups, heavy downloads, and cluttered mobile layouts slow down game night.',
+    ourFix: 'Type a nickname and roll in 5 seconds on Android, iPhone, Windows, Mac, or Linux — optional account only for XP & ranks.',
+  },
+];
+
+const HOME_FAQS: ReadonlyArray<{ q: string; a: string }> = [
+  {
+    q: 'Is CapitalLoop really a free Monopoly-style board game with no paywalls?',
+    a: 'Yes. Every premium feature in CapitalLoop is 100% free forever — all 3 boards (Global World, Corporate Empire, Wealth & Luxury), private rooms, 20+ custom rules, Team Mode, custom emoji tokens, theme colors, and AI bots are unlocked from day one with zero coins, ads, or subscriptions.',
+  },
+  {
+    q: 'Can I play Monopoly online with friends without login or download?',
+    a: 'Yes. Just enter a nickname and create a free private room to get a 5-character code and shareable invite link. Your friends can join in one tap from Android, iPhone, Windows, Mac, or Linux with zero signup or app install.',
+  },
+  {
+    q: 'How is CapitalLoop different from Richup.io, Business Tour, and other online Monopoly alternatives?',
+    a: 'Unlike alternatives that lock extra maps, tokens, or private rooms behind stores or coin grinds, CapitalLoop unlocks every board and customization for free. Every dice roll is generated server-side with cryptographic RNG to prevent rigged rolls or client cheats, and anti-stall timers auto-remove AFK players.',
+  },
+  {
+    q: 'Are the dice rolls fair and cheat-proof?',
+    a: 'Yes. CapitalLoop is 100% server-authoritative. Every dice roll uses cryptographic randomness on the server, hidden card decks are never sent to browsers, and every trade, rent, and auction is verified server-side.',
+  },
+  {
+    q: 'Can I play solo against AI bots or in 2v2 Team Mode?',
+    a: 'Yes. You can play solo matches against 1 to 5 AI bots (Easy, Medium, Hard, or Expert) using the exact same fair dice, or enable Team Mode for $0 teammate rent, shared color-set building, private team chat, and shared team victories.',
+  },
+];
+
 /* ==========================================================================
    THEME-MATCHED MINIMAL 1.6px STROKE ICONS (NAVY • CREAM • CORAL)
    ========================================================================== */
@@ -177,6 +246,15 @@ function IconSpark({ size = 16 }: { size?: number }) {
   );
 }
 
+function IconCheckCircle({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  );
+}
+
 function IconSunMoon({ isLight, size = 15 }: { isLight: boolean; size?: number }) {
   return isLight ? (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -288,12 +366,12 @@ function HeroGlassCard({
             <span className="tw-lb-meta">{isConnected ? 'Online · Fair RNG' : 'Connecting...'}</span>
           </div>
           <div className="tw-lb-item">
-            <span className="tw-lb-name">Playable Boards</span>
-            <span className="tw-lb-meta">3 Global Maps</span>
+            <span className="tw-lb-name">All 3 Boards</span>
+            <span className="tw-lb-meta">100% Free · Unlocked</span>
           </div>
           <div className="tw-lb-item">
             <span className="tw-lb-name">Entry</span>
-            <span className="tw-lb-meta">Instant Guest · Free</span>
+            <span className="tw-lb-meta">No Login · Instant Play</span>
           </div>
         </div>
       )}
@@ -518,7 +596,7 @@ export function HomeScreen({
             <span className="tw-status-chip">
               <span className="tw-live-dot" aria-hidden="true" />
               {isConnected
-                ? 'Multiplayer Board Strategy · Play instantly as a guest'
+                ? '100% Free Monopoly-Style Multiplayer · No Login · All Features Unlocked'
                 : 'Connecting to live game server...'}
             </span>
 
@@ -528,14 +606,29 @@ export function HomeScreen({
           <div className="tw-hero-bottom-row">
             <div>
               <h1 className="tw-hero-headline">
-                Own the board.
+                Free Monopoly-style
                 <br />
-                Outsmart the world.
+                board game online.
               </h1>
               <p className="tw-hero-sub">
-                A quiet, refined multiplayer board economy. Fair cryptographic dice, private
-                rooms, live matchmaking, and smart AI bots — playable instantly in your browser.
+                Own the board and outsmart rivals with <strong>every premium feature unlocked for free</strong> —
+                no login, no download, and no paid maps. Play multiplayer online, host free private
+                rooms with friends, battle smart AI bots, or team up in 2v2 with fair cryptographic dice.
               </p>
+              <div className="tw-hero-badges" aria-label="Free guarantees">
+                <span className="tw-free-pill">
+                  <IconCheckCircle size={13} /> 100% Free Forever
+                </span>
+                <span className="tw-free-pill">
+                  <IconCheckCircle size={13} /> No Login Required
+                </span>
+                <span className="tw-free-pill">
+                  <IconCheckCircle size={13} /> All 3 Maps Unlocked
+                </span>
+                <span className="tw-free-pill">
+                  <IconCheckCircle size={13} /> Zero Paywalls or Ads
+                </span>
+              </div>
             </div>
 
             <div className="tw-hero-cta-group">
@@ -546,7 +639,7 @@ export function HomeScreen({
                 onClick={() => void handleHeroPlayOnline()}
                 aria-label="Play Online — start matchmaking"
               >
-                <span>{isSearching ? 'Searching...' : 'Play Online'}</span>
+                <span>{isSearching ? 'Searching...' : 'Play Online Free'}</span>
                 <IconArrowRight size={16} />
               </button>
 
@@ -568,28 +661,28 @@ export function HomeScreen({
             <IconShield />
             <div>
               <strong>Fair cryptographic dice</strong>
-              Every roll &amp; trade validated on the server.
+              Server-authoritative rolls — zero rigged streaks or cheats.
             </div>
           </div>
           <div className="tw-strip-item">
             <IconSpark />
             <div>
-              <strong>Instant guest play</strong>
-              Zero installs; optional account for XP &amp; ranks.
+              <strong>Premium features, $0 forever</strong>
+              No coin grinds, no locked maps, no login required.
             </div>
           </div>
           <div className="tw-strip-item">
             <IconLayers />
             <div>
-              <strong>Three strategic boards</strong>
-              Auctions, mortgages, trades &amp; 20+ rules.
+              <strong>3 boards + Team Mode + AI bots</strong>
+              Free private rooms, 20+ house rules, auctions &amp; trades.
             </div>
           </div>
           <div className="tw-strip-item">
             <IconDevices />
             <div>
-              <strong>Built for every screen</strong>
-              Fluid on desktop, tablet, Android, iPhone &amp; Mac.
+              <strong>Built for every browser</strong>
+              Zero installs on Android, iPhone, Windows, Mac &amp; Linux.
             </div>
           </div>
         </div>
@@ -600,11 +693,11 @@ export function HomeScreen({
         <section id="play-studio" className="home-mode-section" aria-label="Choose your play mode">
           <div className="tw-play-stack">
             <div className="tw-section-header tw-section-header--center">
-              <span className="tw-section-kicker">Start a Match</span>
+              <span className="tw-section-kicker">Start a Free Match</span>
               <h2 className="tw-section-title">Choose how you play.</h2>
               <p className="tw-section-desc">
-                Jump into live matchmaking, host a private room with a 5-character code, or play
-                against fair AI opponents.
+                Jump into live multiplayer matchmaking, host a free private room with a 5-character
+                code, or play solo against fair AI bots — no account needed.
               </p>
             </div>
 
@@ -706,7 +799,7 @@ export function HomeScreen({
                     <>
                       <div>
                         <span className="setting-label" style={{ display: 'block', marginBottom: 8 }}>
-                          Select Board
+                          Select Board (All 3 Free)
                         </span>
                         <BoardSelectorCards
                           selectedMapId={matchMapId}
@@ -773,7 +866,7 @@ export function HomeScreen({
                     onClick={() => void handleCreatePrivate()}
                   >
                     <IconLock size={16} />
-                    <span>Create Private Room</span>
+                    <span>Create Free Private Room</span>
                   </button>
 
                   <div className="tw-divider">or join with invite code</div>
@@ -860,21 +953,73 @@ export function HomeScreen({
         </section>
 
         {/* THREE PLAYABLE BOARDS */}
-        <section aria-label="Three playable boards">
+        <section aria-label="Three free playable boards">
           <div className="tw-section-header">
             <div>
-              <span className="tw-section-kicker">Curated Worlds</span>
-              <h2 className="tw-section-title">Three distinct boards.</h2>
+              <span className="tw-section-kicker">All 3 Maps Unlocked — $0</span>
+              <h2 className="tw-section-title">Three distinct boards, all free.</h2>
             </div>
             <p className="tw-section-desc">
-              Select any board to jump straight into matchmaking — powered by the same synchronized
-              engine.
+              No store unlocks or coin grinding — select any board to jump straight into live
+              multiplayer or private rooms.
             </p>
           </div>
           <HomeBoardShowcase
             activeMapId={matchMapId}
             onSelectBoard={handleSelectBoardFromShowcase}
           />
+        </section>
+
+        {/* WHY PLAYERS SWITCH — FIXING COMPETITOR PAIN POINTS */}
+        <section className="tw-seo-section" aria-labelledby="why-capitalloop-heading">
+          <div className="tw-section-header">
+            <div>
+              <span className="tw-section-kicker">Built Better Than Paywalled Clones</span>
+              <h2 id="why-capitalloop-heading" className="tw-section-title">
+                Every premium feature, unlocked for free.
+              </h2>
+            </div>
+            <p className="tw-section-desc">
+              A free online Monopoly-style alternative designed to fix the biggest frustrations in
+              Richup.io, Business Tour, and mobile board apps.
+            </p>
+          </div>
+
+          <div className="tw-advantage-grid">
+            {COMPETITOR_ADVANTAGES.map((item) => (
+              <article key={item.title} className="tw-advantage-card">
+                <span className="tw-advantage-badge">{item.badge}</span>
+                <h3>{item.title}</h3>
+                <p className="tw-advantage-fix">{item.ourFix}</p>
+                <p className="tw-advantage-pain">{item.othersPain}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* ON-PAGE SEO FAQ (MATCHES FAQPAGE JSON-LD SCHEMA) */}
+        <section className="tw-seo-section" aria-labelledby="home-faq-heading">
+          <div className="tw-section-header">
+            <div>
+              <span className="tw-section-kicker">Frequently Asked Questions</span>
+              <h2 id="home-faq-heading" className="tw-section-title">
+                Free online property-trading board game FAQ.
+              </h2>
+            </div>
+            <p className="tw-section-desc">
+              Quick answers about guest play, fair server dice, private friend rooms, and how
+              CapitalLoop compares to other online Monopoly-style games.
+            </p>
+          </div>
+
+          <div className="tw-faq-list">
+            {HOME_FAQS.map((item) => (
+              <details key={item.q} className="tw-faq-item">
+                <summary className="tw-faq-question">{item.q}</summary>
+                <p className="tw-faq-answer">{item.a}</p>
+              </details>
+            ))}
+          </div>
         </section>
 
         {/* CLEAN LEARN & RULES STRIP */}
@@ -889,7 +1034,7 @@ export function HomeScreen({
           <button type="button" className="tw-guide-card" onClick={onOpenRulesPage}>
             <div>
               <strong>Complete rulebook</strong>
-              <span>Every auction, mortgage &amp; turn rule documented</span>
+              <span>Every auction, mortgage, Team Mode &amp; turn rule documented</span>
             </div>
             <IconArrowRight size={18} />
           </button>
