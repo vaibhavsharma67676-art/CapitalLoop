@@ -15,7 +15,7 @@ import {
   type ClientGameState,
   type GameAction,
 } from '@capitalloop/shared';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BrandLogo } from '../assets/BrandLogo';
 import { CountryFlag } from '../assets/countryFlags';
 import { PlaneIcon, SolarSunIcon, TileCategoryIcon, WaterDropIcon } from '../assets/icons';
@@ -38,6 +38,14 @@ export function PropertyDeedModal({
   onClose,
 }: PropertyDeedModalProps) {
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (!confirmDelete) return;
+    const timer = window.setTimeout(() => setConfirmDelete(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [confirmDelete]);
+
   const map = getBoardMap(gameState.settings.mapId);
   const tile = getTileById(gameState.settings.mapId, tileId);
   const prop = gameState.properties[tileId];
@@ -56,11 +64,11 @@ export function PropertyDeedModal({
   const canLiquidatePhase = canLiquidateInPhase(gameState.phase, isMyTurn, isDebtorRaisingFunds);
   const canUnmortgagePhase = canBuildPhase;
 
-  const runAction = async (action: GameAction) => {
-    if (busy) return;
+  const runAction = async (action: GameAction): Promise<boolean> => {
+    if (busy) return false;
     setBusy(true);
     try {
-      await onAction(action);
+      return await onAction(action);
     } finally {
       setBusy(false);
     }
@@ -164,6 +172,34 @@ export function PropertyDeedModal({
     canUnmortgagePhase &&
     Boolean(prop?.mortgaged) &&
     (me?.cash ?? 0) >= unmortgageCost;
+
+  const deleteRefund =
+    isPurchasableTile(tile) && prop
+      ? prop.mortgaged
+        ? Math.max(0, tile.price - tile.mortgageValue)
+        : tile.price
+      : 0;
+
+  const canDeleteProperty =
+    isPurchasableTile(tile) &&
+    Boolean(prop) &&
+    isMyProp &&
+    canLiquidatePhase &&
+    (prop?.houses ?? 0) === 0 &&
+    !groupHasBuildings;
+
+  const handleDeleteClick = async () => {
+    if (!canDeleteProperty || busy) return;
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    setConfirmDelete(false);
+    const ok = await runAction({ type: 'SELL_PROPERTY', tileId: tile.id });
+    if (ok) {
+      onClose();
+    }
+  };
 
   const groupLabel =
     tile.type === 'STREET' ? (map.groupLabels[tile.colorGroup] ?? tile.country) : '';
@@ -326,7 +362,8 @@ export function PropertyDeedModal({
                 textAlign: 'center',
               }}
             >
-              MORTGAGED — Collects $0 rent until redeemed for ${unmortgageCost}
+              MORTGAGED — Collects $0 rent until redeemed for ${unmortgageCost} (or delete for +$
+              {deleteRefund} remaining 50%)
             </div>
           )}
 
@@ -377,6 +414,12 @@ export function PropertyDeedModal({
                   <td>Mortgage Value</td>
                   <td>${tile.mortgageValue}</td>
                 </tr>
+                <tr>
+                  <td>Return to Bank Refund</td>
+                  <td>
+                    ${tile.price} (or ${Math.max(0, tile.price - tile.mortgageValue)} if mortgaged)
+                  </td>
+                </tr>
               </tbody>
             </table>
           )}
@@ -397,6 +440,12 @@ export function PropertyDeedModal({
                   <td>Mortgage Value</td>
                   <td>${tile.mortgageValue}</td>
                 </tr>
+                <tr>
+                  <td>Return to Bank Refund</td>
+                  <td>
+                    ${tile.price} (or ${Math.max(0, tile.price - tile.mortgageValue)} if mortgaged)
+                  </td>
+                </tr>
               </tbody>
             </table>
           )}
@@ -415,6 +464,12 @@ export function PropertyDeedModal({
                 <tr>
                   <td>Mortgage Value</td>
                   <td>${tile.mortgageValue}</td>
+                </tr>
+                <tr>
+                  <td>Return to Bank Refund</td>
+                  <td>
+                    ${tile.price} (or ${Math.max(0, tile.price - tile.mortgageValue)} if mortgaged)
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -453,7 +508,7 @@ export function PropertyDeedModal({
                       disabled={!canSell || busy}
                       onClick={() => void runAction({ type: 'SELL_HOUSE', tileId: tile.id })}
                     >
-                      Sell (+${sellRefund})
+                      Sell Building (+${sellRefund})
                     </button>
                   </>
                 )}
@@ -477,6 +532,36 @@ export function PropertyDeedModal({
                     Unmortgage (-${unmortgageCost})
                   </button>
                 )}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={!canDeleteProperty || busy}
+                  onClick={() => void handleDeleteClick()}
+                  title={
+                    groupHasBuildings
+                      ? 'Sell all buildings in this color group before deleting'
+                      : prop?.mortgaged
+                        ? `Return mortgaged property to Bank for remaining $${deleteRefund} (50%)`
+                        : `Return property to Bank for full $${deleteRefund} refund`
+                  }
+                  style={
+                    confirmDelete
+                      ? {
+                          background: '#dc2626',
+                          color: '#ffffff',
+                          border: '1px solid #ef4444',
+                        }
+                      : {
+                          background: 'rgba(225, 29, 72, 0.16)',
+                          color: '#f43f5e',
+                          border: '1px solid rgba(244, 63, 94, 0.45)',
+                        }
+                  }
+                >
+                  {confirmDelete
+                    ? `Confirm Delete (+$${deleteRefund})`
+                    : `Delete (+$${deleteRefund})`}
+                </button>
               </div>
               <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
                 Close
