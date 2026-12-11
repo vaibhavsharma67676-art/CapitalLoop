@@ -223,6 +223,7 @@ export const gameActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('SELL_HOUSE'), tileId: tileIdSchema }),
   z.object({ type: z.literal('MORTGAGE_PROPERTY'), tileId: tileIdSchema }),
   z.object({ type: z.literal('UNMORTGAGE_PROPERTY'), tileId: tileIdSchema }),
+  z.object({ type: z.literal('SELL_PROPERTY'), tileId: tileIdSchema }),
   z.object({ type: z.literal('PAY_JAIL_BAIL') }),
   z.object({ type: z.literal('USE_JAIL_CARD') }),
   z.object({ type: z.literal('CHOOSE_TAX_OPTION'), choice: z.enum(['FLAT', 'PERCENT']) }),
