@@ -42,6 +42,22 @@ interface ActiveTokenAnimation {
   currentY: number;
 }
 
+interface PlayerLayout {
+  targetX: number;
+  targetY: number;
+  tokenSize: number;
+  useCompactStyle: boolean;
+  hasMetric: boolean;
+}
+
+type Point2D = [number, number];
+type TileMetricRecord = Record<number, TileCenterMetric>;
+type TokenElRecord = Record<string, HTMLDivElement>;
+type ActiveAnimRecord = Record<string, ActiveTokenAnimation>;
+type TileIndexRecord = Record<string, number>;
+type VisualPointRecord = Record<string, Point2D>;
+type PlayerLayoutRecord = Record<string, PlayerLayout>;
+
 const CORNER_UNITS = 1.58;
 const TOTAL_GRID_UNITS = CORNER_UNITS + 9 + CORNER_UNITS; // 12.16
 const MAX_NORMAL_DICE_STEPS = 12;
@@ -78,7 +94,7 @@ function getFormationOffsetPx(
   peerCount: number,
   metric: TileCenterMetric,
   tokenSize: number,
-): [number, number] {
+): Point2D {
   if (peerCount <= 1) {
     return [0, 0];
   }
@@ -119,7 +135,7 @@ function clampTokenBetweenNameAndStrip(
   y: number,
   tokenSize: number,
   metric: TileCenterMetric,
-): [number, number] {
+): Point2D {
   const half = tokenSize / 2;
 
   if (!metric.edge) {
@@ -161,10 +177,7 @@ function clampTokenBetweenNameAndStrip(
   return [x, clampedY];
 }
 
-function samplePolyline(
-  points: ReadonlyArray<readonly [number, number]>,
-  fraction: number,
-): [number, number] {
+function samplePolyline(points: readonly Point2D[], fraction: number): Point2D {
   const first = points[0];
   const last = points[points.length - 1];
   if (!first || !last) return [0, 0];
@@ -209,18 +222,18 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
   currentPlayerId,
   boardGridRef,
 }: PlayerTokenLayerProps) {
-  const [tileCenters, setTileCenters] = useState<Record<number, TileCenterMetric>>({});
-  const tileCentersRef = useRef<Record<number, TileCenterMetric>>({});
+  const [tileCenters, setTileCenters] = useState<TileMetricRecord>({});
+  const tileCentersRef = useRef<TileMetricRecord>({});
   tileCentersRef.current = tileCenters;
 
-  const tokenElRefs = useRef>(new Map());
-  const activeAnimsRef = useRef>(new Map());
-  const lastTileByPlayerRef = useRef>(new Map());
-  const lastVisualPosRef = useRef>(new Map());
-  const latestTargetsRef = useRef>(new Map());
+  const tokenElRefs = useRef<TokenElRecord>({});
+  const activeAnimsRef = useRef<ActiveAnimRecord>({});
+  const lastTileByPlayerRef = useRef<TileIndexRecord>({});
+  const lastVisualPosRef = useRef<VisualPointRecord>({});
+  const latestTargetsRef = useRef<VisualPointRecord>({});
   const rafLoopIdRef = useRef<number | null>(null);
 
-  const reducedMotionRef = useRef(
+  const reducedMotionRef = useRef<boolean>(
     typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -233,7 +246,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     const gridRect = gridEl.getBoundingClientRect();
     if (gridRect.width === 0 || gridRect.height === 0) return;
 
-    const nextMetrics: Record<number, TileCenterMetric> = {};
+    const nextMetrics: TileMetricRecord = {};
     const tileNodes = gridEl.querySelectorAll<HTMLElement>('[data-tile-id]');
 
     tileNodes.forEach((tileEl) => {
@@ -376,22 +389,23 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
       const centers = tileCentersRef.current;
       const finishedIds: string[] = [];
 
-      anims.forEach((anim, playerId) => {
-        const el = tokenElRefs.current.get(playerId);
-        const endPt = latestTargetsRef.current.get(playerId) ?? (() => {
-          const destMetric = centers[anim.toTile];
-          return destMetric ? ([destMetric.safeZoneX, destMetric.safeZoneY] as [number, number]) : null;
-        })();
+      for (const [playerId, anim] of Object.entries(anims)) {
+        const el = tokenElRefs.current[playerId];
+        const destMetric = centers[anim.toTile];
+        const endPt: Point2D | null =
+          latestTargetsRef.current[playerId] ??
+          (destMetric ? [destMetric.safeZoneX, destMetric.safeZoneY] : null);
 
         if (!endPt) {
           finishedIds.push(playerId);
-          return;
+          continue;
         }
 
-        const rawT = anim.duration > 0 ? Math.min(1, Math.max(0, (now - anim.startTime) / anim.duration)) : 1;
+        const rawT =
+          anim.duration > 0 ? Math.min(1, Math.max(0, (now - anim.startTime) / anim.duration)) : 1;
         const easedT = easeInOutSine(rawT);
 
-        const waypoints: Array<readonly [number, number]> = [[anim.startX, anim.startY]];
+        const waypoints: Point2D[] = [[anim.startX, anim.startY]];
         for (const tileId of anim.intermediateTiles) {
           const m = centers[tileId];
           if (m) {
@@ -403,7 +417,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         const [x, y] = rawT >= 1 ? endPt : samplePolyline(waypoints, easedT);
         anim.currentX = x;
         anim.currentY = y;
-        lastVisualPosRef.current.set(playerId, [x, y]);
+        lastVisualPosRef.current[playerId] = [x, y];
 
         if (el) {
           el.style.transition = 'none';
@@ -414,16 +428,15 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         if (rawT >= 1) {
           finishedIds.push(playerId);
         }
-      });
+      }
 
       for (const id of finishedIds) {
-        anims.delete(id);
-        const el = tokenElRefs.current.get(id);
+        delete anims[id];
+        const el = tokenElRefs.current[id];
         if (el) {
           el.classList.remove('is-moving');
-          // Restore smooth formation transitions on the following frame so the landing frame never eases back
           window.requestAnimationFrame(() => {
-            if (!activeAnimsRef.current.has(id)) {
+            if (!activeAnimsRef.current[id]) {
               el.style.transition = '';
               el.style.zIndex = '';
             }
@@ -431,7 +444,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         }
       }
 
-      if (anims.size > 0) {
+      if (Object.keys(anims).length > 0) {
         rafLoopIdRef.current = window.requestAnimationFrame(tick);
       } else {
         rafLoopIdRef.current = null;
@@ -452,38 +465,29 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
 
   const { activePlayers, playerLayouts } = useMemo(() => {
     const active = players.filter((p) => !p.isBankrupt);
-    const grouped = new Map<number, PlayerGameState[]>();
+    const grouped: Record<number, PlayerGameState[]> = {};
 
     for (const player of active) {
-      const list = grouped.get(player.position) ?? [];
+      const list = grouped[player.position] ?? [];
       list.push(player);
-      grouped.set(player.position, list);
+      grouped[player.position] = list;
     }
 
-    const layouts = new Map<
-      string,
-      {
-        targetX: number;
-        targetY: number;
-        tokenSize: number;
-        useCompactStyle: boolean;
-        hasMetric: boolean;
-      }
-    >();
+    const layouts: PlayerLayoutRecord = {};
 
     for (const player of active) {
-      const peers = grouped.get(player.position) ?? [player];
+      const peers = grouped[player.position] ?? [player];
       const peerIndex = peers.findIndex((p) => p.id === player.id);
       const metric = tileCenters[player.position];
 
       if (!metric) {
-        layouts.set(player.id, {
+        layouts[player.id] = {
           targetX: 0,
           targetY: 0,
           tokenSize: 20,
           useCompactStyle: false,
           hasMetric: false,
-        });
+        };
         continue;
       }
 
@@ -513,13 +517,13 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
       );
       const useCompactStyle = peers.length > 2 || tokenSize <= 17;
 
-      layouts.set(player.id, {
+      layouts[player.id] = {
         targetX: finalX,
         targetY: finalY,
         tokenSize,
         useCompactStyle,
         hasMetric: true,
-      });
+      };
     }
 
     return { activePlayers: active, playerLayouts: layouts };
@@ -527,19 +531,21 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
 
   // Synchronously launch continuous path glides BEFORE browser paint (zero 1-frame flash)
   useLayoutEffect(() => {
-    const activeIdSet = new Set(activePlayers.map((p) => p.id));
+    const activeIdLookup: Record<string, true> = {};
+    for (const p of activePlayers) {
+      activeIdLookup[p.id] = true;
+    }
 
-    // Clean up bankrupt or removed players
-    for (const id of Array.from(activeAnimsRef.current.keys())) {
-      if (!activeIdSet.has(id)) {
-        activeAnimsRef.current.delete(id);
+    for (const id of Object.keys(activeAnimsRef.current)) {
+      if (!activeIdLookup[id]) {
+        delete activeAnimsRef.current[id];
       }
     }
-    for (const id of Array.from(lastTileByPlayerRef.current.keys())) {
-      if (!activeIdSet.has(id)) {
-        lastTileByPlayerRef.current.delete(id);
-        lastVisualPosRef.current.delete(id);
-        latestTargetsRef.current.delete(id);
+    for (const id of Object.keys(lastTileByPlayerRef.current)) {
+      if (!activeIdLookup[id]) {
+        delete lastTileByPlayerRef.current[id];
+        delete lastVisualPosRef.current[id];
+        delete latestTargetsRef.current[id];
       }
     }
 
@@ -549,36 +555,33 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     const now = performance.now();
 
     for (const player of activePlayers) {
-      const layout = playerLayouts.get(player.id);
+      const layout = playerLayouts[player.id];
       if (!layout || !layout.hasMetric) continue;
 
-      latestTargetsRef.current.set(player.id, [layout.targetX, layout.targetY]);
-      const prevTile = lastTileByPlayerRef.current.get(player.id);
+      latestTargetsRef.current[player.id] = [layout.targetX, layout.targetY];
+      const prevTile = lastTileByPlayerRef.current[player.id];
 
-      // First measurement for this player — snap cleanly without animating
       if (prevTile === undefined || reducedMotionRef.current) {
-        lastTileByPlayerRef.current.set(player.id, player.position);
-        lastVisualPosRef.current.set(player.id, [layout.targetX, layout.targetY]);
+        lastTileByPlayerRef.current[player.id] = player.position;
+        lastVisualPosRef.current[player.id] = [layout.targetX, layout.targetY];
         continue;
       }
 
       if (prevTile === player.position) {
-        // Not changing tile: keep visual pos synced when idle
-        if (!activeAnimsRef.current.has(player.id)) {
-          lastVisualPosRef.current.set(player.id, [layout.targetX, layout.targetY]);
+        if (!activeAnimsRef.current[player.id]) {
+          lastVisualPosRef.current[player.id] = [layout.targetX, layout.targetY];
         }
         continue;
       }
 
-      // Tile changed! Build continuous path from exact current visual position
-      const existingAnim = activeAnimsRef.current.get(player.id);
+      const existingAnim = activeAnimsRef.current[player.id];
       const prevMetric = tileCenters[prevTile];
-      const fallbackStart: [number, number] = prevMetric
+      const fallbackStart: Point2D = prevMetric
         ? [prevMetric.safeZoneX, prevMetric.safeZoneY]
         : [layout.targetX, layout.targetY];
       const [startX, startY] = existingAnim
         ? [existingAnim.currentX, existingAnim.currentY]
-        : (lastVisualPosRef.current.get(player.id) ?? fallbackStart);
+        : (lastVisualPosRef.current[player.id] ?? fallbackStart);
 
       const forwardSteps = (player.position - prevTile + 40) % 40;
       const shouldDirectJump = player.inJail || forwardSteps > MAX_NORMAL_DICE_STEPS;
@@ -597,7 +600,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         ? 320
         : Math.min(900, Math.max(220, 155 + forwardSteps * 62));
 
-      const anim: ActiveTokenAnimation = {
+      activeAnimsRef.current[player.id] = {
         startX,
         startY,
         intermediateTiles,
@@ -607,12 +610,10 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         currentX: startX,
         currentY: startY,
       };
+      lastTileByPlayerRef.current[player.id] = player.position;
+      lastVisualPosRef.current[player.id] = [startX, startY];
 
-      activeAnimsRef.current.set(player.id, anim);
-      lastTileByPlayerRef.current.set(player.id, player.position);
-      lastVisualPosRef.current.set(player.id, [startX, startY]);
-
-      const el = tokenElRefs.current.get(player.id);
+      const el = tokenElRefs.current[player.id];
       if (el) {
         el.classList.add('is-moving');
         el.style.transition = 'none';
@@ -623,7 +624,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
       startedAny = true;
     }
 
-    if (startedAny || activeAnimsRef.current.size > 0) {
+    if (startedAny || Object.keys(activeAnimsRef.current).length > 0) {
       ensureRafLoop();
     }
   }, [activePlayers, playerLayouts, tileCenters, ensureRafLoop]);
@@ -632,8 +633,8 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     <div className="token-overlay-layer" aria-label="Player positions">
       {activePlayers.map((player) => {
         const isCurrent = player.id === currentPlayerId;
-        const layout = playerLayouts.get(player.id);
-        const activeAnim = activeAnimsRef.current.get(player.id);
+        const layout = playerLayouts[player.id];
+        const activeAnim = activeAnimsRef.current[player.id];
         const isMoving = Boolean(activeAnim);
 
         if (layout && layout.hasMetric) {
@@ -645,9 +646,9 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
               key={player.id}
               ref={(node) => {
                 if (node) {
-                  tokenElRefs.current.set(player.id, node);
+                  tokenElRefs.current[player.id] = node;
                 } else {
-                  tokenElRefs.current.delete(player.id);
+                  delete tokenElRefs.current[player.id];
                 }
               }}
               className={`board-player-token emoji-token-wrap ${isCurrent ? 'active-mover' : ''} ${layout.useCompactStyle ? 'compact-token' : ''} ${isMoving ? 'is-moving' : ''}`}
@@ -681,9 +682,9 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
             key={player.id}
             ref={(node) => {
               if (node) {
-                tokenElRefs.current.set(player.id, node);
+                tokenElRefs.current[player.id] = node;
               } else {
-                tokenElRefs.current.delete(player.id);
+                delete tokenElRefs.current[player.id];
               }
             }}
             className={`board-player-token emoji-token-wrap fallback-pos ${isCurrent ? 'active-mover' : ''}`}
