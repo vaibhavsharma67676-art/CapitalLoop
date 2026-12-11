@@ -286,7 +286,7 @@
 }
 
 /* ==========================================================================
-   AUTH PAGE (login / signup)
+   AUTH PAGE (login / signup / forgot password)
    ========================================================================== */
 .auth-page {
   display: flex;
@@ -366,13 +366,42 @@
   gap: 6px;
 }
 
-.auth-field span {
+.auth-field span,
+.auth-field > label,
+.auth-field-header label {
   font-size: 0.76rem;
   font-weight: 700;
   color: var(--text-primary);
 }
 
+.auth-field-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auth-forgot-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--tw-coral, #ff6b5b);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  transition: opacity 0.15s ease;
+}
+
+.auth-forgot-link:hover {
+  opacity: 0.82;
+  text-decoration: underline;
+}
+
 .auth-field input {
+  width: 100%;
+  box-sizing: border-box;
   background: var(--bg-input);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
@@ -389,12 +418,57 @@
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
 }
 
+.auth-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.auth-password-wrap input {
+  padding-right: 46px;
+}
+
+.auth-password-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.auth-password-toggle:hover {
+  color: var(--text-primary);
+  background: var(--bg-tile-hover);
+}
+
 .auth-error {
   background: rgba(239, 68, 68, 0.12);
   border: 1px solid rgba(239, 68, 68, 0.30);
   border-radius: var(--radius-sm);
   color: #EF4444;
   font-size: 0.8rem;
+  padding: 9px 12px;
+  margin: 0;
+}
+
+.auth-success {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.36);
+  border-radius: var(--radius-sm);
+  color: #10B981;
+  font-size: 0.82rem;
+  font-weight: 600;
   padding: 9px 12px;
   margin: 0;
 }
@@ -686,6 +760,55 @@
 .history-result.loss {
   color: #EF4444;
   background: rgba(239, 68, 68, 0.14);
+}
+
+/* ---- Profile Danger Zone (Delete Account) ---- */
+.profile-danger-zone {
+  padding: 20px;
+  background: var(--bg-surface);
+  border: 1px solid rgba(239, 68, 68, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profile-danger-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.profile-danger-head h2 {
+  margin: 0 0 4px;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #EF4444;
+}
+
+.profile-danger-copy {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  line-height: 1.48;
+  max-width: 560px;
+}
+
+.profile-delete-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(239, 68, 68, 0.22);
+}
+
+.profile-delete-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 /* ==========================================================================
@@ -1243,6 +1366,11 @@
   .profile-history-table th:nth-child(6),
   .profile-history-table td:nth-child(6) {
     display: none;
+  }
+
+  .profile-delete-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
   }
 }
 
