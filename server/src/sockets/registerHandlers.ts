@@ -47,6 +47,36 @@ export function registerSocketHandlers(
     onMatchConcluded: deps.onMatchConcluded,
   });
 
+  matchmakingManager.setHooks({
+    onQueueUpdated: (updates) => {
+      for (const { socketId, status } of updates) {
+        io.sockets.sockets.get(socketId)?.emit('matchmaking:status', status);
+      }
+    },
+    onMatchFormed: (match) => {
+      const record = roomManager.getRoomRecord(match.roomCode);
+      if (!record) return;
+
+      for (const assignment of match.assignments) {
+        const peerSocket = io.sockets.sockets.get(assignment.socketId);
+        if (peerSocket) {
+          void peerSocket.join(match.roomCode);
+        }
+      }
+
+      const snapshot = roomManager.toSnapshot(record);
+      for (const assignment of match.assignments) {
+        const peerSocket = io.sockets.sockets.get(assignment.socketId);
+        if (peerSocket) {
+          peerSocket.emit('matchmaking:matched', {
+            credentials: assignment.credentials,
+            room: snapshot,
+          });
+        }
+      }
+    },
+  });
+
   io.on('connection', (socket) => {
     logger.debug('Socket connected', { socketId: socket.id });
 
@@ -55,7 +85,6 @@ export function registerSocketHandlers(
     socket.data.userId = deps.resolveSocketUserId
       ? deps.resolveSocketUserId(typeof cookieHeader === 'string' ? cookieHeader : undefined)
       : null;
-
 
     registerRoomSocketHandlers(
       io,
@@ -85,7 +114,10 @@ export function registerSocketHandlers(
       const cancelled = matchmakingManager.cancel(socket.id);
       if (cancelled.updatedStatus) {
         for (const sid of cancelled.affectedSocketIds) {
-          io.sockets.sockets.get(sid)?.emit('matchmaking:status', cancelled.updatedStatus);
+          io.sockets.sockets.get(sid)?.emit(
+            'matchmaking:status',
+            matchmakingManager.getStatusForSocket(sid) ?? cancelled.updatedStatus,
+          );
         }
       }
 
