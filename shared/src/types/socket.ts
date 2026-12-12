@@ -89,6 +89,14 @@ export interface ClientToServerEvents {
     payload: AuthEnvelope & { targetPlayerId: string },
     ack: (res: SocketAck<{ kicked: true }>) => void,
   ) => void;
+  'room:startKickVote': (
+    payload: AuthEnvelope & { targetPlayerId: string },
+    ack: (res: SocketAck<{ voteId: string }>) => void,
+  ) => void;
+  'room:castKickVote': (
+    payload: AuthEnvelope & { voteId: string; vote: 'YES' | 'NO' },
+    ack: (res: SocketAck<{ recorded: true }>) => void,
+  ) => void;
   /** Section 17: host assigns a player to a team (TEAM mode only). */
   'room:assignTeam': (
     payload: AuthEnvelope & { targetPlayerId: string; teamId: string | null },
