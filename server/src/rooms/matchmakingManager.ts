@@ -8,7 +8,8 @@ import type {
 } from '@capitalloop/shared';
 import type { RoomManager } from './roomManager';
 
-export const DEFAULT_BOT_FILL_INTERVAL_MS = 15_000;
+/** Staggered backfill schedule: 1st bot at 10s, 2nd at +8s, 3rd+ at +5s. */
+export const DEFAULT_BOT_FILL_DELAYS_MS: readonly number[] = [10_000, 8_000, 5_000];
 export const ONLINE_MATCH_BOT_DIFFICULTY: BotDifficulty = 'HARD';
 
 export interface QueueEntry {
@@ -71,7 +72,7 @@ export type EnqueueOutcome =
  * Isolated public Quick Match queue.
  * - Matches players strictly by compatible (mapId, gameSpeed, targetPlayers).
  * - Never exposes or interacts with PRIVATE rooms.
- * - Staggers HARD AI bot backfill (1 bot every 15s) when real players are scarce,
+ * - Staggers HARD AI bot backfill (10s -> 8s -> 5s) when real players are scarce,
  *   while preserving hybrid human + bot lobbies and clean disconnect/cancel cleanup.
  */
 export class MatchmakingManager {
@@ -82,7 +83,7 @@ export class MatchmakingManager {
   constructor(
     private readonly roomManager: RoomManager,
     private readonly enabled: boolean,
-    private readonly botFillIntervalMs = DEFAULT_BOT_FILL_INTERVAL_MS,
+    private readonly botFillDelaysMs: readonly number[] = DEFAULT_BOT_FILL_DELAYS_MS,
   ) {}
 
   setHooks(hooks: MatchmakingHooks): void {
@@ -166,7 +167,7 @@ export class MatchmakingManager {
       return this.finalizeBucketMatch(bucket);
     }
 
-    if (!bucket.botTimer && this.botFillIntervalMs > 0) {
+    if (!bucket.botTimer && this.botFillDelaysMs.length > 0) {
       this.scheduleNextBot(bucket);
     }
 
@@ -231,17 +232,21 @@ export class MatchmakingManager {
   private scheduleNextBot(bucket: MatchmakingBucket): void {
     this.clearBucketTimer(bucket);
     if (
-      this.botFillIntervalMs <= 0 ||
+      this.botFillDelaysMs.length === 0 ||
       bucket.humanSocketIds.length === 0 ||
       bucket.humanSocketIds.length + bucket.botCount >= bucket.targetPlayers
     ) {
       return;
     }
 
+    const delayIdx = Math.min(bucket.botCount, this.botFillDelaysMs.length - 1);
+    const delayMs = this.botFillDelaysMs[delayIdx] ?? 0;
+    if (delayMs <= 0) return;
+
     bucket.botTimer = setTimeout(() => {
       bucket.botTimer = null;
       this.handleBotFillTick(bucket.bucketKey);
-    }, this.botFillIntervalMs);
+    }, delayMs);
     bucket.botTimer.unref();
   }
 
@@ -249,7 +254,6 @@ export class MatchmakingManager {
     const bucket = this.buckets.get(bucketKey);
     if (!bucket) return;
 
-    // Prune any stale socket entries that are no longer queued
     bucket.humanSocketIds = bucket.humanSocketIds.filter((sid) => this.entriesBySocket.has(sid));
     if (bucket.humanSocketIds.length === 0) {
       this.clearBucketTimer(bucket);
