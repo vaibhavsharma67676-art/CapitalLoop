@@ -3,6 +3,7 @@ import type {
   ChatMessage,
   GameSettings,
   GameState,
+  KickVoteState,
   RoomStatus,
   RoomVisibility,
 } from '@capitalloop/shared';
@@ -46,6 +47,10 @@ export interface ServerRoomRecord {
   kickedIps: string[];
   chat: ChatMessage[];
   gameState: GameState | null;
+  /** Active in-game / online vote-to-kick ballot, if any */
+  activeKickVote?: KickVoteState | null;
+  /** Cooldown timestamps (ms) keyed by `target:<id>` and `initiator:<id>` */
+  kickVoteCooldowns?: Record<string, number>;
   /** Authoritative deadline for Quick Match pre-game settings confirmation stage */
   setupDeadlineAt?: number | null;
   createdAt: number;
