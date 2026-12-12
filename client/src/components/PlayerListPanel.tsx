@@ -11,9 +11,10 @@ interface PlayerListPanelProps {
   gameState: ClientGameState;
   hostId: string;
   myPlayerId: string;
+  hasActiveKickVote?: boolean;
   onQuickTrade: (targetPlayerId: string) => void;
-  /** Section 14 — host-only kick (works for offline players in-game). */
-  onKickPlayer?: (targetPlayerId: string) => void;
+  /** In-game democratic Vote-to-Kick (available to all active players when >= 3 remain). */
+  onVoteKickPlayer?: (targetPlayerId: string) => void;
 }
 
 function resolveTeamInfo(gameState: ClientGameState, teamId: string | null | undefined) {
@@ -30,8 +31,9 @@ export const PlayerListPanel = memo(function PlayerListPanel({
   gameState,
   hostId,
   myPlayerId,
+  hasActiveKickVote = false,
   onQuickTrade,
-  onKickPlayer,
+  onVoteKickPlayer,
 }: PlayerListPanelProps) {
   const prevCashRef = useRef<Record<string, number>>({});
   const cashDelta = useMemo(() => {
@@ -56,6 +58,16 @@ export const PlayerListPanel = memo(function PlayerListPanel({
   const currentPlayerId = gameState.turnOrder[gameState.currentPlayerIndex];
   const isTeamMode = gameState.settings.gameMode === 'TEAM';
   const myTeamId = gameState.players[myPlayerId]?.teamId ?? null;
+  const amAlive = Boolean(gameState.players[myPlayerId] && !gameState.players[myPlayerId]?.isBankrupt);
+
+  const activePlayerCount = useMemo(
+    () =>
+      gameState.turnOrder.filter((id) => {
+        const p = gameState.players[id];
+        return Boolean(p && !p.isBankrupt);
+      }).length,
+    [gameState.players, gameState.turnOrder],
+  );
 
   const { tradeInitiators, tradeRecipients } = useMemo(() => {
     const initiators = new Set<string>();
@@ -96,15 +108,15 @@ export const PlayerListPanel = memo(function PlayerListPanel({
           !isMe &&
           !player.isBankrupt &&
           gameState.settings.tradingEnabled &&
-          !gameState.players[myPlayerId]?.isBankrupt &&
+          amAlive &&
           gameState.phase !== 'GAME_OVER';
-        const amHost = myPlayerId === hostId;
-        const canKick =
-          amHost &&
-          Boolean(onKickPlayer) &&
+
+        const canVoteKick =
+          Boolean(onVoteKickPlayer) &&
+          amAlive &&
           !isMe &&
-          !player.isBot &&
-          playerId !== hostId &&
+          !player.isBankrupt &&
+          activePlayerCount >= 3 &&
           gameState.phase !== 'GAME_OVER';
 
         const tradeHighlightClass = isReceivingTrade
@@ -219,18 +231,19 @@ export const PlayerListPanel = memo(function PlayerListPanel({
                   Trade
                 </button>
               )}
-              {canKick && (
+              {canVoteKick && (
                 <button
                   type="button"
                   className="btn btn-danger btn-xs"
-                  onClick={() => onKickPlayer?.(player.id)}
+                  disabled={hasActiveKickVote}
+                  onClick={() => onVoteKickPlayer?.(player.id)}
                   title={
-                    player.isConnected
-                      ? `Remove ${player.nickname} from the match`
-                      : `${player.nickname} is offline — kick to free their seat`
+                    hasActiveKickVote
+                      ? 'A vote to kick is already in progress'
+                      : `Start a vote to kick ${player.nickname}`
                   }
                 >
-                  {player.isConnected ? 'Kick' : 'Kick (Offline)'}
+                  {hasActiveKickVote ? 'Voting...' : 'Vote Kick'}
                 </button>
               )}
             </div>
