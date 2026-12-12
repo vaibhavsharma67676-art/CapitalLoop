@@ -51,6 +51,8 @@ import { CardDrawModal } from '../modals/CardDrawModal';
 import { JailModal } from '../modals/JailModal';
 import { ModalShell } from '../modals/ModalShell';
 import { TaxModal } from '../modals/TaxModal';
+import { loadRoomCredentials } from '../services/sessionStorage';
+import { getSocket } from '../services/socketClient';
 import { soundService } from '../services/soundService';
 import type { ThemeMode } from '../types/theme';
 import type {
@@ -98,6 +100,8 @@ interface GameScreenProps {
   onReturnToLobby: () => Promise<void>;
   onLeaveRoom: () => Promise<void>;
   onKickPlayer: (targetPlayerId: string) => Promise<void>;
+  onStartKickVote?: (targetPlayerId: string) => Promise<boolean>;
+  onCastKickVote?: (voteId: string, vote: 'YES' | 'NO') => Promise<boolean>;
   onOpenTheme: () => void;
   onOpenInfo: (tab?: InfoModalTab) => void;
   onCopied: (label: string) => void;
@@ -118,7 +122,8 @@ export function GameScreen({
   onSendChat,
   onReturnToLobby,
   onLeaveRoom,
-  onKickPlayer,
+  onStartKickVote,
+  onCastKickVote,
   onOpenTheme,
   onOpenInfo,
   onCopied,
@@ -130,6 +135,8 @@ export function GameScreen({
   const [dismissedJailTurn, setDismissedJailTurn] = useState<number>(-1);
   const [dismissedDebtSig, setDismissedDebtSig] = useState<string>('');
   const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
+  const [voteSecondsLeft, setVoteSecondsLeft] = useState<number>(0);
+  const [voteSubmitting, setVoteSubmitting] = useState<boolean>(false);
 
   const mobileTabRef = useRef<MobileDrawerTab>(mobileTab);
   mobileTabRef.current = mobileTab;
@@ -168,6 +175,88 @@ export function GameScreen({
       setUnreadChatCount(0);
     }
   }, [mobileTab, unreadChatCount]);
+
+  // Live countdown ticker for active Vote-to-Kick ballot
+  const activeKickVote = room.activeKickVote ?? null;
+  useEffect(() => {
+    if (!activeKickVote) {
+      setVoteSecondsLeft(0);
+      setVoteSubmitting(false);
+      return;
+    }
+
+    const updateRemaining = () => {
+      const left = Math.max(0, Math.ceil((activeKickVote.expiresAt - Date.now()) / 1000));
+      setVoteSecondsLeft(left);
+    };
+    updateRemaining();
+    const interval = window.setInterval(updateRemaining, 500);
+    return () => window.clearInterval(interval);
+  }, [activeKickVote]);
+
+  const handleStartVoteKick = useCallback(
+    async (targetPlayerId: string) => {
+      if (onStartKickVote) {
+        await onStartKickVote(targetPlayerId);
+        return;
+      }
+      const creds = loadRoomCredentials(room.roomCode);
+      if (!creds) return;
+      getSocket().emit(
+        'room:startKickVote',
+        {
+          roomCode: creds.roomCode,
+          playerId: creds.playerId,
+          sessionToken: creds.sessionToken,
+          targetPlayerId,
+        },
+        (res) => {
+          if (!res.ok) {
+            soundService.play('error');
+            onCopied(res.error);
+          }
+        },
+      );
+    },
+    [onCopied, onStartKickVote, room.roomCode],
+  );
+
+  const handleCastVoteKick = useCallback(
+    async (voteId: string, vote: 'YES' | 'NO') => {
+      if (voteSubmitting) return;
+      setVoteSubmitting(true);
+      try {
+        if (onCastKickVote) {
+          await onCastKickVote(voteId, vote);
+          return;
+        }
+        const creds = loadRoomCredentials(room.roomCode);
+        if (!creds) return;
+        await new Promise<void>((resolve) => {
+          getSocket().emit(
+            'room:castKickVote',
+            {
+              roomCode: creds.roomCode,
+              playerId: creds.playerId,
+              sessionToken: creds.sessionToken,
+              voteId,
+              vote,
+            },
+            (res) => {
+              if (!res.ok) {
+                soundService.play('error');
+                onCopied(res.error);
+              }
+              resolve();
+            },
+          );
+        });
+      } finally {
+        setVoteSubmitting(false);
+      }
+    },
+    [onCastKickVote, onCopied, room.roomCode, voteSubmitting],
+  );
 
   const me = gameState.players[myPlayerId];
   const isHost = room.hostId === myPlayerId;
@@ -302,6 +391,62 @@ export function GameScreen({
     );
   } else if (isMyTaxBannerActive && gameState.pendingTax) {
     activeEventBanner = <TaxModal pendingTax={gameState.pendingTax} onAction={onAction} />;
+  } else if (activeKickVote && gameState.phase !== 'GAME_OVER') {
+    const isTarget = activeKickVote.targetPlayerId === myPlayerId;
+    const isEligible = activeKickVote.eligibleVoterIds.includes(myPlayerId);
+    const votedYes = activeKickVote.yesVoterIds.includes(myPlayerId);
+    const votedNo = activeKickVote.noVoterIds.includes(myPlayerId);
+    const hasVoted = votedYes || votedNo;
+
+    activeEventBanner = (
+      <div className="inline-event-banner" role="alert" aria-live="assertive">
+        <div className="inline-event-copy">
+          <div className="inline-event-eyebrow">
+            Vote to Kick • {voteSecondsLeft}s left
+          </div>
+          <div className="inline-event-title">
+            Remove {activeKickVote.targetNickname}? ({activeKickVote.yesVoterIds.length}/
+            {activeKickVote.requiredYesVotes} votes needed)
+          </div>
+          <p className="inline-event-desc">
+            {isTarget
+              ? 'Other players are voting on whether to remove you from this match.'
+              : `Started by ${activeKickVote.initiatorNickname}.`}
+          </p>
+        </div>
+        {!isTarget && isEligible && (
+          <div className="inline-event-actions" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            {hasVoted ? (
+              <span
+                className="badge-pill"
+                style={{ fontWeight: 700, color: votedYes ? '#fb7185' : 'var(--text-secondary)' }}
+              >
+                You voted {votedYes ? 'YES' : 'NO'}
+              </span>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-xs"
+                  disabled={voteSubmitting}
+                  onClick={() => void handleCastVoteKick(activeKickVote.id, 'YES')}
+                >
+                  Vote Yes
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-xs"
+                  disabled={voteSubmitting}
+                  onClick={() => void handleCastVoteKick(activeKickVote.id, 'NO')}
+                >
+                  Vote No
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    );
   } else if (tradeBanner) {
     activeEventBanner = (
       <TradeNotificationBanner
@@ -585,8 +730,9 @@ export function GameScreen({
           gameState={gameState}
           hostId={room.hostId}
           myPlayerId={myPlayerId}
+          hasActiveKickVote={Boolean(activeKickVote)}
           onQuickTrade={handleQuickTrade}
-          onKickPlayer={(targetId) => void onKickPlayer(targetId)}
+          onVoteKickPlayer={(targetId) => void handleStartVoteKick(targetId)}
         />
 
         <div className="panel-card trades-quick-panel">
