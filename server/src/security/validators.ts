@@ -89,6 +89,15 @@ export const kickPlayerSchema = authEnvelopeSchema.extend({
   targetPlayerId: z.string().min(3).max(64),
 });
 
+export const startKickVoteSchema = authEnvelopeSchema.extend({
+  targetPlayerId: z.string().min(3).max(64),
+});
+
+export const castKickVoteSchema = authEnvelopeSchema.extend({
+  voteId: z.string().min(3).max(64),
+  vote: z.enum(['YES', 'NO']),
+});
+
 /** Section 17 — host assigns a player to a team (or clears assignment). */
 export const assignTeamSchema = authEnvelopeSchema.extend({
   targetPlayerId: z.string().min(3).max(64),
