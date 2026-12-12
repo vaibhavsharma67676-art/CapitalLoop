@@ -21,6 +21,7 @@ import {
   type ChatMessage,
   type ClientGameState,
   type GameState,
+  type KickVoteState,
   type LobbyPlayer,
   type MapId,
   type PartialGameSettings,
@@ -41,6 +42,8 @@ export type RoomOperationResult<T> =
 export interface RoomManagerHooks {
   onRoomUpdated?: (roomCode: string, snapshot: PrivateRoomSnapshot) => void;
   onPlayerKicked?: (socketId: string, roomCode: string, reason: string) => void;
+  /** Fires when an in-game kick (e.g. passed Vote-to-Kick) mutates active gameState. */
+  onInGameKickApplied?: (roomCode: string) => void;
   /** Fires exactly once when a room transitions IN_GAME → FINISHED (match concluded). */
   onMatchConcluded?: (roomCode: string, record: ServerRoomRecord, gameState: GameState) => void;
 }
@@ -53,6 +56,10 @@ export interface PublicMatchSeatInput {
   preferredTokenEmoji?: string;
   userId?: string | null;
 }
+
+const KICK_VOTE_DURATION_MS = 20_000;
+const KICK_VOTE_TARGET_COOLDOWN_MS = 90_000;
+const KICK_VOTE_INITIATOR_COOLDOWN_MS = 45_000;
 
 const DEFAULT_BOT_NAMES: readonly string[] = [
   'Atlas AI',
@@ -116,6 +123,8 @@ export class RoomManager {
   private readonly socketToSeat = new Map<string, { roomCode: string; playerId: string }>();
   private readonly disconnectTimers = new Map<string, NodeJS.Timeout>();
   private readonly hostMigrationTimers = new Map<string, NodeJS.Timeout>();
+  private readonly kickVoteTimers = new Map<string, NodeJS.Timeout>();
+  private readonly kickVoteBotTimers = new Map<string, NodeJS.Timeout[]>();
   private sweepTimer: NodeJS.Timeout | null = null;
   private hooks: RoomManagerHooks = {};
 
@@ -139,6 +148,9 @@ export class RoomManager {
         await this.persistence.deleteRoom(record.roomCode);
         continue;
       }
+
+      record.activeKickVote = null;
+      record.kickVoteCooldowns = {};
 
       record.settings = {
         ...DEFAULT_GAME_SETTINGS,
@@ -197,6 +209,12 @@ export class RoomManager {
     this.disconnectTimers.clear();
     for (const t of this.hostMigrationTimers.values()) clearTimeout(t);
     this.hostMigrationTimers.clear();
+    for (const t of this.kickVoteTimers.values()) clearTimeout(t);
+    this.kickVoteTimers.clear();
+    for (const list of this.kickVoteBotTimers.values()) {
+      for (const t of list) clearTimeout(t);
+    }
+    this.kickVoteBotTimers.clear();
     await this.persistence.flushAll();
   }
 
@@ -313,6 +331,8 @@ export class RoomManager {
         },
       ],
       gameState: null,
+      activeKickVote: null,
+      kickVoteCooldowns: {},
       setupDeadlineAt: null,
       createdAt: now,
       updatedAt: now,
@@ -513,6 +533,8 @@ export class RoomManager {
         },
       ],
       gameState: null,
+      activeKickVote: null,
+      kickVoteCooldowns: {},
       setupDeadlineAt: null,
       createdAt: now,
       updatedAt: now,
@@ -1003,6 +1025,10 @@ export class RoomManager {
     return { ok: true, data: this.toSnapshot(record) };
   }
 
+  /**
+   * Direct host kick — permitted ONLY inside a Private Room's pre-game LOBBY.
+   * In-game and Play Online matches use democratic Vote-to-Kick instead.
+   */
   kickPlayer(
     roomCode: string,
     playerId: string,
@@ -1020,222 +1046,12 @@ export class RoomManager {
       return { ok: false, code: 'INVALID_TARGET', error: 'Host cannot kick themselves.' };
     }
 
-    const target = record.players.find((p) => p.id === targetPlayerId);
-    if (!target) {
-      return { ok: false, code: 'PLAYER_NOT_FOUND', error: 'Player not found.' };
-    }
-
-    if (record.status === 'IN_GAME' && record.gameState) {
-      if (target.isBot && record.visibility !== 'PUBLIC_MATCH') {
-        return { ok: false, code: 'INVALID_TARGET', error: 'Use the bot remove control for AI seats.' };
-      }
-
-      const state = record.gameState;
-      const now = Date.now();
-      const kickedSocketId = target.socketId;
-      const wasTargetsTurn = state.turnOrder[state.currentPlayerIndex] === target.id;
-      const targetState = state.players[target.id];
-
-      if (targetState && !targetState.isBankrupt) {
-        const bankruptCount = Object.values(state.players).filter((p) => p.isBankrupt).length;
-        targetState.isBankrupt = true;
-        targetState.bankruptOrder = bankruptCount + 1;
-        targetState.cash = 0;
-        targetState.inJail = false;
-        targetState.jailTurns = 0;
-        targetState.consecutiveDoubles = 0;
-        targetState.consecutiveMissedTurns = 0;
-        targetState.autoRemoved = true;
-        targetState.isConnected = false;
-
-        // Return all properties to the Bank unmortgaged
-        for (const prop of Object.values(state.properties)) {
-          if (prop.ownerId === target.id) {
-            prop.ownerId = null;
-            prop.houses = 0;
-            prop.mortgaged = false;
-          }
-        }
-
-        // Return any Prison Free cards to the decks
-        if (targetState.jailFreeCards > 0) {
-          if (state.decks.chanceJailCardHolderId === target.id) {
-            state.decks.chanceJailCardHolderId = null;
-            state.decks.chanceOrder.push('chance-jail-free');
-          }
-          if (state.decks.communityJailCardHolderId === target.id) {
-            state.decks.communityJailCardHolderId = null;
-            state.decks.communityOrder.push('community-jail-free');
-          }
-          targetState.jailFreeCards = 0;
-        }
-
-        // Cancel pending trades involving the kicked player
-        for (const trade of state.trades) {
-          if (
-            trade.status === 'PENDING' &&
-            (trade.proposerId === target.id || trade.recipientId === target.id)
-          ) {
-            trade.status = 'CANCELLED';
-          }
-        }
-
-        // Clear any pending debt, tax, card, or purchase decision blocking the game
-        let clearedTargetsDebt = false;
-        if (state.pendingDebt) {
-          if (state.pendingDebt.debtorId === target.id) {
-            state.pendingDebt = null;
-            clearedTargetsDebt = true;
-          } else if (state.pendingDebt.creditorId === target.id) {
-            // Redirect creditor to Bank so the active debtor can still settle normally
-            state.pendingDebt.creditorId = null;
-          }
-        }
-
-        if (state.pendingTax?.playerId === target.id) {
-          state.pendingTax = null;
-        }
-        if (state.pendingCard?.drawnByPlayerId === target.id) {
-          state.pendingCard = null;
-        }
-        if (wasTargetsTurn) {
-          state.pendingPurchaseTileId = null;
-        }
-
-        // Remove kicked player from any active auction and finalize if no bidders remain
-        if (state.phase === 'AUCTION_ACTIVE' && state.activeAuction) {
-          const auction = state.activeAuction;
-          auction.eligiblePlayerIds = auction.eligiblePlayerIds.filter((id) => id !== target.id);
-          auction.passedPlayerIds = auction.passedPlayerIds.filter((id) => id !== target.id);
-
-          if (auction.highestBidderId === target.id) {
-            const fallbackBid = [...auction.bidHistory]
-              .reverse()
-              .find((entry) => {
-                if (entry.playerId === target.id) return false;
-                if (!auction.eligiblePlayerIds.includes(entry.playerId)) return false;
-                const bidder = state.players[entry.playerId];
-                return Boolean(bidder && !bidder.isBankrupt && bidder.cash >= entry.amount);
-              });
-
-            auction.highestBidderId = fallbackBid ? fallbackBid.playerId : null;
-            auction.currentBid = fallbackBid ? fallbackBid.amount : 0;
-          }
-
-          const remainingBidders = auction.eligiblePlayerIds.filter(
-            (id) => !auction.passedPlayerIds.includes(id),
-          );
-          const shouldFinalizeAuction =
-            remainingBidders.length === 0 ||
-            (remainingBidders.length === 1 && remainingBidders[0] === auction.highestBidderId);
-
-          if (shouldFinalizeAuction) {
-            const done = finalizeAuction(state, createCryptoRng());
-            if (!wasTargetsTurn) {
-              state.phase = done.grantExtraTurnOnResolve ? 'WAITING_FOR_ROLL' : 'POST_ROLL_ACTIONS';
-              state.hasRolledThisTurn = !done.grantExtraTurnOnResolve;
-              state.extraTurnPending = false;
-              state.turnStartedAt = now;
-              state.turnDeadlineAt = computeTurnDeadline(state.settings, now);
-            }
-          }
-        }
-
-        reconcileBankSupply(state);
-        state.log.push({
-          id: generateSecureId('log'),
-          timestamp: now,
-          type: 'SYSTEM',
-          message: `${target.nickname} was removed from the game by the host.`,
-          actorId: target.id,
-        });
-
-        const victory = checkVictoryCondition(state);
-        if (victory.isGameOver) {
-          state.phase = 'GAME_OVER';
-          state.winnerId = victory.winnerId;
-          state.winnerTeamId = victory.winnerTeamId;
-          state.finishedAt = now;
-          state.turnDeadlineAt = null;
-          state.pendingPurchaseTileId = null;
-          state.pendingTax = null;
-          state.pendingCard = null;
-          state.pendingDebt = null;
-          state.activeAuction = null;
-          state.rankings = computeRankings(state);
-          record.status = 'FINISHED';
-          this.hooks.onMatchConcluded?.(record.roomCode, record, state);
-        } else if (state.phase !== 'AUCTION_ACTIVE') {
-          const currentId = state.turnOrder[state.currentPlayerIndex] ?? '';
-          const currentPlayer = state.players[currentId];
-
-          // Immediately advance turn if the kicked player (or any bankrupt player) holds the turn
-          if (wasTargetsTurn || !currentPlayer || currentPlayer.isBankrupt) {
-            const totalSlots = state.turnOrder.length;
-            let nextIndex = state.currentPlayerIndex;
-            for (let step = 1; step <= totalSlots; step += 1) {
-              const candidateIndex = (state.currentPlayerIndex + step) % totalSlots;
-              const candidateId = state.turnOrder[candidateIndex];
-              const candidate = candidateId ? state.players[candidateId] : undefined;
-              if (candidate && !candidate.isBankrupt) {
-                nextIndex = candidateIndex;
-                break;
-              }
-            }
-
-            state.currentPlayerIndex = nextIndex;
-            state.turnNumber += 1;
-            state.phase = 'WAITING_FOR_ROLL';
-            state.hasRolledThisTurn = false;
-            state.extraTurnPending = false;
-            state.pendingPurchaseTileId = null;
-            state.pendingTax = null;
-            state.pendingCard = null;
-            state.pendingDebt = null;
-            state.turnStartedAt = now;
-            state.turnDeadlineAt = computeTurnDeadline(state.settings, now);
-            state.turnTimeExtensions = { grantedBy: [], totalSeconds: 0 };
-          } else if (clearedTargetsDebt && state.phase === 'DEBT_RESOLUTION') {
-            // Kicked player owed debt during someone else's turn — resume active player cleanly
-            state.phase = 'POST_ROLL_ACTIONS';
-            state.hasRolledThisTurn = true;
-            state.extraTurnPending = false;
-            state.turnStartedAt = now;
-            state.turnDeadlineAt = computeTurnDeadline(state.settings, now);
-          }
-        }
-
-        state.version += 1;
-      }
-
-      target.isConnected = false;
-      if (target.socketId) {
-        this.socketToSeat.delete(target.socketId);
-        target.socketId = null;
-      }
-      if (
-        !target.isBot &&
-        target.clientIp &&
-        target.clientIp !== 'unknown' &&
-        !record.kickedIps.includes(target.clientIp)
-      ) {
-        record.kickedIps.push(target.clientIp);
-      }
-
-      this.clearSeatDisconnectTimer(record.roomCode, target.id);
-      record.updatedAt = now;
-      this.persistence.saveRoom(record, true);
+    if (record.visibility === 'PUBLIC_MATCH' || record.status !== 'LOBBY') {
       return {
-        ok: true,
-        data: {
-          snapshot: this.toSnapshot(record),
-          kickedSocketId,
-        },
+        ok: false,
+        code: 'VOTE_KICK_REQUIRED',
+        error: 'Direct kick is only available in a private lobby. Start a Vote to Kick during a match.',
       };
-    }
-
-    if (record.status !== 'LOBBY') {
-      return { ok: false, code: 'INVALID_PHASE', error: 'Players can only be removed before the game starts.' };
     }
 
     const idx = record.players.findIndex((p) => p.id === targetPlayerId);
@@ -1274,6 +1090,170 @@ export class RoomManager {
     };
   }
 
+  /**
+   * Starts a democratic Vote-to-Kick ballot during IN_GAME (Private or Play Online)
+   * or during Play Online MATCH_SETUP. Requires at least 3 active players.
+   */
+  startKickVote(
+    roomCode: string,
+    playerId: string,
+    sessionToken: string,
+    targetPlayerId: string,
+  ): RoomOperationResult<{ voteId: string; snapshot: PrivateRoomSnapshot }> {
+    const auth = this.authenticateSeat(roomCode, playerId, sessionToken);
+    if (!auth.ok) return auth;
+
+    const { record, seat } = auth.data;
+    const allowedInVoteMode =
+      record.status === 'IN_GAME' ||
+      (record.status === 'MATCH_SETUP' && record.visibility === 'PUBLIC_MATCH');
+    if (!allowedInVoteMode) {
+      return {
+        ok: false,
+        code: 'INVALID_PHASE',
+        error: 'Vote to kick is available during active matches and Play Online games.',
+      };
+    }
+
+    if (targetPlayerId === seat.id) {
+      return { ok: false, code: 'INVALID_TARGET', error: 'You cannot vote to kick yourself.' };
+    }
+
+    const target = record.players.find((p) => p.id === targetPlayerId);
+    if (!target) {
+      return { ok: false, code: 'PLAYER_NOT_FOUND', error: 'Player not found.' };
+    }
+
+    const activePlayers = record.players.filter((p) => {
+      if (record.status === 'IN_GAME' && record.gameState) {
+        const gsPlayer = record.gameState.players[p.id];
+        return Boolean(gsPlayer && !gsPlayer.isBankrupt);
+      }
+      return true;
+    });
+
+    if (!activePlayers.some((p) => p.id === seat.id)) {
+      return { ok: false, code: 'FORBIDDEN', error: 'Eliminated players cannot start a kick vote.' };
+    }
+    if (!activePlayers.some((p) => p.id === target.id)) {
+      return { ok: false, code: 'INVALID_TARGET', error: 'That player is already eliminated.' };
+    }
+    if (activePlayers.length < 3) {
+      return {
+        ok: false,
+        code: 'NOT_ENOUGH_PLAYERS',
+        error: 'At least 3 active players are required to start a Vote to Kick.',
+      };
+    }
+
+    const now = Date.now();
+    if (record.activeKickVote && record.activeKickVote.expiresAt > now) {
+      return {
+        ok: false,
+        code: 'VOTE_IN_PROGRESS',
+        error: `A vote to kick ${record.activeKickVote.targetNickname} is already in progress.`,
+      };
+    }
+
+    record.kickVoteCooldowns ??= {};
+    const targetCooldownUntil = record.kickVoteCooldowns[`target:${target.id}`] ?? 0;
+    if (targetCooldownUntil > now) {
+      const waitSec = Math.max(1, Math.ceil((targetCooldownUntil - now) / 1000));
+      return {
+        ok: false,
+        code: 'VOTE_COOLDOWN',
+        error: `Please wait ${waitSec}s before starting another vote against ${target.nickname}.`,
+      };
+    }
+
+    const initiatorCooldownUntil = record.kickVoteCooldowns[`initiator:${seat.id}`] ?? 0;
+    if (initiatorCooldownUntil > now) {
+      const waitSec = Math.max(1, Math.ceil((initiatorCooldownUntil - now) / 1000));
+      return {
+        ok: false,
+        code: 'VOTE_COOLDOWN',
+        error: `Please wait ${waitSec}s before starting another kick vote.`,
+      };
+    }
+
+    const eligibleVoterIds = activePlayers
+      .filter((p) => p.id !== target.id)
+      .map((p) => p.id);
+    const requiredYesVotes = Math.floor(eligibleVoterIds.length / 2) + 1;
+
+    const vote: KickVoteState = {
+      id: generateSecureId('vote'),
+      targetPlayerId: target.id,
+      targetNickname: target.nickname,
+      initiatorPlayerId: seat.id,
+      initiatorNickname: seat.nickname,
+      eligibleVoterIds,
+      yesVoterIds: [seat.id],
+      noVoterIds: [],
+      requiredYesVotes,
+      startedAt: now,
+      expiresAt: now + KICK_VOTE_DURATION_MS,
+    };
+
+    record.activeKickVote = vote;
+    record.updatedAt = now;
+    this.appendSystemChat(
+      record,
+      `${seat.nickname} started a vote to kick ${target.nickname} (1/${requiredYesVotes} votes needed).`,
+    );
+    this.persistence.saveRoom(record);
+
+    this.scheduleKickVoteTimers(record, vote);
+
+    return {
+      ok: true,
+      data: {
+        voteId: vote.id,
+        snapshot: this.toSnapshot(record),
+      },
+    };
+  }
+
+  /**
+   * Records a human player's YES/NO vote on the active kick ballot.
+   */
+  castKickVote(
+    roomCode: string,
+    playerId: string,
+    sessionToken: string,
+    voteId: string,
+    choice: 'YES' | 'NO',
+  ): RoomOperationResult<{
+    snapshot: PrivateRoomSnapshot;
+    kickedSocketId: string | null;
+    passed: boolean;
+  }> {
+    const auth = this.authenticateSeat(roomCode, playerId, sessionToken);
+    if (!auth.ok) return auth;
+
+    const { record, seat } = auth.data;
+    const vote = record.activeKickVote;
+    if (!vote || vote.id !== voteId) {
+      return { ok: false, code: 'VOTE_NOT_FOUND', error: 'This kick vote has already ended.' };
+    }
+    if (!vote.eligibleVoterIds.includes(seat.id)) {
+      return { ok: false, code: 'FORBIDDEN', error: 'You are not eligible to vote on this ballot.' };
+    }
+    if (vote.yesVoterIds.includes(seat.id) || vote.noVoterIds.includes(seat.id)) {
+      return { ok: false, code: 'ALREADY_VOTED', error: 'You have already cast your vote.' };
+    }
+
+    const res = this.applyVoteBallot(record, seat.id, choice);
+    return {
+      ok: true,
+      data: {
+        snapshot: this.toSnapshot(record),
+        kickedSocketId: res.kickedSocketId,
+        passed: res.passed,
+      },
+    };
+  }
+
   leaveRoom(
     roomCode: string,
     playerId: string,
@@ -1287,6 +1267,11 @@ export class RoomManager {
       this.socketToSeat.delete(seat.socketId);
     }
     this.clearSeatDisconnectTimer(record.roomCode, seat.id);
+
+    if (record.activeKickVote?.targetPlayerId === seat.id) {
+      this.clearKickVoteTimers(record.roomCode);
+      record.activeKickVote = null;
+    }
 
     if (record.status === 'LOBBY' || record.status === 'MATCH_SETUP') {
       record.players = record.players.filter((p) => p.id !== seat.id);
@@ -1355,6 +1340,9 @@ export class RoomManager {
       return { ok: false, code: 'INVALID_PHASE', error: 'Game has not finished yet.' };
     }
 
+    this.clearKickVoteTimers(record.roomCode);
+    record.activeKickVote = null;
+    record.kickVoteCooldowns = {};
     record.status = 'LOBBY';
     record.gameState = null;
     record.setupDeadlineAt = null;
@@ -1439,6 +1427,11 @@ export class RoomManager {
     const concluded =
       gameState.phase === 'GAME_OVER' && record.status === 'IN_GAME' && gameState.winnerId !== null;
 
+    if (gameState.phase === 'GAME_OVER' && record.activeKickVote) {
+      this.clearKickVoteTimers(record.roomCode);
+      record.activeKickVote = null;
+    }
+
     record.gameState = gameState;
     record.setupDeadlineAt = null;
     record.status = gameState.phase === 'GAME_OVER' ? 'FINISHED' : 'IN_GAME';
@@ -1522,6 +1515,10 @@ export class RoomManager {
     }
 
     if (record.status === 'MATCH_SETUP') {
+      if (record.activeKickVote?.targetPlayerId === seat.id) {
+        this.clearKickVoteTimers(record.roomCode);
+        record.activeKickVote = null;
+      }
       record.players = record.players.filter((p) => p.id !== seat.id);
       const remainingHumans = record.players.filter((p) => !p.isBot);
       if (remainingHumans.length === 0 || record.players.length < MIN_PLAYERS) {
@@ -1621,6 +1618,16 @@ export class RoomManager {
       return Boolean(viewerTeamId && msg.teamId === viewerTeamId);
     });
 
+    const activeKickVote =
+      record.activeKickVote && record.activeKickVote.expiresAt > serverNow
+        ? {
+            ...record.activeKickVote,
+            eligibleVoterIds: [...record.activeKickVote.eligibleVoterIds],
+            yesVoterIds: [...record.activeKickVote.yesVoterIds],
+            noVoterIds: [...record.activeKickVote.noVoterIds],
+          }
+        : null;
+
     return {
       roomCode: record.roomCode,
       status: record.status,
@@ -1633,10 +1640,369 @@ export class RoomManager {
       gameState: record.gameState
         ? this.sanitizeGameStateForClient(record, record.gameState, serverNow)
         : null,
+      activeKickVote,
       setupDeadlineAt: record.setupDeadlineAt ?? null,
       serverNow,
       createdAt: record.createdAt,
     };
+  }
+
+  private scheduleKickVoteTimers(record: ServerRoomRecord, vote: KickVoteState): void {
+    const code = record.roomCode;
+    this.clearKickVoteTimers(code);
+
+    const expiryTimer = setTimeout(() => {
+      this.kickVoteTimers.delete(code);
+      this.handleKickVoteExpired(code, vote.id);
+    }, KICK_VOTE_DURATION_MS);
+    expiryTimer.unref();
+    this.kickVoteTimers.set(code, expiryTimer);
+
+    // Schedule natural-delay smart votes for any AI bot seats among eligible voters
+    const botTimers: NodeJS.Timeout[] = [];
+    for (const voterId of vote.eligibleVoterIds) {
+      const voterSeat = record.players.find((p) => p.id === voterId);
+      if (!voterSeat?.isBot) continue;
+
+      const delayMs = Math.floor(2500 + Math.random() * 4000);
+      const bt = setTimeout(() => {
+        const currentRecord = this.rooms.get(code);
+        if (!currentRecord || currentRecord.activeKickVote?.id !== vote.id) return;
+
+        const targetSeat = currentRecord.players.find((p) => p.id === vote.targetPlayerId);
+        if (!targetSeat) return;
+
+        const targetGs = currentRecord.gameState?.players[targetSeat.id];
+        const isTargetOffline = !targetSeat.isBot && !targetSeat.isConnected;
+        const isTargetIdle = (targetGs?.consecutiveMissedTurns ?? 0) >= 1;
+        const botChoice: 'YES' | 'NO' = isTargetOffline || isTargetIdle ? 'YES' : 'NO';
+
+        const outcome = this.applyVoteBallot(currentRecord, voterId, botChoice);
+        const snapshot = this.toSnapshot(currentRecord);
+        if (outcome.kickedSocketId) {
+          this.hooks.onPlayerKicked?.(
+            outcome.kickedSocketId,
+            code,
+            `You were removed from the match by player vote.`,
+          );
+        }
+        this.hooks.onRoomUpdated?.(code, snapshot);
+        if (outcome.passed) {
+          this.hooks.onInGameKickApplied?.(code);
+        }
+      }, delayMs);
+      bt.unref();
+      botTimers.push(bt);
+    }
+
+    if (botTimers.length > 0) {
+      this.kickVoteBotTimers.set(code, botTimers);
+    }
+  }
+
+  private handleKickVoteExpired(roomCode: string, voteId: string): void {
+    const record = this.rooms.get(roomCode);
+    if (!record || record.activeKickVote?.id !== voteId) return;
+
+    const vote = record.activeKickVote;
+    this.clearKickVoteTimers(roomCode);
+    record.activeKickVote = null;
+
+    const now = Date.now();
+    record.kickVoteCooldowns ??= {};
+    record.kickVoteCooldowns[`target:${vote.targetPlayerId}`] = now + KICK_VOTE_TARGET_COOLDOWN_MS;
+    record.kickVoteCooldowns[`initiator:${vote.initiatorPlayerId}`] =
+      now + KICK_VOTE_INITIATOR_COOLDOWN_MS;
+
+    record.updatedAt = now;
+    this.appendSystemChat(
+      record,
+      `Vote to kick ${vote.targetNickname} failed (${vote.yesVoterIds.length}/${vote.requiredYesVotes} votes).`,
+    );
+    this.persistence.saveRoom(record);
+    this.hooks.onRoomUpdated?.(roomCode, this.toSnapshot(record));
+  }
+
+  private applyVoteBallot(
+    record: ServerRoomRecord,
+    voterId: string,
+    choice: 'YES' | 'NO',
+  ): { passed: boolean; kickedSocketId: string | null } {
+    const vote = record.activeKickVote;
+    if (!vote) return { passed: false, kickedSocketId: null };
+
+    if (choice === 'YES') {
+      vote.yesVoterIds.push(voterId);
+    } else {
+      vote.noVoterIds.push(voterId);
+    }
+
+    const now = Date.now();
+    record.updatedAt = now;
+
+    // 1. Check if YES votes reached required majority
+    if (vote.yesVoterIds.length >= vote.requiredYesVotes) {
+      const targetId = vote.targetPlayerId;
+      const targetName = vote.targetNickname;
+      this.clearKickVoteTimers(record.roomCode);
+      record.activeKickVote = null;
+
+      this.appendSystemChat(
+        record,
+        `Vote passed (${vote.yesVoterIds.length}/${vote.eligibleVoterIds.length}) — ${targetName} was removed from the match.`,
+      );
+      const kickRes = this.executeMidGamePlayerRemoval(record, targetId, 'by player vote');
+      return {
+        passed: true,
+        kickedSocketId: kickRes.kickedSocketId,
+      };
+    }
+
+    // 2. Check if NO votes make passing mathematically impossible
+    const maxPossibleYes = vote.eligibleVoterIds.length - vote.noVoterIds.length;
+    if (maxPossibleYes < vote.requiredYesVotes) {
+      this.clearKickVoteTimers(record.roomCode);
+      record.activeKickVote = null;
+      record.kickVoteCooldowns ??= {};
+      record.kickVoteCooldowns[`target:${vote.targetPlayerId}`] = now + KICK_VOTE_TARGET_COOLDOWN_MS;
+      record.kickVoteCooldowns[`initiator:${vote.initiatorPlayerId}`] =
+        now + KICK_VOTE_INITIATOR_COOLDOWN_MS;
+
+      this.appendSystemChat(
+        record,
+        `Vote to kick ${vote.targetNickname} failed (${vote.yesVoterIds.length} Yes, ${vote.noVoterIds.length} No).`,
+      );
+      this.persistence.saveRoom(record);
+      return { passed: false, kickedSocketId: null };
+    }
+
+    this.persistence.saveRoom(record);
+    return { passed: false, kickedSocketId: null };
+  }
+
+  private executeMidGamePlayerRemoval(
+    record: ServerRoomRecord,
+    targetPlayerId: string,
+    reasonSuffix: string,
+  ): { kickedSocketId: string | null } {
+    const target = record.players.find((p) => p.id === targetPlayerId);
+    if (!target) return { kickedSocketId: null };
+
+    const kickedSocketId = target.socketId;
+    const now = Date.now();
+
+    if (record.status === 'MATCH_SETUP') {
+      record.players = record.players.filter((p) => p.id !== target.id);
+      if (target.socketId) {
+        this.socketToSeat.delete(target.socketId);
+        target.socketId = null;
+      }
+      if (target.isHost) {
+        this.promoteNextHost(record);
+      }
+      record.updatedAt = now;
+      this.persistence.saveRoom(record, true);
+      return { kickedSocketId };
+    }
+
+    if (record.status === 'IN_GAME' && record.gameState) {
+      const state = record.gameState;
+      const wasTargetsTurn = state.turnOrder[state.currentPlayerIndex] === target.id;
+      const targetState = state.players[target.id];
+
+      if (targetState && !targetState.isBankrupt) {
+        const bankruptCount = Object.values(state.players).filter((p) => p.isBankrupt).length;
+        targetState.isBankrupt = true;
+        targetState.bankruptOrder = bankruptCount + 1;
+        targetState.cash = 0;
+        targetState.inJail = false;
+        targetState.jailTurns = 0;
+        targetState.consecutiveDoubles = 0;
+        targetState.consecutiveMissedTurns = 0;
+        targetState.autoRemoved = true;
+        targetState.isConnected = false;
+
+        for (const prop of Object.values(state.properties)) {
+          if (prop.ownerId === target.id) {
+            prop.ownerId = null;
+            prop.houses = 0;
+            prop.mortgaged = false;
+          }
+        }
+
+        if (targetState.jailFreeCards > 0) {
+          if (state.decks.chanceJailCardHolderId === target.id) {
+            state.decks.chanceJailCardHolderId = null;
+            state.decks.chanceOrder.push('chance-jail-free');
+          }
+          if (state.decks.communityJailCardHolderId === target.id) {
+            state.decks.communityJailCardHolderId = null;
+            state.decks.communityOrder.push('community-jail-free');
+          }
+          targetState.jailFreeCards = 0;
+        }
+
+        for (const trade of state.trades) {
+          if (
+            trade.status === 'PENDING' &&
+            (trade.proposerId === target.id || trade.recipientId === target.id)
+          ) {
+            trade.status = 'CANCELLED';
+          }
+        }
+
+        let clearedTargetsDebt = false;
+        if (state.pendingDebt) {
+          if (state.pendingDebt.debtorId === target.id) {
+            state.pendingDebt = null;
+            clearedTargetsDebt = true;
+          } else if (state.pendingDebt.creditorId === target.id) {
+            state.pendingDebt.creditorId = null;
+          }
+        }
+
+        if (state.pendingTax?.playerId === target.id) {
+          state.pendingTax = null;
+        }
+        if (state.pendingCard?.drawnByPlayerId === target.id) {
+          state.pendingCard = null;
+        }
+        if (wasTargetsTurn) {
+          state.pendingPurchaseTileId = null;
+        }
+
+        if (state.phase === 'AUCTION_ACTIVE' && state.activeAuction) {
+          const auction = state.activeAuction;
+          auction.eligiblePlayerIds = auction.eligiblePlayerIds.filter((id) => id !== target.id);
+          auction.passedPlayerIds = auction.passedPlayerIds.filter((id) => id !== target.id);
+
+          if (auction.highestBidderId === target.id) {
+            const fallbackBid = [...auction.bidHistory]
+              .reverse()
+              .find((entry) => {
+                if (entry.playerId === target.id) return false;
+                if (!auction.eligiblePlayerIds.includes(entry.playerId)) return false;
+                const bidder = state.players[entry.playerId];
+                return Boolean(bidder && !bidder.isBankrupt && bidder.cash >= entry.amount);
+              });
+
+            auction.highestBidderId = fallbackBid ? fallbackBid.playerId : null;
+            auction.currentBid = fallbackBid ? fallbackBid.amount : 0;
+          }
+
+          const remainingBidders = auction.eligiblePlayerIds.filter(
+            (id) => !auction.passedPlayerIds.includes(id),
+          );
+          const shouldFinalizeAuction =
+            remainingBidders.length === 0 ||
+            (remainingBidders.length === 1 && remainingBidders[0] === auction.highestBidderId);
+
+          if (shouldFinalizeAuction) {
+            const done = finalizeAuction(state, createCryptoRng());
+            if (!wasTargetsTurn) {
+              state.phase = done.grantExtraTurnOnResolve ? 'WAITING_FOR_ROLL' : 'POST_ROLL_ACTIONS';
+              state.hasRolledThisTurn = !done.grantExtraTurnOnResolve;
+              state.extraTurnPending = false;
+              state.turnStartedAt = now;
+              state.turnDeadlineAt = computeTurnDeadline(state.settings, now);
+            }
+          }
+        }
+
+        reconcileBankSupply(state);
+        state.log.push({
+          id: generateSecureId('log'),
+          timestamp: now,
+          type: 'SYSTEM',
+          message: `${target.nickname} was removed from the game ${reasonSuffix}.`,
+          actorId: target.id,
+        });
+
+        const victory = checkVictoryCondition(state);
+        if (victory.isGameOver) {
+          state.phase = 'GAME_OVER';
+          state.winnerId = victory.winnerId;
+          state.winnerTeamId = victory.winnerTeamId;
+          state.finishedAt = now;
+          state.turnDeadlineAt = null;
+          state.pendingPurchaseTileId = null;
+          state.pendingTax = null;
+          state.pendingCard = null;
+          state.pendingDebt = null;
+          state.activeAuction = null;
+          state.rankings = computeRankings(state);
+          record.status = 'FINISHED';
+          this.hooks.onMatchConcluded?.(record.roomCode, record, state);
+        } else if (state.phase !== 'AUCTION_ACTIVE') {
+          const currentId = state.turnOrder[state.currentPlayerIndex] ?? '';
+          const currentPlayer = state.players[currentId];
+
+          if (wasTargetsTurn || !currentPlayer || currentPlayer.isBankrupt) {
+            const totalSlots = state.turnOrder.length;
+            let nextIndex = state.currentPlayerIndex;
+            for (let step = 1; step <= totalSlots; step += 1) {
+              const candidateIndex = (state.currentPlayerIndex + step) % totalSlots;
+              const candidateId = state.turnOrder[candidateIndex];
+              const candidate = candidateId ? state.players[candidateId] : undefined;
+              if (candidate && !candidate.isBankrupt) {
+                nextIndex = candidateIndex;
+                break;
+              }
+            }
+
+            state.currentPlayerIndex = nextIndex;
+            state.turnNumber += 1;
+            state.phase = 'WAITING_FOR_ROLL';
+            state.hasRolledThisTurn = false;
+            state.extraTurnPending = false;
+            state.pendingPurchaseTileId = null;
+            state.pendingTax = null;
+            state.pendingCard = null;
+            state.pendingDebt = null;
+            state.turnStartedAt = now;
+            state.turnDeadlineAt = computeTurnDeadline(state.settings, now);
+            state.turnTimeExtensions = { grantedBy: [], totalSeconds: 0 };
+          } else if (clearedTargetsDebt && state.phase === 'DEBT_RESOLUTION') {
+            state.phase = 'POST_ROLL_ACTIONS';
+            state.hasRolledThisTurn = true;
+            state.extraTurnPending = false;
+            state.turnStartedAt = now;
+            state.turnDeadlineAt = computeTurnDeadline(state.settings, now);
+          }
+        }
+
+        state.version += 1;
+      }
+
+      target.isConnected = false;
+      if (target.socketId) {
+        this.socketToSeat.delete(target.socketId);
+        target.socketId = null;
+      }
+      if (target.isHost) {
+        this.promoteNextHost(record);
+      }
+
+      this.clearSeatDisconnectTimer(record.roomCode, target.id);
+      record.updatedAt = now;
+      this.persistence.saveRoom(record, true);
+    }
+
+    return { kickedSocketId };
+  }
+
+  private clearKickVoteTimers(roomCode: string): void {
+    const code = roomCode.toUpperCase();
+    const timer = this.kickVoteTimers.get(code);
+    if (timer) {
+      clearTimeout(timer);
+      this.kickVoteTimers.delete(code);
+    }
+    const botTimers = this.kickVoteBotTimers.get(code);
+    if (botTimers) {
+      for (const bt of botTimers) clearTimeout(bt);
+      this.kickVoteBotTimers.delete(code);
+    }
   }
 
   private pickBalancedTeamId(record: ServerRoomRecord): string {
@@ -1797,6 +2163,7 @@ export class RoomManager {
 
   private deleteRoomInternal(roomCode: string): void {
     this.clearHostMigrationTimer(roomCode);
+    this.clearKickVoteTimers(roomCode);
     this.rooms.delete(roomCode);
     void this.persistence.deleteRoom(roomCode);
   }
