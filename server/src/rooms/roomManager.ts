@@ -19,6 +19,7 @@ import {
   type BotDifficulty,
   type ChatChannel,
   type ChatMessage,
+  type ClientGameState,
   type GameState,
   type LobbyPlayer,
   type MapId,
@@ -62,6 +63,39 @@ const DEFAULT_BOT_NAMES: readonly string[] = [
   'Apex AI',
   'Titan AI',
 ];
+
+/** Natural player-style names used for online Quick Match backfill seats. */
+const ONLINE_BOT_NAMES: readonly string[] = [
+  'Aarav',
+  'Rohan',
+  'Maya',
+  'Kabir',
+  'Ananya',
+  'Arjun',
+  'Priya',
+  'Vivaan',
+  'Diya',
+  'Ishaan',
+  'Meera',
+  'Dev',
+  'Riya',
+  'Aditya',
+  'Nisha',
+  'Siddharth',
+  'Kavya',
+  'Nikhil',
+  'Tanvi',
+  'Karan',
+  'Sneha',
+  'Varun',
+  'Pooja',
+  'Rahul',
+];
+
+function pickRandomItem<T>(items: readonly T[]): T | undefined {
+  if (items.length === 0) return undefined;
+  return items[Math.floor(Math.random() * items.length)];
+}
 
 /** Picks a characterful, unused emoji for players joining without a preference. */
 function FALLBACK_EMOJI_FOR_ROOM(
@@ -315,18 +349,24 @@ export class RoomManager {
   /**
    * Creates an isolated public matchmaking table in MATCH_SETUP stage so matched players
    * can review and customize settings before launching the match manually (no auto-start timer).
+   * Supports optional backfill bots with realistic names and hidden bot tags on client snapshots.
    * Never touches or exposes any PRIVATE room.
    */
   createPublicMatchRoom(input: {
     seats: PublicMatchSeatInput[];
     mapId: MapId;
     gameSpeed: 'NORMAL' | 'FAST';
+    botCount?: number;
+    botDifficulty?: BotDifficulty;
   }): RoomOperationResult<{
     roomCode: string;
     record: ServerRoomRecord;
     assignments: Array<{ socketId: string; credentials: RoomSessionCredentials }>;
   }> {
-    if (input.seats.length < MIN_PLAYERS) {
+    const botCount = Math.max(0, Math.floor(input.botCount ?? 0));
+    const totalSeats = input.seats.length + botCount;
+
+    if (input.seats.length < 1 || totalSeats < MIN_PLAYERS) {
       return {
         ok: false,
         code: 'NOT_ENOUGH_PLAYERS',
@@ -366,7 +406,9 @@ export class RoomManager {
       const tokenEmoji =
         requestedEmoji && !usedEmojis.has(requestedEmoji)
           ? requestedEmoji
-          : DEFAULT_TOKEN_EMOJI;
+          : !usedEmojis.has(DEFAULT_TOKEN_EMOJI)
+            ? DEFAULT_TOKEN_EMOJI
+            : (FALLBACK_TOKEN_EMOJIS.find((e) => !usedEmojis.has(e)) ?? DEFAULT_TOKEN_EMOJI);
       usedEmojis.add(tokenEmoji);
 
       const seat: ServerPlayerSeat = {
@@ -399,6 +441,47 @@ export class RoomManager {
         },
       });
     });
+
+    const botDifficulty: BotDifficulty = input.botDifficulty ?? 'HARD';
+    for (let i = 0; i < botCount; i += 1) {
+      const availableNames = ONLINE_BOT_NAMES.filter(
+        (candidate) => !usedNames.has(candidate.toLowerCase()),
+      );
+      const nickname =
+        pickRandomItem(availableNames) ?? `Player${players.length + 1}`;
+      usedNames.add(nickname.toLowerCase());
+
+      const availableColors = PLAYER_COLOR_PRESETS.filter(
+        (c) => !usedColors.has(c.hex.toLowerCase()),
+      );
+      const color =
+        pickRandomItem(availableColors)?.hex ??
+        PLAYER_COLOR_PRESETS[players.length % PLAYER_COLOR_PRESETS.length]!.hex;
+      usedColors.add(color.toLowerCase());
+
+      const availableEmojis = FALLBACK_TOKEN_EMOJIS.filter((e) => !usedEmojis.has(e));
+      const tokenEmoji = pickRandomItem(availableEmojis) ?? DEFAULT_TOKEN_EMOJI;
+      usedEmojis.add(tokenEmoji);
+
+      players.push({
+        id: generateSecureId('plr'),
+        nickname,
+        color,
+        tokenEmoji,
+        userId: null,
+        isHost: false,
+        isReady: true,
+        isConnected: true,
+        isBot: true,
+        botDifficulty,
+        teamId: null,
+        joinedAt: now,
+        lastSeenAt: now,
+        tokenHash: '',
+        socketId: null,
+        clientIp: 'bot',
+      });
+    }
 
     const hostId = players[0]!.id;
     const record: ServerRoomRecord = {
@@ -943,7 +1026,7 @@ export class RoomManager {
     }
 
     if (record.status === 'IN_GAME' && record.gameState) {
-      if (target.isBot) {
+      if (target.isBot && record.visibility !== 'PUBLIC_MATCH') {
         return { ok: false, code: 'INVALID_TARGET', error: 'Use the bot remove control for AI seats.' };
       }
 
@@ -1440,7 +1523,8 @@ export class RoomManager {
 
     if (record.status === 'MATCH_SETUP') {
       record.players = record.players.filter((p) => p.id !== seat.id);
-      if (record.players.length < MIN_PLAYERS) {
+      const remainingHumans = record.players.filter((p) => !p.isBot);
+      if (remainingHumans.length === 0 || record.players.length < MIN_PLAYERS) {
         this.deleteRoomInternal(record.roomCode);
         return { roomCode: record.roomCode, roomDeleted: true, snapshot: null };
       }
@@ -1474,12 +1558,42 @@ export class RoomManager {
   }
 
   /**
+   * Produces a client-safe GameState. For PUBLIC_MATCH rooms, bot flags are masked
+   * so backfill bots appear seamlessly as normal online players without any BOT badge.
+   */
+  sanitizeGameStateForClient(
+    record: ServerRoomRecord,
+    gameState: GameState,
+    serverNow = Date.now(),
+  ): ClientGameState {
+    const sanitized = sanitizeGameState(gameState, serverNow);
+    if (record.visibility !== 'PUBLIC_MATCH') {
+      return sanitized;
+    }
+
+    const maskedPlayers: ClientGameState['players'] = {};
+    for (const [pid, player] of Object.entries(sanitized.players)) {
+      maskedPlayers[pid] = {
+        ...player,
+        isBot: false,
+        botDifficulty: null,
+      };
+    }
+
+    return {
+      ...sanitized,
+      players: maskedPlayers,
+    };
+  }
+
+  /**
    * Builds a client-safe room snapshot.
    * When `viewerPlayerId` is provided, includes private TEAM chat belonging to that player's team.
    * When omitted (room-wide broadcasts), private TEAM messages are stripped so opponents never receive them.
    */
   toSnapshot(record: ServerRoomRecord, viewerPlayerId?: string): PrivateRoomSnapshot {
     const serverNow = Date.now();
+    const hideBotIdentity = record.visibility === 'PUBLIC_MATCH';
     const players: LobbyPlayer[] = record.players.map((seat) => ({
       id: seat.id,
       nickname: seat.nickname,
@@ -1488,8 +1602,8 @@ export class RoomManager {
       isHost: seat.isHost,
       isReady: seat.isReady,
       isConnected: seat.isConnected,
-      isBot: Boolean(seat.isBot),
-      botDifficulty: seat.isBot ? (seat.botDifficulty ?? 'MEDIUM') : null,
+      isBot: hideBotIdentity ? false : Boolean(seat.isBot),
+      botDifficulty: hideBotIdentity ? null : seat.isBot ? (seat.botDifficulty ?? 'MEDIUM') : null,
       teamId: record.gameState?.players[seat.id]?.teamId ?? seat.teamId ?? null,
       joinedAt: seat.joinedAt,
     }));
@@ -1516,7 +1630,9 @@ export class RoomManager {
       settings: { ...record.settings },
       players,
       chat: visibleChat,
-      gameState: record.gameState ? sanitizeGameState(record.gameState, serverNow) : null,
+      gameState: record.gameState
+        ? this.sanitizeGameStateForClient(record, record.gameState, serverNow)
+        : null,
       setupDeadlineAt: record.setupDeadlineAt ?? null,
       serverNow,
       createdAt: record.createdAt,
