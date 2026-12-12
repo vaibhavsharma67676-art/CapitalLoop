@@ -44,6 +44,29 @@ export function registerSocketHandlers(
     onRoomUpdated: (roomCode, snapshot) => {
       io.to(roomCode).emit('room:state', snapshot);
     },
+    onPlayerKicked: (socketId, roomCode, reason) => {
+      const targetSocket = io.sockets.sockets.get(socketId);
+      if (targetSocket) {
+        targetSocket.emit('room:kicked', { roomCode, reason });
+        void targetSocket.leave(roomCode);
+      }
+    },
+    onInGameKickApplied: (roomCode) => {
+      const record = roomManager.getRoomRecord(roomCode);
+      if (record?.gameState && (record.status === 'IN_GAME' || record.status === 'FINISHED')) {
+        const serverNow = Date.now();
+        io.to(roomCode).emit('game:state', {
+          roomCode,
+          gameState: roomManager.sanitizeGameStateForClient(record, record.gameState, serverNow),
+          events:
+            record.gameState.phase === 'GAME_OVER' && record.gameState.winnerId
+              ? [{ type: 'GAME_FINISHED', winnerId: record.gameState.winnerId }]
+              : [],
+          serverNow,
+        });
+        gameController.syncTimersForRoom(roomCode);
+      }
+    },
     onMatchConcluded: deps.onMatchConcluded,
   });
 
