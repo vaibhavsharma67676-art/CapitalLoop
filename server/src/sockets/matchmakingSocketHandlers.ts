@@ -55,7 +55,10 @@ export function registerMatchmakingSocketHandlers(
       for (const sid of outcome.bucketSocketIds) {
         const peerSocket = io.sockets.sockets.get(sid);
         if (peerSocket) {
-          peerSocket.emit('matchmaking:status', outcome.status);
+          peerSocket.emit(
+            'matchmaking:status',
+            matchmakingManager.getStatusForSocket(sid) ?? outcome.status,
+          );
         }
       }
       ack({ ok: true, data: outcome.status });
@@ -98,7 +101,7 @@ export function registerMatchmakingSocketHandlers(
       ok: true,
       data: {
         status: 'MATCHED',
-        queueSize: assignments.length,
+        queueSize: record.players.length,
         targetPlayers: parsed.data.targetPlayers,
         waitedSeconds: 0,
         mapId: parsed.data.mapId,
@@ -113,7 +116,10 @@ export function registerMatchmakingSocketHandlers(
       for (const sid of cancelled.affectedSocketIds) {
         const peerSocket = io.sockets.sockets.get(sid);
         if (peerSocket) {
-          peerSocket.emit('matchmaking:status', cancelled.updatedStatus);
+          peerSocket.emit(
+            'matchmaking:status',
+            matchmakingManager.getStatusForSocket(sid) ?? cancelled.updatedStatus,
+          );
         }
       }
     }
