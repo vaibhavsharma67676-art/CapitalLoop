@@ -59,7 +59,7 @@ const DIFFICULTY_PROFILES: Record<BotDifficulty, DifficultyProfile> = {
     auctionMaxMultiplier: 1.15,
     buildReserve: 180,
     unmortgageReserve: 220,
-    tradeAcceptMargin: 1.1,
+    tradeAcceptMargin: 1.08,
     proposeTradeEnabled: true,
     payBailEarly: true,
   },
@@ -70,11 +70,37 @@ const DIFFICULTY_PROFILES: Record<BotDifficulty, DifficultyProfile> = {
     auctionMaxMultiplier: 1.28,
     buildReserve: 130,
     unmortgageReserve: 170,
-    tradeAcceptMargin: 1.18,
+    tradeAcceptMargin: 1.14,
     proposeTradeEnabled: true,
     payBailEarly: true,
   },
 };
+
+const ALL_COLOR_GROUPS: readonly ColorGroup[] = [
+  'orange',
+  'red',
+  'yellow',
+  'lightBlue',
+  'pink',
+  'green',
+  'darkBlue',
+  'brown',
+];
+
+const COLOR_GROUP_PRIORITY: Record<ColorGroup, number> = {
+  orange: 1.25,
+  red: 1.22,
+  yellow: 1.16,
+  pink: 1.14,
+  lightBlue: 1.12,
+  darkBlue: 1.12,
+  green: 1.08,
+  brown: 0.92,
+};
+
+function roundToTen(value: number): number {
+  return Math.max(0, Math.round(value / 10) * 10);
+}
 
 function getProfile(player: PlayerGameState): DifficultyProfile {
   return DIFFICULTY_PROFILES[player.botDifficulty ?? 'MEDIUM'];
@@ -98,6 +124,110 @@ function groupHasBuildings(state: ClientGameState, group: ColorGroup): boolean {
 function countOwnedInGroup(state: ClientGameState, playerId: string, group: ColorGroup): number {
   const tiles = getColorGroupTiles(state.settings.mapId, group);
   return tiles.filter((t) => state.properties[t.id]?.ownerId === playerId).length;
+}
+
+function countBuiltStreetsOnBoard(state: ClientGameState): number {
+  let built = 0;
+  for (const prop of Object.values(state.properties)) {
+    if (prop.houses > 0) built += 1;
+  }
+  return built;
+}
+
+function getNetTileBaseValue(state: ClientGameState, tileId: number): number {
+  const tile = getTileById(state.settings.mapId, tileId);
+  if (!isPurchasableTile(tile)) return 0;
+  const prop = state.properties[tileId];
+  if (prop?.mortgaged) {
+    const unmortgageCost = getUnmortgageCost(tile, state.settings.mortgageInterestPercent);
+    return Math.max(25, tile.price - unmortgageCost);
+  }
+  return tile.price;
+}
+
+function getSimulatedOwner(
+  state: ClientGameState,
+  tileId: number,
+  overrides?: ReadonlyMap<number, string>,
+): string | null {
+  if (overrides?.has(tileId)) {
+    return overrides.get(tileId) ?? null;
+  }
+  return state.properties[tileId]?.ownerId ?? null;
+}
+
+function evaluatePlayerPortfolio(
+  state: ClientGameState,
+  playerId: string,
+  overrides?: ReadonlyMap<number, string>,
+): { score: number; monopolies: number } {
+  let score = 0;
+  let monopolies = 0;
+
+  // 1. Color groups with monopoly & 1-away synergy
+  for (const group of ALL_COLOR_GROUPS) {
+    const tiles = getColorGroupTiles(state.settings.mapId, group);
+    if (tiles.length === 0) continue;
+
+    let ownedCount = 0;
+    let groupBase = 0;
+    for (const tile of tiles) {
+      if (getSimulatedOwner(state, tile.id, overrides) === playerId) {
+        ownedCount += 1;
+        groupBase += getNetTileBaseValue(state, tile.id);
+      }
+    }
+
+    if (ownedCount === 0) continue;
+
+    const priority = COLOR_GROUP_PRIORITY[group];
+    if (ownedCount === tiles.length) {
+      monopolies += 1;
+      score += groupBase * 2.1 * priority;
+    } else if (ownedCount === tiles.length - 1 && tiles.length > 1) {
+      score += groupBase * 1.25 * priority;
+    } else {
+      score += groupBase;
+    }
+  }
+
+  // 2. Transit / Airport sets
+  const transits = getTransitTiles(state.settings.mapId);
+  const transitOwned = transits.filter(
+    (t) => getSimulatedOwner(state, t.id, overrides) === playerId,
+  );
+  if (transitOwned.length > 0) {
+    const transitMultiplier =
+      transitOwned.length >= 4
+        ? 1.6
+        : transitOwned.length === 3
+          ? 1.35
+          : transitOwned.length === 2
+            ? 1.15
+            : 1.0;
+    const transitBase = transitOwned.reduce(
+      (sum, t) => sum + getNetTileBaseValue(state, t.id),
+      0,
+    );
+    score += transitBase * transitMultiplier;
+  }
+
+  // 3. Utilities / other purchasable tiles
+  let utilityCount = 0;
+  let utilityBase = 0;
+  for (const prop of Object.values(state.properties)) {
+    if (getSimulatedOwner(state, prop.tileId, overrides) !== playerId) continue;
+    const tile = getTileById(state.settings.mapId, prop.tileId);
+    if (isPurchasableTile(tile) && tile.type !== 'STREET' && tile.type !== 'TRANSIT') {
+      utilityCount += 1;
+      utilityBase += getNetTileBaseValue(state, prop.tileId);
+    }
+  }
+  if (utilityCount > 0) {
+    score += utilityBase * (utilityCount >= 2 ? 1.2 : 0.92);
+  }
+
+  return { score: Math.round(score), monopolies };
 }
 
 function isPropertyStrategic(state: ClientGameState, botId: string, tileId: number): boolean {
@@ -145,7 +275,11 @@ function evaluatePropertyValue(
     for (const otherId of state.turnOrder) {
       if (otherId === botId) continue;
       const other = state.players[otherId];
-      if (other && !other.isBankrupt && countOwnedInGroup(state, otherId, tile.colorGroup) >= groupTiles.length - 1) {
+      if (
+        other &&
+        !other.isBankrupt &&
+        countOwnedInGroup(state, otherId, tile.colorGroup) >= groupTiles.length - 1
+      ) {
         multiplier += 0.22; // Defensive block value
         break;
       }
@@ -199,7 +333,10 @@ function pickBestMortgageCandidate(
 
   // Prefer mortgaging single uncompleted properties / utilities before breaking strong sets
   const scored = options
-    .filter((opt) => !(excludeColorGroup && opt.tile.type === 'STREET' && opt.tile.colorGroup === excludeColorGroup))
+    .filter(
+      (opt) =>
+        !(excludeColorGroup && opt.tile.type === 'STREET' && opt.tile.colorGroup === excludeColorGroup),
+    )
     .map((opt) => {
       let penalty = 0;
       if (opt.tile.type === 'STREET') {
@@ -281,7 +418,8 @@ function pickBestBuildCandidate(
               : prop.houses === 2
                 ? tile.rent2Houses
                 : tile.rent3Houses;
-        const hotelScore = ((tile.rentHotel - currentRent) / Math.max(1, directHotelCost)) * 1.15;
+        const hotelScore =
+          ((tile.rentHotel - currentRent) / Math.max(1, directHotelCost)) * 1.15;
         if (hotelScore > bestScore) {
           bestScore = hotelScore;
           bestAction = { type: 'BUILD_HOTEL', tileId: tile.id };
@@ -318,35 +456,145 @@ function evaluateTradeForBot(
   trade: TradeOffer,
   profile: DifficultyProfile,
 ): boolean {
-  const incomingValue =
-    trade.offered.cash +
-    trade.offered.jailFreeCards * 50 +
-    trade.offered.propertyIds.reduce(
-      (sum, tid) => sum + evaluatePropertyValue(state, bot.id, tid, profile),
-      0,
-    );
+  const proposer = state.players[trade.proposerId];
+  if (!proposer || proposer.isBankrupt) return false;
 
-  const outgoingValue =
-    trade.requested.cash +
-    trade.requested.jailFreeCards * 50 +
-    trade.requested.propertyIds.reduce((sum, tid) => {
-      const tile = getTileById(state.settings.mapId, tid);
-      let base = isPurchasableTile(tile) ? tile.price : 0;
-      if (tile.type === 'STREET') {
-        if (ownsFullSet(state, bot.id, tile.colorGroup)) {
-          base *= 2.2; // Never cheaply give away an already completed monopoly
-        } else if (countOwnedInGroup(state, trade.proposerId, tile.colorGroup) >= getColorGroupTiles(state.settings.mapId, tile.colorGroup).length - 1) {
-          base *= 1.5; // Opponent wants monopoly completion — demand fair premium
-        }
-      }
-      return sum + Math.round(base);
-    }, 0);
+  const isTeammate =
+    state.settings.gameMode === 'TEAM' &&
+    Boolean(bot.teamId && proposer.teamId && bot.teamId === proposer.teamId);
 
-  if (bot.cash - trade.requested.cash + trade.offered.cash < Math.min(80, profile.minCashReserve)) {
+  const netCashToBot = trade.offered.cash - trade.requested.cash;
+  const offersNothing =
+    trade.offered.cash === 0 &&
+    trade.offered.propertyIds.length === 0 &&
+    trade.offered.jailFreeCards === 0;
+  const requestsSomething =
+    trade.requested.cash > 0 ||
+    trade.requested.propertyIds.length > 0 ||
+    trade.requested.jailFreeCards > 0;
+
+  // Never hand away free assets to opponents
+  if (!isTeammate && offersNothing && requestsSomething) {
     return false;
   }
 
-  return incomingValue >= outgoingValue * profile.tradeAcceptMargin;
+  // Simulate post-trade ownership to capture multi-property combos & monopoly shifts
+  const overrides = new Map<number, string>();
+  for (const tid of trade.offered.propertyIds) {
+    overrides.set(tid, bot.id);
+  }
+  for (const tid of trade.requested.propertyIds) {
+    overrides.set(tid, proposer.id);
+  }
+
+  const botBefore = evaluatePlayerPortfolio(state, bot.id);
+  const botAfter = evaluatePlayerPortfolio(state, bot.id, overrides);
+  const oppBefore = evaluatePlayerPortfolio(state, proposer.id);
+  const oppAfter = evaluatePlayerPortfolio(state, proposer.id, overrides);
+
+  const botGainsMonopoly = botAfter.monopolies > botBefore.monopolies;
+  const botLosesMonopoly = botAfter.monopolies < botBefore.monopolies;
+  const oppGainsMonopoly = oppAfter.monopolies > oppBefore.monopolies;
+
+  // Keep safe cash liquidity when paying cash out
+  if (trade.requested.cash > 0) {
+    const minRemaining = botGainsMonopoly
+      ? Math.min(60, profile.minCashReserve)
+      : Math.min(90, profile.minCashReserve);
+    if (bot.cash + netCashToBot < minRemaining) {
+      return false;
+    }
+  }
+
+  // Cooperative acceptance for teammates in TEAM mode
+  if (isTeammate) {
+    if (botLosesMonopoly && !oppGainsMonopoly) return false;
+    return true;
+  }
+
+  const jailCardVal = countBuiltStreetsOnBoard(state) >= 4 ? 65 : 50;
+  const netJailValueToBot =
+    (trade.offered.jailFreeCards - trade.requested.jailFreeCards) * jailCardVal;
+
+  // Cash is worth more when bot is tight on funds, slightly less when already cash-rich
+  const cashWeight =
+    netCashToBot > 0 && bot.cash < profile.minCashReserve * 1.4
+      ? 1.18
+      : netCashToBot > 0 && bot.cash > 950
+        ? 0.95
+        : 1.0;
+
+  const botPropDelta = botAfter.score - botBefore.score;
+  const oppPropDelta = oppAfter.score - oppBefore.score;
+
+  const botNetGain = botPropDelta + netCashToBot * cashWeight + netJailValueToBot;
+  const oppNetGain = oppPropDelta - netCashToBot - netJailValueToBot;
+
+  // Never break an existing completed monopoly without overwhelming compensation
+  if (botLosesMonopoly) {
+    return botNetGain >= 340 && botNetGain >= oppNetGain * 0.9;
+  }
+
+  // Opponent completes a monopoly while bot does NOT: demand serious compensation
+  if (oppGainsMonopoly && !botGainsMonopoly) {
+    if (bot.botDifficulty === 'EASY') {
+      return botNetGain >= 60;
+    }
+    if (bot.botDifficulty === 'MEDIUM') {
+      return botNetGain >= Math.max(110, Math.round(oppPropDelta * 0.24));
+    }
+    // HARD / EXPERT bots refuse cheap handouts of monopoly blockers
+    const requiredGain = Math.max(160, Math.round(oppPropDelta * 0.36));
+    return botNetGain >= requiredGain;
+  }
+
+  // Mutual win-win monopoly swap: humans love balanced set-for-set trades!
+  if (botGainsMonopoly && oppGainsMonopoly) {
+    if (bot.botDifficulty === 'EASY') {
+      return botNetGain >= -40;
+    }
+    return botNetGain >= 30 && oppNetGain <= botNetGain * 1.45 + 140;
+  }
+
+  // General fair-value trade evaluation
+  const tradeScale = Math.max(
+    100,
+    Math.abs(botPropDelta) +
+      trade.offered.cash +
+      trade.requested.cash +
+      (trade.offered.jailFreeCards + trade.requested.jailFreeCards) * jailCardVal,
+  );
+  const requiredProfit = Math.round(tradeScale * (profile.tradeAcceptMargin - 1));
+
+  if (botGainsMonopoly) {
+    return botNetGain >= Math.max(0, Math.round(requiredProfit * 0.5));
+  }
+
+  return botNetGain >= requiredProfit;
+}
+
+function canOfferTileInTrade(
+  state: ClientGameState,
+  botId: string,
+  tileId: number,
+  excludeGroup: ColorGroup,
+): boolean {
+  const prop = state.properties[tileId];
+  if (!prop || prop.ownerId !== botId || prop.houses > 0) return false;
+
+  const tile = getTileById(state.settings.mapId, tileId);
+  if (!isPurchasableTile(tile)) return false;
+
+  if (tile.type === 'STREET') {
+    if (tile.colorGroup === excludeGroup) return false;
+    if (groupHasBuildings(state, tile.colorGroup)) return false;
+    const groupTiles = getColorGroupTiles(state.settings.mapId, tile.colorGroup);
+    const myCount = countOwnedInGroup(state, botId, tile.colorGroup);
+    // Don't break a completed set or one we are 1 tile away from completing
+    if (myCount >= groupTiles.length || myCount >= groupTiles.length - 1) return false;
+  }
+
+  return true;
 }
 
 function maybeBuildStrategicTradeProposal(
@@ -357,52 +605,189 @@ function maybeBuildStrategicTradeProposal(
   if (!state.settings.tradingEnabled || !profile.proposeTradeEnabled) return null;
   if (state.turnNumber < 6) return null;
 
-  const alreadyHasPending = state.trades.some(
-    (t) => t.proposerId === bot.id && t.status === 'PENDING',
+  // Wait if bot already has any open pending trade (incoming or outgoing)
+  const hasOpenTrade = state.trades.some(
+    (t) => t.status === 'PENDING' && (t.proposerId === bot.id || t.recipientId === bot.id),
   );
-  if (alreadyHasPending) return null;
+  if (hasOpenTrade) return null;
 
-  // Look for a color group where bot is 1 tile short and another player holds that single tile
-  const groups: ColorGroup[] = [
-    'orange',
-    'red',
-    'yellow',
-    'lightBlue',
-    'pink',
-    'green',
-    'brown',
-    'darkBlue',
-  ];
+  // Keep pacing natural — avoid spamming trade offers every turn
+  const totalProposedByBot = state.trades.filter((t) => t.proposerId === bot.id).length;
+  if (totalProposedByBot >= 6) return null;
 
-  for (const group of groups) {
+  const botOwnedTileIds = Object.values(state.properties)
+    .filter((p) => p.ownerId === bot.id)
+    .map((p) => p.tileId);
+
+  // Collect all color groups where bot is exactly 1 tile away from a monopoly
+  interface MissingTarget {
+    group: ColorGroup;
+    tileId: number;
+    tilePrice: number;
+    houseCost: number;
+    mortgaged: boolean;
+    ownerId: string;
+    ownerCash: number;
+    priority: number;
+  }
+
+  const targets: MissingTarget[] = [];
+  for (const group of ALL_COLOR_GROUPS) {
     const tiles = getColorGroupTiles(state.settings.mapId, group);
-    if (groupHasBuildings(state, group)) continue;
+    if (tiles.length === 0 || groupHasBuildings(state, group)) continue;
     const missing = tiles.filter((t) => state.properties[t.id]?.ownerId !== bot.id);
     if (missing.length !== 1) continue;
 
     const targetTile = missing[0]!;
-    const targetOwnerId = state.properties[targetTile.id]?.ownerId;
+    if (targetTile.type !== 'STREET') continue;
+    const targetProp = state.properties[targetTile.id];
+    const targetOwnerId = targetProp?.ownerId;
     if (!targetOwnerId || targetOwnerId === bot.id) continue;
+
     const owner = state.players[targetOwnerId];
     if (!owner || owner.isBankrupt) continue;
 
-    // Avoid spamming repeated offers for the same tile
-    const alreadyTried = state.trades.some(
+    // Don't ask for the same tile from the same player twice
+    const alreadyTriedTile = state.trades.some(
       (t) =>
         t.proposerId === bot.id &&
         t.recipientId === targetOwnerId &&
         t.requested.propertyIds.includes(targetTile.id),
     );
-    if (alreadyTried) continue;
+    if (alreadyTriedTile) continue;
 
-    const cashOffer = Math.round(targetTile.price * (bot.botDifficulty === 'EXPERT' ? 1.35 : 1.25));
-    if (bot.cash - cashOffer < profile.minCashReserve) continue;
+    // Respect a player who has already turned down 2 offers from this bot
+    const rejectionsFromOwner = state.trades.filter(
+      (t) =>
+        t.proposerId === bot.id &&
+        t.recipientId === targetOwnerId &&
+        t.status === 'REJECTED',
+    ).length;
+    if (rejectionsFromOwner >= 2) continue;
+
+    targets.push({
+      group,
+      tileId: targetTile.id,
+      tilePrice: targetTile.price,
+      houseCost: targetTile.houseCost,
+      mortgaged: Boolean(targetProp?.mortgaged),
+      ownerId: targetOwnerId,
+      ownerCash: owner.cash,
+      priority: COLOR_GROUP_PRIORITY[group],
+    });
+  }
+
+  if (targets.length === 0) return null;
+  targets.sort((a, b) => b.priority - a.priority);
+
+  // Strategy 1: Win-Win Mutual Monopoly Swap (most realistic & likely to be accepted by humans!)
+  for (const target of targets) {
+    for (const giveTileId of botOwnedTileIds) {
+      if (!canOfferTileInTrade(state, bot.id, giveTileId, target.group)) continue;
+      const giveTile = getTileById(state.settings.mapId, giveTileId);
+      if (giveTile.type !== 'STREET') continue;
+
+      const giveGroupTiles = getColorGroupTiles(state.settings.mapId, giveTile.colorGroup);
+      const ownerCountInGiveGroup = countOwnedInGroup(state, target.ownerId, giveTile.colorGroup);
+      if (ownerCountInGiveGroup !== giveGroupTiles.length - 1) continue;
+
+      const targetVal =
+        getNetTileBaseValue(state, target.tileId) * target.priority;
+      const giveVal =
+        getNetTileBaseValue(state, giveTileId) * COLOR_GROUP_PRIORITY[giveTile.colorGroup];
+      const valueDiff = roundToTen(targetVal - giveVal);
+
+      let offerCash = 0;
+      let requestCash = 0;
+      if (valueDiff > 10) {
+        const maxAffordable = roundToTen(Math.max(0, bot.cash - profile.minCashReserve));
+        if (maxAffordable < valueDiff * 0.7) continue;
+        offerCash = Math.min(valueDiff, maxAffordable);
+      } else if (valueDiff < -30) {
+        const desiredCash = Math.abs(valueDiff);
+        const ownerAffordable = roundToTen(Math.max(0, target.ownerCash - 100));
+        requestCash = Math.min(desiredCash, ownerAffordable);
+      }
+
+      return {
+        type: 'PROPOSE_TRADE',
+        recipientId: target.ownerId,
+        offered: { cash: offerCash, propertyIds: [giveTileId], jailFreeCards: 0 },
+        requested: { cash: requestCash, propertyIds: [target.tileId], jailFreeCards: 0 },
+      };
+    }
+  }
+
+  // Strategy 2: Spare Property + Cash Package Deal (saves cash while giving the other player value)
+  for (const target of targets) {
+    let bestGiveTileId: number | null = null;
+    let bestGiveRelevance = -1;
+
+    for (const giveTileId of botOwnedTileIds) {
+      if (!canOfferTileInTrade(state, bot.id, giveTileId, target.group)) continue;
+      const giveTile = getTileById(state.settings.mapId, giveTileId);
+      if (!isPurchasableTile(giveTile)) continue;
+
+      // Avoid handing away a tile worth way more than what we're requesting
+      if (giveTile.price > target.tilePrice * 1.15) continue;
+
+      let relevance = 0;
+      if (giveTile.type === 'STREET') {
+        const ownerCount = countOwnedInGroup(state, target.ownerId, giveTile.colorGroup);
+        const groupLen = getColorGroupTiles(state.settings.mapId, giveTile.colorGroup).length;
+        // Helpful starter/pair piece without handing away an unbalanced monopoly
+        if (ownerCount > 0 && ownerCount < groupLen - 1) {
+          relevance = 100 + giveTile.price;
+        } else if (ownerCount === 0) {
+          relevance = 20 + giveTile.price;
+        }
+      } else if (giveTile.type === 'TRANSIT') {
+        relevance = 60 + giveTile.price;
+      }
+
+      if (relevance > bestGiveRelevance) {
+        bestGiveRelevance = relevance;
+        bestGiveTileId = giveTileId;
+      }
+    }
+
+    if (bestGiveTileId !== null && bestGiveRelevance >= 60) {
+      const targetFairPrice = target.mortgaged
+        ? Math.round(target.tilePrice * 1.15)
+        : Math.round(target.tilePrice * 1.45);
+      const giveNetVal = getNetTileBaseValue(state, bestGiveTileId);
+      const sweetenerCash = roundToTen(Math.max(30, targetFairPrice - giveNetVal));
+
+      if (bot.cash - sweetenerCash >= profile.minCashReserve) {
+        return {
+          type: 'PROPOSE_TRADE',
+          recipientId: target.ownerId,
+          offered: { cash: sweetenerCash, propertyIds: [bestGiveTileId], jailFreeCards: 0 },
+          requested: { cash: 0, propertyIds: [target.tileId], jailFreeCards: 0 },
+        };
+      }
+    }
+  }
+
+  // Strategy 3: Smart Cash Buyout with realistic human premium & build-ready cash reserve
+  for (const target of targets) {
+    const premiumMultiplier = target.mortgaged
+      ? 1.25
+      : target.ownerCash < 220
+        ? 1.35
+        : bot.botDifficulty === 'EXPERT'
+          ? 1.5
+          : 1.42;
+
+    const cashOffer = roundToTen(target.tilePrice * premiumMultiplier);
+    const buildBuffer = Math.round(target.houseCost * 0.5);
+    if (bot.cash - cashOffer < profile.minCashReserve + buildBuffer) continue;
 
     return {
       type: 'PROPOSE_TRADE',
-      recipientId: targetOwnerId,
+      recipientId: target.ownerId,
       offered: { cash: cashOffer, propertyIds: [], jailFreeCards: 0 },
-      requested: { cash: 0, propertyIds: [targetTile.id], jailFreeCards: 0 },
+      requested: { cash: 0, propertyIds: [target.tileId], jailFreeCards: 0 },
     };
   }
 
@@ -510,7 +895,9 @@ export function decideBotAction(
         if (bot.jailFreeCards > 0) {
           return { type: 'USE_JAIL_CARD' };
         }
-        const unownedCount = Object.values(state.properties).filter((p) => p.ownerId === null).length;
+        const unownedCount = Object.values(state.properties).filter(
+          (p) => p.ownerId === null,
+        ).length;
         // Early game: escape fast to buy properties; late game: stay in jail safely if dangerous
         const wantOutFast = unownedCount > 8 || (profile.payBailEarly && state.turnNumber < 16);
         if (wantOutFast && bot.cash >= JAIL_BAIL_AMOUNT + profile.minCashReserve) {
@@ -559,7 +946,11 @@ export function decideBotAction(
       }
 
       // Smart Mortgage-During-Purchase: if short on cash for a strategic/valuable property, mortgage first
-      if (profile.allowMortgageForPurchase && state.settings.mortgageEnabled && (strategic || valuation >= tile.price)) {
+      if (
+        profile.allowMortgageForPurchase &&
+        state.settings.mortgageEnabled &&
+        (strategic || valuation >= tile.price)
+      ) {
         const eligible = getEligibleMortgageOptions(state, botId);
         const totalRaiseable = eligible.reduce((sum, opt) => sum + opt.mortgageValue, 0);
         if (bot.cash + totalRaiseable >= tile.price) {
@@ -590,7 +981,7 @@ export function decideBotAction(
         return tradeProposal;
       }
 
-            return { type: 'END_TURN' };
+      return { type: 'END_TURN' };
     }
 
     default:
