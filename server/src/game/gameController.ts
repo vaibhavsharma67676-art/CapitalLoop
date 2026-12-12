@@ -7,7 +7,6 @@ import {
   reconcileBankSupply,
   resolveAuctionTimeout,
   resolveTurnTimeout,
-  sanitizeGameState,
   type ClientToServerEvents,
   type GameAction,
   type GameState,
@@ -355,7 +354,7 @@ export class GameController {
       const serverNow = Date.now();
       this.io.to(code).emit('game:state', {
         roomCode: code,
-        gameState: sanitizeGameState(result.state, serverNow),
+        gameState: this.roomManager.sanitizeGameStateForClient(record, result.state, serverNow),
         events: result.events,
         serverNow,
       });
@@ -445,7 +444,7 @@ export class GameController {
       const serverNow = Date.now();
       this.io.to(code).emit('game:state', {
         roomCode: code,
-        gameState: sanitizeGameState(result.state, serverNow),
+        gameState: this.roomManager.sanitizeGameStateForClient(record, result.state, serverNow),
         events: result.events,
         serverNow,
       });
@@ -496,7 +495,7 @@ export class GameController {
       const serverNow = Date.now();
       this.io.to(code).emit('game:state', {
         roomCode: code,
-        gameState: sanitizeGameState(result.state, serverNow),
+        gameState: this.roomManager.sanitizeGameStateForClient(record, result.state, serverNow),
         events: result.events,
         serverNow,
       });
