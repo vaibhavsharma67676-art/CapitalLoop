@@ -39,6 +39,20 @@ export interface ChatMessage {
   teamId?: string | null;
 }
 
+export interface KickVoteState {
+  id: string;
+  targetPlayerId: string;
+  targetNickname: string;
+  initiatorPlayerId: string;
+  initiatorNickname: string;
+  eligibleVoterIds: string[];
+  yesVoterIds: string[];
+  noVoterIds: string[];
+  requiredYesVotes: number;
+  startedAt: number;
+  expiresAt: number;
+}
+
 export interface PrivateRoomSnapshot {
   roomCode: string;
   status: RoomStatus;
@@ -49,6 +63,7 @@ export interface PrivateRoomSnapshot {
   players: LobbyPlayer[];
   chat: ChatMessage[];
   gameState: ClientGameState | null;
+  activeKickVote?: KickVoteState | null;
   setupDeadlineAt?: number | null;
   serverNow: number;
   createdAt: number;
