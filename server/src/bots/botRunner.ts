@@ -11,9 +11,58 @@ export interface BotActionExecutor {
   executeBotAction: (roomCode: string, botId: string, action: GameAction) => boolean;
 }
 
+function randomDelayMs(minMs: number, maxMs: number): number {
+  return Math.floor(minMs + Math.random() * (maxMs - minMs + 1));
+}
+
+function computeHumanLikeDelayMs(state: GameState, action: GameAction): number {
+  const isFast = state.settings.gameSpeed === 'FAST';
+  const actionType: string = action.type;
+
+  let delayMs: number;
+
+  if (state.phase === 'AUCTION_ACTIVE' || actionType.includes('AUCTION') || actionType.includes('BID')) {
+    delayMs = isFast ? randomDelayMs(1100, 2200) : randomDelayMs(1600, 3400);
+  } else if (actionType.includes('ACCEPT_TRADE') || actionType.includes('REJECT_TRADE')) {
+    // Humans take a few seconds to read and evaluate an incoming trade offer
+    delayMs = isFast ? randomDelayMs(2200, 3800) : randomDelayMs(3200, 6000);
+  } else if (actionType.includes('TRADE')) {
+    // Putting together a thoughtful trade offer takes a human several seconds
+    delayMs = isFast ? randomDelayMs(1800, 3200) : randomDelayMs(2800, 5000);
+  } else if (actionType.includes('BUY') || actionType.includes('DECLINE')) {
+    delayMs = isFast ? randomDelayMs(1400, 2500) : randomDelayMs(2100, 4000);
+  } else if (actionType.includes('ROLL')) {
+    delayMs = isFast ? randomDelayMs(1000, 1900) : randomDelayMs(1400, 2800);
+  } else if (actionType === 'END_TURN') {
+    delayMs = isFast ? randomDelayMs(900, 1600) : randomDelayMs(1300, 2500);
+  } else if (
+    actionType.includes('BUILD') ||
+    actionType.includes('SELL') ||
+    actionType.includes('MORTGAGE')
+  ) {
+    delayMs = isFast ? randomDelayMs(1100, 2100) : randomDelayMs(1600, 3100);
+  } else {
+    delayMs = isFast ? randomDelayMs(1200, 2300) : randomDelayMs(1800, 3400);
+  }
+
+  // Never let a human-like thinking delay push the bot past the turn or auction deadline
+  const deadline =
+    state.phase === 'AUCTION_ACTIVE'
+      ? (state.activeAuction?.endsAt ?? null)
+      : (state.turnDeadlineAt ?? null);
+
+  if (deadline) {
+    const remainingMs = deadline - Date.now();
+    const maxSafeDelay = Math.max(450, remainingMs - 1800);
+    delayMs = Math.min(delayMs, maxSafeDelay);
+  }
+
+  return delayMs;
+}
+
 /**
  * Schedules and runs server-authoritative AI bot turns, auction bids, and trade responses
- * with natural pacing and race-condition guards.
+ * with natural human-like pacing and race-condition guards.
  */
 export class BotRunner {
   private readonly roomTimers = new Map<string, NodeJS.Timeout>();
@@ -35,20 +84,7 @@ export class BotRunner {
       return;
     }
 
-    const isFast = state.settings.gameSpeed === 'FAST';
-    const baseDelayMs =
-      state.phase === 'AUCTION_ACTIVE'
-        ? isFast
-          ? 550
-          : 900
-        : nextMove.action.type === 'ROLL_DICE'
-          ? isFast
-            ? 500
-            : 850
-          : isFast
-            ? 420
-            : 700;
-
+    const delayMs = computeHumanLikeDelayMs(state, nextMove.action);
     const scheduledVersion = state.version;
     const timer = setTimeout(() => {
       this.roomTimers.delete(code);
@@ -81,7 +117,7 @@ export class BotRunner {
           actionType: nextMove.action.type,
         });
       }
-    }, baseDelayMs);
+    }, delayMs);
 
     timer.unref();
     this.roomTimers.set(code, timer);
