@@ -1,5 +1,4 @@
 import type { ClientToServerEvents, ServerToClientEvents } from '@capitalloop/shared';
-import { sanitizeGameState } from '@capitalloop/shared';
 import type { Server, Socket } from 'socket.io';
 import type { GameController } from '../game/gameController';
 import type { MatchmakingManager } from '../rooms/matchmakingManager';
@@ -9,11 +8,13 @@ import {
   addBotSchema,
   assignTeamSchema,
   authEnvelopeSchema,
+  castKickVoteSchema,
   createRoomSchema,
   joinRoomSchema,
   kickPlayerSchema,
   removeBotSchema,
   setReadySchema,
+  startKickVoteSchema,
   toggleLockSchema,
   updateBotDifficultySchema,
   updateProfileSchema,
@@ -327,6 +328,7 @@ export function registerRoomSocketHandlers(
     ack({ ok: true, data: { isLocked: parsed.data.isLocked } });
   });
 
+  /** Direct host kick — Private Lobby only. */
   socket.on('room:kickPlayer', (rawPayload, ack) => {
     if (typeof ack !== 'function') return;
     if (!eventRateLimiter.consume(socket.id).allowed) {
@@ -363,24 +365,95 @@ export function registerRoomSocketHandlers(
     }
 
     io.to(parsed.data.roomCode).emit('room:state', result.data.snapshot);
+    ack({ ok: true, data: { kicked: true } });
+  });
 
-    // Broadcast updated gameState immediately if the kick happened mid-game (including if it ended the match)
-    const record = roomManager.getRoomRecord(parsed.data.roomCode);
-    if (record?.gameState && (record.status === 'IN_GAME' || record.status === 'FINISHED')) {
-      const serverNow = Date.now();
-      io.to(parsed.data.roomCode).emit('game:state', {
-        roomCode: parsed.data.roomCode,
-        gameState: sanitizeGameState(record.gameState, serverNow),
-        events:
-          record.gameState.phase === 'GAME_OVER' && record.gameState.winnerId
-            ? [{ type: 'GAME_FINISHED', winnerId: record.gameState.winnerId }]
-            : [],
-        serverNow,
-      });
-      gameController.syncTimersForRoom(parsed.data.roomCode);
+  /** Democratic Vote-to-Kick initiation — In-Game (Private & Play Online). */
+  socket.on('room:startKickVote', (rawPayload, ack) => {
+    if (typeof ack !== 'function') return;
+    if (!eventRateLimiter.consume(socket.id).allowed) {
+      ack({ ok: false, code: 'RATE_LIMITED', error: 'Please wait a moment.' });
+      return;
     }
 
-    ack({ ok: true, data: { kicked: true } });
+    const parsed = startKickVoteSchema.safeParse(rawPayload);
+    if (!parsed.success) {
+      ack({ ok: false, code: 'VALIDATION_ERROR', error: 'Invalid vote kick request.' });
+      return;
+    }
+
+    const result = roomManager.startKickVote(
+      parsed.data.roomCode,
+      parsed.data.playerId,
+      parsed.data.sessionToken,
+      parsed.data.targetPlayerId,
+    );
+    if (!result.ok) {
+      ack(result);
+      return;
+    }
+
+    io.to(parsed.data.roomCode).emit('room:state', result.data.snapshot);
+    ack({ ok: true, data: { voteId: result.data.voteId } });
+  });
+
+  /** Cast YES/NO vote on an active Kick Vote ballot. */
+  socket.on('room:castKickVote', (rawPayload, ack) => {
+    if (typeof ack !== 'function') return;
+    if (!eventRateLimiter.consume(socket.id).allowed) {
+      ack({ ok: false, code: 'RATE_LIMITED', error: 'Please wait a moment.' });
+      return;
+    }
+
+    const parsed = castKickVoteSchema.safeParse(rawPayload);
+    if (!parsed.success) {
+      ack({ ok: false, code: 'VALIDATION_ERROR', error: 'Invalid vote submission.' });
+      return;
+    }
+
+    const result = roomManager.castKickVote(
+      parsed.data.roomCode,
+      parsed.data.playerId,
+      parsed.data.sessionToken,
+      parsed.data.voteId,
+      parsed.data.vote,
+    );
+    if (!result.ok) {
+      ack(result);
+      return;
+    }
+
+    if (result.data.kickedSocketId) {
+      const targetSocket = io.sockets.sockets.get(result.data.kickedSocketId);
+      if (targetSocket) {
+        targetSocket.emit('room:kicked', {
+          roomCode: parsed.data.roomCode,
+          reason: 'You were removed from the match by player vote.',
+        });
+        void targetSocket.leave(parsed.data.roomCode);
+      }
+    }
+
+    io.to(parsed.data.roomCode).emit('room:state', result.data.snapshot);
+
+    if (result.data.passed) {
+      const record = roomManager.getRoomRecord(parsed.data.roomCode);
+      if (record?.gameState && (record.status === 'IN_GAME' || record.status === 'FINISHED')) {
+        const serverNow = Date.now();
+        io.to(parsed.data.roomCode).emit('game:state', {
+          roomCode: parsed.data.roomCode,
+          gameState: roomManager.sanitizeGameStateForClient(record, record.gameState, serverNow),
+          events:
+            record.gameState.phase === 'GAME_OVER' && record.gameState.winnerId
+              ? [{ type: 'GAME_FINISHED', winnerId: record.gameState.winnerId }]
+              : [],
+          serverNow,
+        });
+        gameController.syncTimersForRoom(parsed.data.roomCode);
+      }
+    }
+
+    ack({ ok: true, data: { recorded: true } });
   });
 
   // Section 17: host assigns a player to a team (TEAM mode only).
