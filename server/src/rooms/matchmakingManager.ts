@@ -1,4 +1,5 @@
 import type {
+  BotDifficulty,
   GameSpeed,
   MapId,
   MatchmakingPreferences,
@@ -6,6 +7,9 @@ import type {
   RoomSessionCredentials,
 } from '@capitalloop/shared';
 import type { RoomManager } from './roomManager';
+
+export const DEFAULT_BOT_FILL_INTERVAL_MS = 15_000;
+export const ONLINE_MATCH_BOT_DIFFICULTY: BotDifficulty = 'HARD';
 
 export interface QueueEntry {
   socketId: string;
@@ -26,6 +30,23 @@ export interface MatchFormedResult {
   hostPlayerId: string;
   hostSessionToken: string;
   assignments: Array<{ socketId: string; credentials: RoomSessionCredentials }>;
+}
+
+export interface MatchmakingHooks {
+  onQueueUpdated?: (
+    updates: Array<{ socketId: string; status: MatchmakingStatusPayload }>,
+  ) => void;
+  onMatchFormed?: (match: MatchFormedResult) => void;
+}
+
+interface MatchmakingBucket {
+  bucketKey: string;
+  mapId: MapId;
+  gameSpeed: GameSpeed;
+  targetPlayers: number;
+  humanSocketIds: string[];
+  botCount: number;
+  botTimer: NodeJS.Timeout | null;
 }
 
 export type EnqueueOutcome =
@@ -50,16 +71,23 @@ export type EnqueueOutcome =
  * Isolated public Quick Match queue.
  * - Matches players strictly by compatible (mapId, gameSpeed, targetPlayers).
  * - Never exposes or interacts with PRIVATE rooms.
- * - Prevents duplicate queue entries and handles disconnects cleanly.
+ * - Staggers HARD AI bot backfill (1 bot every 15s) when real players are scarce,
+ *   while preserving hybrid human + bot lobbies and clean disconnect/cancel cleanup.
  */
 export class MatchmakingManager {
   private readonly entriesBySocket = new Map<string, QueueEntry>();
-  private readonly buckets = new Map<string, string[]>();
+  private readonly buckets = new Map<string, MatchmakingBucket>();
+  private hooks: MatchmakingHooks = {};
 
   constructor(
     private readonly roomManager: RoomManager,
     private readonly enabled: boolean,
+    private readonly botFillIntervalMs = DEFAULT_BOT_FILL_INTERVAL_MS,
   ) {}
+
+  setHooks(hooks: MatchmakingHooks): void {
+    this.hooks = hooks;
+  }
 
   isEnabled(): boolean {
     return this.enabled;
@@ -116,58 +144,37 @@ export class MatchmakingManager {
     };
 
     this.entriesBySocket.set(input.socketId, entry);
-    const bucket = this.buckets.get(bucketKey) ?? [];
-    bucket.push(input.socketId);
-    this.buckets.set(bucketKey, bucket);
 
-    if (bucket.length >= targetPlayers) {
-      const matchedIds = bucket.splice(0, targetPlayers);
-      if (bucket.length === 0) {
-        this.buckets.delete(bucketKey);
-      }
-
-      const matchedEntries: QueueEntry[] = [];
-      for (const sid of matchedIds) {
-        const found = this.entriesBySocket.get(sid);
-        this.entriesBySocket.delete(sid);
-        if (found) matchedEntries.push(found);
-      }
-
-      const created = this.roomManager.createPublicMatchRoom({
+    let bucket = this.buckets.get(bucketKey);
+    if (!bucket) {
+      bucket = {
+        bucketKey,
         mapId: entry.mapId,
         gameSpeed: entry.gameSpeed,
-        seats: matchedEntries.map((m) => ({
-          nickname: m.nickname,
-          clientIp: m.clientIp,
-          socketId: m.socketId,
-          preferredColor: m.preferredColor,
-          preferredTokenEmoji: m.preferredTokenEmoji,
-          userId: m.userId,
-        })),
-      });
-
-      if (!created.ok) {
-        return created;
-      }
-
-      const hostAssignment = created.data.assignments[0]!;
-      return {
-        ok: true,
-        matched: true,
-        match: {
-          roomCode: created.data.roomCode,
-          hostPlayerId: hostAssignment.credentials.playerId,
-          hostSessionToken: hostAssignment.credentials.sessionToken,
-          assignments: created.data.assignments,
-        },
+        targetPlayers,
+        humanSocketIds: [],
+        botCount: 0,
+        botTimer: null,
       };
+      this.buckets.set(bucketKey, bucket);
+    }
+
+    bucket.humanSocketIds.push(input.socketId);
+    const totalCount = bucket.humanSocketIds.length + bucket.botCount;
+
+    if (totalCount >= targetPlayers) {
+      return this.finalizeBucketMatch(bucket);
+    }
+
+    if (!bucket.botTimer && this.botFillIntervalMs > 0) {
+      this.scheduleNextBot(bucket);
     }
 
     return {
       ok: true,
       matched: false,
-      status: this.buildStatusForEntry(entry, bucket.length),
-      bucketSocketIds: [...bucket],
+      status: this.buildStatusForEntry(entry, totalCount),
+      bucketSocketIds: [...bucket.humanSocketIds],
     };
   }
 
@@ -187,19 +194,20 @@ export class MatchmakingManager {
       return { removed: true, affectedSocketIds: [] };
     }
 
-    const filtered = bucket.filter((id) => id !== socketId);
-    if (filtered.length === 0) {
+    bucket.humanSocketIds = bucket.humanSocketIds.filter((id) => id !== socketId);
+    if (bucket.humanSocketIds.length === 0) {
+      this.clearBucketTimer(bucket);
       this.buckets.delete(entry.bucketKey);
       return { removed: true, affectedSocketIds: [] };
     }
 
-    this.buckets.set(entry.bucketKey, filtered);
-    const firstRemaining = this.entriesBySocket.get(filtered[0]!);
+    const totalCount = bucket.humanSocketIds.length + bucket.botCount;
+    const firstRemaining = this.entriesBySocket.get(bucket.humanSocketIds[0]!);
     return {
       removed: true,
-      affectedSocketIds: [...filtered],
+      affectedSocketIds: [...bucket.humanSocketIds],
       updatedStatus: firstRemaining
-        ? this.buildStatusForEntry(firstRemaining, filtered.length)
+        ? this.buildStatusForEntry(firstRemaining, totalCount)
         : undefined,
     };
   }
@@ -207,13 +215,141 @@ export class MatchmakingManager {
   getStatusForSocket(socketId: string): MatchmakingStatusPayload | null {
     const entry = this.entriesBySocket.get(socketId);
     if (!entry) return null;
-    const bucket = this.buckets.get(entry.bucketKey) ?? [];
-    return this.buildStatusForEntry(entry, bucket.length);
+    const bucket = this.buckets.get(entry.bucketKey);
+    const totalCount = bucket ? bucket.humanSocketIds.length + bucket.botCount : 0;
+    return this.buildStatusForEntry(entry, totalCount);
   }
 
   clearAll(): void {
+    for (const bucket of this.buckets.values()) {
+      this.clearBucketTimer(bucket);
+    }
     this.entriesBySocket.clear();
     this.buckets.clear();
+  }
+
+  private scheduleNextBot(bucket: MatchmakingBucket): void {
+    this.clearBucketTimer(bucket);
+    if (
+      this.botFillIntervalMs <= 0 ||
+      bucket.humanSocketIds.length === 0 ||
+      bucket.humanSocketIds.length + bucket.botCount >= bucket.targetPlayers
+    ) {
+      return;
+    }
+
+    bucket.botTimer = setTimeout(() => {
+      bucket.botTimer = null;
+      this.handleBotFillTick(bucket.bucketKey);
+    }, this.botFillIntervalMs);
+    bucket.botTimer.unref();
+  }
+
+  private handleBotFillTick(bucketKey: string): void {
+    const bucket = this.buckets.get(bucketKey);
+    if (!bucket) return;
+
+    // Prune any stale socket entries that are no longer queued
+    bucket.humanSocketIds = bucket.humanSocketIds.filter((sid) => this.entriesBySocket.has(sid));
+    if (bucket.humanSocketIds.length === 0) {
+      this.clearBucketTimer(bucket);
+      this.buckets.delete(bucketKey);
+      return;
+    }
+
+    bucket.botCount += 1;
+    const totalCount = bucket.humanSocketIds.length + bucket.botCount;
+
+    if (totalCount >= bucket.targetPlayers) {
+      const outcome = this.finalizeBucketMatch(bucket);
+      if (outcome.ok && outcome.matched) {
+        this.hooks.onMatchFormed?.(outcome.match);
+      }
+      return;
+    }
+
+    const updates: Array<{ socketId: string; status: MatchmakingStatusPayload }> = [];
+    for (const sid of bucket.humanSocketIds) {
+      const entry = this.entriesBySocket.get(sid);
+      if (entry) {
+        updates.push({
+          socketId: sid,
+          status: this.buildStatusForEntry(entry, totalCount),
+        });
+      }
+    }
+    if (updates.length > 0) {
+      this.hooks.onQueueUpdated?.(updates);
+    }
+
+    this.scheduleNextBot(bucket);
+  }
+
+  private finalizeBucketMatch(bucket: MatchmakingBucket): EnqueueOutcome {
+    this.clearBucketTimer(bucket);
+
+    const matchedIds = bucket.humanSocketIds.splice(0, bucket.targetPlayers);
+    const matchedEntries: QueueEntry[] = [];
+    for (const sid of matchedIds) {
+      const found = this.entriesBySocket.get(sid);
+      this.entriesBySocket.delete(sid);
+      if (found) matchedEntries.push(found);
+    }
+
+    const botsNeeded = Math.max(0, bucket.targetPlayers - matchedEntries.length);
+
+    if (bucket.humanSocketIds.length === 0) {
+      this.buckets.delete(bucket.bucketKey);
+    } else {
+      bucket.botCount = 0;
+      this.scheduleNextBot(bucket);
+    }
+
+    if (matchedEntries.length === 0) {
+      return {
+        ok: false,
+        code: 'NO_PLAYERS_IN_QUEUE',
+        error: 'No active players remained in the queue.',
+      };
+    }
+
+    const created = this.roomManager.createPublicMatchRoom({
+      mapId: bucket.mapId,
+      gameSpeed: bucket.gameSpeed,
+      seats: matchedEntries.map((m) => ({
+        nickname: m.nickname,
+        clientIp: m.clientIp,
+        socketId: m.socketId,
+        preferredColor: m.preferredColor,
+        preferredTokenEmoji: m.preferredTokenEmoji,
+        userId: m.userId,
+      })),
+      botCount: botsNeeded,
+      botDifficulty: ONLINE_MATCH_BOT_DIFFICULTY,
+    });
+
+    if (!created.ok) {
+      return created;
+    }
+
+    const hostAssignment = created.data.assignments[0]!;
+    return {
+      ok: true,
+      matched: true,
+      match: {
+        roomCode: created.data.roomCode,
+        hostPlayerId: hostAssignment.credentials.playerId,
+        hostSessionToken: hostAssignment.credentials.sessionToken,
+        assignments: created.data.assignments,
+      },
+    };
+  }
+
+  private clearBucketTimer(bucket: MatchmakingBucket): void {
+    if (bucket.botTimer) {
+      clearTimeout(bucket.botTimer);
+      bucket.botTimer = null;
+    }
   }
 
   private buildStatusForEntry(entry: QueueEntry, queueSize: number): MatchmakingStatusPayload {
