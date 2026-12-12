@@ -26,8 +26,12 @@ interface TileCenterMetric {
   safeZoneY: number;
   safeWidth: number;
   safeHeight: number;
-  minBound: number | null;
-  maxBound: number | null;
+  /** Edge of the property name closest to the token zone (grid-relative px). */
+  nameBound: number | null;
+  /** Inner edge of the 30% outer ownership strip, if present (grid-relative px). */
+  stripInner: number | null;
+  /** Outer edge of the tile (grid-relative px). */
+  outerBound: number | null;
   edge: string | null;
 }
 
@@ -102,10 +106,10 @@ function getFormationOffsetPx(
   if (metric.edge) {
     const isHorizontalEdge = metric.edge === 'top' || metric.edge === 'bottom';
     const parallelSpan = isHorizontalEdge ? metric.width : metric.height;
-    const maxSpread = Math.max(0, (parallelSpan - tokenSize) * 0.46);
+    const maxSpread = Math.max(0, (parallelSpan - tokenSize) * 0.48);
 
     if (peerCount === 2) {
-      const spread = Math.min(maxSpread, Math.max(5, tokenSize * 0.44));
+      const spread = Math.min(maxSpread, Math.max(6, tokenSize * 0.45));
       return isHorizontalEdge
         ? peerIndex === 0
           ? [-spread, 0]
@@ -115,22 +119,22 @@ function getFormationOffsetPx(
           : [0, spread];
     }
 
-    const totalSpan = Math.min(parallelSpan * 0.66, tokenSize * 1.15);
+    const totalSpan = Math.min(Math.max(0, parallelSpan - tokenSize * 0.85), tokenSize * 1.2);
     const step = (peerIndex / (peerCount - 1) - 0.5) * totalSpan;
     return isHorizontalEdge ? [step, 0] : [0, step];
   }
 
   const angle = -Math.PI / 2 + (2 * Math.PI * peerIndex) / peerCount;
-  const rx = Math.max(7, Math.min(metric.safeWidth * 0.24, 14));
-  const ry = Math.max(7, Math.min(metric.safeHeight * 0.24, 14));
+  const rx = Math.max(8, Math.min(metric.safeWidth * 0.24, 16));
+  const ry = Math.max(8, Math.min(metric.safeHeight * 0.24, 16));
   return [Math.cos(angle) * rx, Math.sin(angle) * ry];
 }
 
 /**
- * Locks tokens strictly in the exact midpoint band between the property name
- * and the 30% outer ownership color strip — never overlapping either.
+ * Keeps tokens completely clear of the property name while allowing them
+ * to gently overlap the 30% outer ownership strip so larger tokens stay readable.
  */
-function clampTokenBetweenNameAndStrip(
+function clampTokenClearOfName(
   x: number,
   y: number,
   tokenSize: number,
@@ -138,43 +142,71 @@ function clampTokenBetweenNameAndStrip(
 ): Point2D {
   const half = tokenSize / 2;
 
-  if (!metric.edge) {
+  if (!metric.edge || metric.nameBound === null || metric.outerBound === null) {
     const minX = metric.tileLeft + half + 2;
     const maxX = metric.tileLeft + metric.width - half - 2;
     const minY = metric.tileTop + half + 2;
     const maxY = metric.tileTop + metric.height - half - 2;
     return [
-      Math.max(minX, Math.min(maxX, x)),
-      Math.max(minY, Math.min(maxY, y)),
+      minX <= maxX ? Math.max(minX, Math.min(maxX, x)) : metric.tileLeft + metric.width / 2,
+      minY <= maxY ? Math.max(minY, Math.min(maxY, y)) : metric.tileTop + metric.height / 2,
     ];
   }
 
-  if (metric.edge === 'top' || metric.edge === 'bottom') {
+  const outerDepth = Math.abs(metric.outerBound - metric.nameBound);
+  const nameGap = outerDepth >= 34 ? 3 : 1.5;
+  const outerPad = outerDepth >= 34 ? 2 : 1;
+
+  if (metric.edge === 'bottom') {
     const minX = metric.tileLeft + half + 1;
     const maxX = metric.tileLeft + metric.width - half - 1;
     const clampedX =
       minX <= maxX ? Math.max(minX, Math.min(maxX, x)) : metric.tileLeft + metric.width / 2;
 
-    if (metric.minBound !== null && metric.maxBound !== null) {
-      const bandCenter = (metric.minBound + metric.maxBound) / 2;
-      return [clampedX, bandCenter];
-    }
-
-    return [clampedX, y];
+    const safeMinY = metric.nameBound + nameGap + half;
+    const safeMaxY = metric.outerBound - outerPad - half;
+    const clampedY =
+      safeMinY <= safeMaxY ? Math.max(safeMinY, Math.min(safeMaxY, y)) : safeMinY;
+    return [clampedX, clampedY];
   }
 
-  // Left & Right vertical edges
+  if (metric.edge === 'top') {
+    const minX = metric.tileLeft + half + 1;
+    const maxX = metric.tileLeft + metric.width - half - 1;
+    const clampedX =
+      minX <= maxX ? Math.max(minX, Math.min(maxX, x)) : metric.tileLeft + metric.width / 2;
+
+    const safeMinY = metric.outerBound + outerPad + half;
+    const safeMaxY = metric.nameBound - nameGap - half;
+    const clampedY =
+      safeMinY <= safeMaxY ? Math.max(safeMinY, Math.min(safeMaxY, y)) : safeMaxY;
+    return [clampedX, clampedY];
+  }
+
+  if (metric.edge === 'right') {
+    const minY = metric.tileTop + half + 1;
+    const maxY = metric.tileTop + metric.height - half - 1;
+    const clampedY =
+      minY <= maxY ? Math.max(minY, Math.min(maxY, y)) : metric.tileTop + metric.height / 2;
+
+    const safeMinX = metric.nameBound + nameGap + half;
+    const safeMaxX = metric.outerBound - outerPad - half;
+    const clampedX =
+      safeMinX <= safeMaxX ? Math.max(safeMinX, Math.min(safeMaxX, x)) : safeMinX;
+    return [clampedX, clampedY];
+  }
+
+  // Left edge
   const minY = metric.tileTop + half + 1;
   const maxY = metric.tileTop + metric.height - half - 1;
   const clampedY =
     minY <= maxY ? Math.max(minY, Math.min(maxY, y)) : metric.tileTop + metric.height / 2;
 
-  if (metric.minBound !== null && metric.maxBound !== null) {
-    const bandCenter = (metric.minBound + metric.maxBound) / 2;
-    return [bandCenter, clampedY];
-  }
-
-  return [x, clampedY];
+  const safeMinX = metric.outerBound + outerPad + half;
+  const safeMaxX = metric.nameBound - nameGap - half;
+  const clampedX =
+    safeMinX <= safeMaxX ? Math.max(safeMinX, Math.min(safeMaxX, x)) : safeMaxX;
+  return [clampedX, clampedY];
 }
 
 function samplePolyline(points: readonly Point2D[], fraction: number): Point2D {
@@ -264,47 +296,72 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
       const nameZoneEl = tileEl.querySelector<HTMLElement>('.tile-name-zone');
       const outerStripEl = tileEl.querySelector<HTMLElement>('.tile-outer-strip');
 
-      let minBound: number | null = null;
-      let maxBound: number | null = null;
+      const cx = tileLeft + rect.width / 2;
+      const cy = tileTop + rect.height / 2;
 
       if (edgeAttr) {
         const nameRect = nameZoneEl?.getBoundingClientRect();
         const stripRect = outerStripEl?.getBoundingClientRect();
 
+        let nameBound: number | null = null;
+        let stripInner: number | null = null;
+        let outerBound: number | null = null;
+        let anchorX = cx;
+        let anchorY = cy;
+
         if (edgeAttr === 'bottom') {
-          minBound = nameRect ? nameRect.bottom - gridRect.top : tileTop + rect.height * 0.34;
-          maxBound = stripRect ? stripRect.top - gridRect.top : tileTop + rect.height * 0.7;
+          nameBound = nameRect ? nameRect.bottom - gridRect.top : tileTop + rect.height * 0.34;
+          stripInner = stripRect ? stripRect.top - gridRect.top : null;
+          outerBound = tileTop + rect.height;
+          anchorY =
+            stripInner !== null
+              ? nameBound + Math.max(0, stripInner - nameBound) * 0.62
+              : (nameBound + outerBound) / 2;
         } else if (edgeAttr === 'top') {
-          minBound = stripRect ? stripRect.bottom - gridRect.top : tileTop + rect.height * 0.3;
-          maxBound = nameRect ? nameRect.top - gridRect.top : tileTop + rect.height * 0.66;
+          nameBound = nameRect ? nameRect.top - gridRect.top : tileTop + rect.height * 0.66;
+          stripInner = stripRect ? stripRect.bottom - gridRect.top : null;
+          outerBound = tileTop;
+          anchorY =
+            stripInner !== null
+              ? nameBound - Math.max(0, nameBound - stripInner) * 0.62
+              : (nameBound + outerBound) / 2;
         } else if (edgeAttr === 'right') {
-          minBound = nameRect ? nameRect.right - gridRect.left : tileLeft + rect.width * 0.34;
-          maxBound = stripRect ? stripRect.left - gridRect.left : tileLeft + rect.width * 0.7;
+          nameBound = nameRect ? nameRect.right - gridRect.left : tileLeft + rect.width * 0.34;
+          stripInner = stripRect ? stripRect.left - gridRect.left : null;
+          outerBound = tileLeft + rect.width;
+          anchorX =
+            stripInner !== null
+              ? nameBound + Math.max(0, stripInner - nameBound) * 0.62
+              : (nameBound + outerBound) / 2;
         } else if (edgeAttr === 'left') {
-          minBound = stripRect ? stripRect.right - gridRect.left : tileLeft + rect.width * 0.3;
-          maxBound = nameRect ? nameRect.left - gridRect.left : tileLeft + rect.width * 0.66;
+          nameBound = nameRect ? nameRect.left - gridRect.left : tileLeft + rect.width * 0.66;
+          stripInner = stripRect ? stripRect.right - gridRect.left : null;
+          outerBound = tileLeft;
+          anchorX =
+            stripInner !== null
+              ? nameBound - Math.max(0, nameBound - stripInner) * 0.62
+              : (nameBound + outerBound) / 2;
         }
-      }
 
-      const cx = tileLeft + rect.width / 2;
-      const cy = tileTop + rect.height / 2;
-
-      if (edgeAttr && minBound !== null && maxBound !== null && maxBound > minBound) {
-        const isHorizontal = edgeAttr === 'top' || edgeAttr === 'bottom';
-        nextMetrics[tileId] = {
-          tileLeft,
-          tileTop,
-          width: rect.width,
-          height: rect.height,
-          safeZoneX: isHorizontal ? cx : (minBound + maxBound) / 2,
-          safeZoneY: isHorizontal ? (minBound + maxBound) / 2 : cy,
-          safeWidth: isHorizontal ? rect.width * 0.88 : maxBound - minBound,
-          safeHeight: isHorizontal ? maxBound - minBound : rect.height * 0.88,
-          minBound,
-          maxBound,
-          edge: edgeAttr,
-        };
-        return;
+        if (nameBound !== null && outerBound !== null) {
+          const outerDepth = Math.abs(outerBound - nameBound);
+          const isHorizontal = edgeAttr === 'top' || edgeAttr === 'bottom';
+          nextMetrics[tileId] = {
+            tileLeft,
+            tileTop,
+            width: rect.width,
+            height: rect.height,
+            safeZoneX: anchorX,
+            safeZoneY: anchorY,
+            safeWidth: isHorizontal ? rect.width * 0.9 : outerDepth,
+            safeHeight: isHorizontal ? outerDepth : rect.height * 0.9,
+            nameBound,
+            stripInner,
+            outerBound,
+            edge: edgeAttr,
+          };
+          return;
+        }
       }
 
       if (safeZoneEl) {
@@ -319,8 +376,9 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
             safeZoneY: safeRect.top - gridRect.top + safeRect.height / 2,
             safeWidth: safeRect.width,
             safeHeight: safeRect.height,
-            minBound,
-            maxBound,
+            nameBound: null,
+            stripInner: null,
+            outerBound: null,
             edge: edgeAttr,
           };
           return;
@@ -336,8 +394,9 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         safeZoneY: cy,
         safeWidth: rect.width * 0.72,
         safeHeight: rect.height * 0.72,
-        minBound,
-        maxBound,
+        nameBound: null,
+        stripInner: null,
+        outerBound: null,
         edge: edgeAttr,
       };
     });
@@ -484,7 +543,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         layouts[player.id] = {
           targetX: 0,
           targetY: 0,
-          tokenSize: 20,
+          tokenSize: 26,
           useCompactStyle: false,
           hasMetric: false,
         };
@@ -492,30 +551,32 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
       }
 
       const tileShortAxis = Math.min(metric.width, metric.height);
-      const bandDepth =
-        metric.minBound !== null && metric.maxBound !== null && metric.maxBound > metric.minBound
-          ? metric.maxBound - metric.minBound
+      const outerDepth =
+        metric.nameBound !== null && metric.outerBound !== null
+          ? Math.abs(metric.outerBound - metric.nameBound)
           : Math.min(metric.safeWidth, metric.safeHeight);
+      const depthMargin = outerDepth >= 34 ? 5 : 2.5;
+      const maxAllowedByDepth = Math.max(15, outerDepth - depthMargin);
 
       const baseSize = metric.edge
-        ? Math.max(13, Math.min(23, tileShortAxis * 0.44, bandDepth * 0.92))
-        : Math.max(19, Math.min(28, tileShortAxis * 0.42));
+        ? Math.min(maxAllowedByDepth, Math.max(17, Math.min(34, tileShortAxis * 0.64)))
+        : Math.max(22, Math.min(36, tileShortAxis * 0.46));
 
       const tokenSize =
         peers.length > 2
-          ? Math.max(12, Math.round(baseSize * 0.8))
+          ? Math.max(15, Math.round(baseSize * 0.78))
           : peers.length === 2
-            ? Math.max(13, Math.round(baseSize * 0.9))
+            ? Math.max(16, Math.round(baseSize * 0.88))
             : Math.round(baseSize);
 
       const [dx, dy] = getFormationOffsetPx(peerIndex, peers.length, metric, tokenSize);
-      const [finalX, finalY] = clampTokenBetweenNameAndStrip(
+      const [finalX, finalY] = clampTokenClearOfName(
         metric.safeZoneX + dx,
         metric.safeZoneY + dy,
         tokenSize,
         metric,
       );
-      const useCompactStyle = peers.length > 2 || tokenSize <= 17;
+      const useCompactStyle = peers.length > 2 || tokenSize <= 20;
 
       layouts[player.id] = {
         targetX: finalX,
@@ -691,8 +752,8 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
             style={{
               left: `${baseLeft}%`,
               top: `${baseTop}%`,
-              width: 20,
-              height: 20,
+              width: 26,
+              height: 26,
             }}
             title={`${player.nickname}${player.inJail ? ' (In Prison)' : ''}`}
             aria-label={`${player.nickname} token${player.inJail ? ' in prison' : ''}`}
@@ -700,7 +761,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
             <EmojiPlayerToken
               emoji={player.tokenEmoji}
               color={player.color}
-              size={20}
+              size={26}
               isCurrent={isCurrent}
             />
           </div>
