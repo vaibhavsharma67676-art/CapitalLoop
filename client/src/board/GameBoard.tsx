@@ -27,6 +27,7 @@ interface GameBoardProps {
   onOpenBuild: () => void;
   onOpenTrade: () => void;
   onOpenMortgage: () => void;
+  onOpenBankLoan?: () => void;
 }
 
 function getEdgeForTile(tileId: number): BoardEdge {
@@ -48,6 +49,7 @@ export const GameBoard = memo(function GameBoard({
   onOpenBuild,
   onOpenTrade,
   onOpenMortgage,
+  onOpenBankLoan,
 }: GameBoardProps) {
   const boardGridRef = useRef<HTMLDivElement | null>(null);
   const map = useMemo(() => getBoardMap(gameState.settings.mapId), [gameState.settings.mapId]);
@@ -185,6 +187,7 @@ export const GameBoard = memo(function GameBoard({
                   onOpenBuild={onOpenBuild}
                   onOpenTrade={onOpenTrade}
                   onOpenMortgage={onOpenMortgage}
+                  onOpenBankLoan={onOpenBankLoan}
                 />
               </div>
             </div>
