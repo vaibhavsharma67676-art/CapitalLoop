@@ -71,6 +71,7 @@ export function calculateMaxLiquidatableCash(state: GameState, playerId: string)
   const player = state.players[playerId];
   if (!player) return 0;
 
+  const collateralTileId = player.activeLoan?.collateralTileId ?? null;
   let total = Math.max(0, player.cash);
   for (const prop of Object.values(state.properties)) {
     if (prop.ownerId !== playerId) continue;
@@ -85,7 +86,7 @@ export function calculateMaxLiquidatableCash(state: GameState, playerId: string)
       }
     }
 
-    if (!prop.mortgaged) {
+    if (!prop.mortgaged && prop.tileId !== collateralTileId) {
       total += tile.mortgageValue;
     }
   }
@@ -113,6 +114,7 @@ export function executeBankruptcyTransfer(
   debtor.bankruptOrder = bankruptCount + 1;
   debtor.inJail = false;
   debtor.jailTurns = 0;
+  debtor.activeLoan = null;
 
   // Cancel any pending trades involving the bankrupt player
   for (const trade of state.trades) {
