@@ -174,7 +174,7 @@ export function BankLoanModal({
                 ? 'Lower interest & highest borrowing limit unlocked.'
                 : rating === 'RISKY'
                   ? 'Higher interest after default. Repay a loan on time to restore Standard.'
-                  : 'Repay a loan on time to unlock VIP rates (10% Standard / $600 cap).'}
+                  : 'Repay a loan on time to unlock VIP rates (10% Standard / $700 Express cap).'}
             </span>
           </div>
           <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 700 }}>
