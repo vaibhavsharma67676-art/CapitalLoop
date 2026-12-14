@@ -72,6 +72,13 @@ export const COMMUNITY_CARDS: readonly CardDefinition[] = [
     effect: { kind: 'COLLECT_FROM_ALL', amountPerPlayer: 10 },
   },
   {
+    id: 'community-bank-audit',
+    deck: 'COMMUNITY',
+    title: 'Sudden Bank Audit',
+    description: 'Active Bank Loan holders pay a $100 audit fee. Debt-free players earn a $50 Good Credit bonus!',
+    effect: { kind: 'BANK_AUDIT' },
+  },
+  {
     id: 'community-clinic-fee',
     deck: 'COMMUNITY',
     title: 'Wellness Checkup',
