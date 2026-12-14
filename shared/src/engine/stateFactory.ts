@@ -170,6 +170,7 @@ export function createInitialGameState(input: CreateGameStateInput): GameState {
     ...input.settings,
     mapId: normalizeMapId(input.settings.mapId),
     vacationBaseReward: Math.max(0, Math.floor(input.settings.vacationBaseReward ?? 200)),
+    bankLoansEnabled: Boolean(input.settings.bankLoansEnabled),
   };
   const map = getBoardMap(normalizedSettings.mapId);
 
@@ -210,6 +211,10 @@ export function createInitialGameState(input: CreateGameStateInput): GameState {
         tradesCompleted: 0,
         timesJailed: 0,
       },
+      activeLoan: null,
+      creditRating: 'STANDARD',
+      loansTakenCount: 0,
+      loansRepaidOnTime: 0,
       consecutiveMissedTurns: 0,
       autoRemoved: false,
       teamId: teamByPlayerId[seed.id] ?? null,
