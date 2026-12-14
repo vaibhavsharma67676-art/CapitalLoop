@@ -293,6 +293,14 @@ export function SettingsPanel({
           />
 
           <ToggleSetting
+            label="Bank Loans & Credit System"
+            hint="Collateral & Express loans, credit ratings, hostile buyouts & foreclosure auctions"
+            checked={Boolean(settings.bankLoansEnabled)}
+            disabled={!editable}
+            onToggle={(val) => update({ bankLoansEnabled: val })}
+          />
+
+          <ToggleSetting
             label="Doubles Extra Turn"
             hint="Roll again on doubles"
             checked={settings.doublesExtraTurn}
