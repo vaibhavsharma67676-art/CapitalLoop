@@ -14,9 +14,9 @@ export function TermsPage({ onOpenRules }: TermsPageProps) {
       <p>
         These Terms &amp; Conditions (&ldquo;Terms&rdquo;) govern your use of CapitalLoop
         (&ldquo;the Service&rdquo;), a multiplayer strategy board game website created and
-        maintained by <strong>Vaibhav Kumar Sharma</strong>. By accessing the website, joining a
-        room, or playing any match, you agree to be bound by these Terms. If you do not agree,
-        please do not use the Service.
+        maintained by <strong>Vaibhav Kumar Sharma</strong>. By accessing{' '}
+        <code>playcapitalloop.xyz</code>, joining a room, or playing any match, you agree to be
+        bound by these Terms. If you do not agree, please do not use the Service.
       </p>
 
       <h2 id="eligibility">1. Eligibility</h2>
@@ -31,9 +31,9 @@ export function TermsPage({ onOpenRules }: TermsPageProps) {
       <p>
         You may use CapitalLoop entirely as a <strong>Guest Player</strong> by entering a nickname
         on the home screen. No account, email address, or Google Sign-In is required to access any
-        game mode, including Play Online matchmaking, private rooms, and AI bot matches. If an
-        optional Google Sign-In or other authentication method is introduced in the future, it
-        will always be <strong>optional</strong> and never block access to the Service.
+        game mode, including Play Online matchmaking, private rooms, Team Mode, and AI bot
+        matches. Creating a CapitalLoop account is strictly <strong>optional</strong> and is used
+        only to save your player profile, XP level, and server-validated leaderboard statistics.
       </p>
 
       <h2 id="acceptable-use">3. Acceptable Use</h2>
@@ -41,18 +41,20 @@ export function TermsPage({ onOpenRules }: TermsPageProps) {
       <ul>
         <li>
           Use cheats, automation scripts, exploits, or third-party tools to manipulate dice
-          outcomes, room state, matchmaking, or other players&apos; sessions.
+          outcomes, room state, matchmaking, Bank Loans, kick votes, or other players&apos;
+          sessions.
         </li>
         <li>
-          Spam, flood, or otherwise disrupt the in-room chat, trade offers, or matchmaking queues.
+          Spam, flood, or otherwise disrupt in-room chat, Team Chat, trade offers, Vote-to-Kick
+          ballots, or matchmaking queues.
         </li>
         <li>
-          Send harassment, hate speech, threats, sexual content, or malicious links through the
-          in-room chat.
+          Send harassment, hate speech, threats, sexual content, or malicious links through
+          in-room or Team Chat.
         </li>
         <li>
           Impersonate another player, the host, or the CapitalLoop brand by choosing a misleading
-          nickname.
+          nickname or username.
         </li>
         <li>
           Attempt to reverse-engineer, scrape, DDoS, or otherwise compromise the server, the
@@ -64,45 +66,52 @@ export function TermsPage({ onOpenRules }: TermsPageProps) {
         </li>
       </ul>
       <p>
-        Hosts of private rooms may kick disruptive players and lock rooms. The Service may
-        rate-limit, suspend, or block IP addresses that violate these Terms or otherwise disrupt
-        active rooms or matchmaking.
+        Hosts of private rooms may lock rooms and remove disruptive players directly in the
+        pre-game lobby. During active matches and Play Online games, players may initiate a
+        democratic <strong>Vote-to-Kick</strong> (when 3 or more active players remain). The
+        Service may rate-limit, suspend, or block IP addresses or accounts that violate these Terms
+        or disrupt active rooms or matchmaking.
       </p>
 
       <h2 id="rooms">4. Rooms, Matchmaking &amp; Bots</h2>
       <ul>
         <li>
           <strong>Private Rooms:</strong> Created by a host who receives a 5-character room code
-          and a shareable <code>/join/:code</code> link. The host can lock, kick, add bots, tune
-          house rules, and start the match. Guests join with the code or link.
+          and a shareable <code>/join/:code</code> link. The host can lock the room, kick players
+          in the lobby, add AI bots, enable optional features (such as Team Mode and Bank Loans),
+          tune house rules, and start the match. Guests join with the code or link.
         </li>
         <li>
-          <strong>Play Online:</strong> The server matches you with online players based on chosen
-          board, player count (2-4), and speed (Normal / Fast). After matching, a 45-second
-          pre-game settings popup lets everyone confirm or customize rules before start.
+          <strong>Play Online:</strong> The server matches you with players based on chosen board,
+          player count (2&ndash;4), and speed (Normal / Fast), using staggered smart AI backfill if
+          seats remain open so queues never stall empty. Once matched, players review the setup
+          screen, click Ready, and start the match manually.
         </li>
         <li>
           <strong>AI Bots:</strong> Available in Easy / Medium / Hard / Expert difficulty. Bots
-          follow the exact same rules and fair cryptographic dice as humans. You can fill empty
-          private-room seats with bots or play against bots only.
+          follow the exact same rules, fair cryptographic dice, trading rules, and Bank Loan
+          mechanics as humans. You can fill empty private-room seats with bots or play solo against
+          bots.
         </li>
       </ul>
 
       <h2 id="fair-play">5. Fair Play &amp; Server Authority</h2>
       <p>
-        CapitalLoop is server-authoritative: every dice roll, purchase, trade, mortgage, and
+        CapitalLoop is server-authoritative: every dice roll, purchase, auction bid, trade,
+        mortgage, Bank Loan, credit rating update, hostile buyout, Vote-to-Kick ballot, and
         movement is validated by the server. Dice are generated using Node.js{' '}
         <code>crypto.randomInt</code>, a cryptographically secure RNG. Clients cannot influence
         dice, inject rules, or modify other players&apos; state. Reconnecting to a room restores
         your exact seat via a hashed session token, but never reveals hidden card deck order.
       </p>
 
-      <h2 id="in-game-currency">6. Fictional In-Game Currency</h2>
+      <h2 id="in-game-currency">6. Fictional In-Game Currency &amp; Loans</h2>
       <p>
-        All money, cash balances, prices, rents, taxes, and rewards in CapitalLoop are entirely
-        fictional and exist only within a single match. CapitalLoop has <strong>no</strong>{' '}
-        real-money purchases, no in-app purchases, no premium currency, no microtransactions, and
-        no real-money prizes. Winning or losing a match has no monetary value.
+        All money, cash balances, prices, rents, taxes, bank loans, credit ratings, collateral
+        assets, buyouts, and rewards in CapitalLoop are entirely fictional and exist only within a
+        single match. CapitalLoop has <strong>no</strong> real-money purchases, no in-app
+        purchases, no premium currency, no microtransactions, and no real-money prizes. Winning or
+        losing a match has no monetary value.
       </p>
 
       <h2 id="intellectual-property">7. Intellectual Property</h2>
@@ -127,8 +136,8 @@ export function TermsPage({ onOpenRules }: TermsPageProps) {
       <p>
         You retain ownership of any chat messages and nicknames you submit. By submitting them,
         you grant CapitalLoop a non-exclusive, royalty-free, worldwide license to display them
-        inside the room you are participating in, for the duration of that room, solely to other
-        players in the same room. CapitalLoop does not archive, republish, or share chat content
+        inside the room you are participating in (or privately to your teammates in Team Chat), for
+        the duration of that room. CapitalLoop does not archive, republish, or share chat content
         outside the originating room.
       </p>
 
@@ -158,12 +167,13 @@ export function TermsPage({ onOpenRules }: TermsPageProps) {
         out of your breach of these Terms or your misuse of the Service.
       </p>
 
-      <h2 id="termination">12. Termination</h2>
+      <h2 id="termination">12. Termination &amp; Account Deletion</h2>
       <p>
         You may stop using CapitalLoop at any time by closing the browser tab or leaving a room.
-        We may restrict, suspend, or terminate access to the Service for any user who violates
-        these Terms. Because the Service does not maintain accounts, &ldquo;termination&rdquo;
-        typically means IP-level rate limiting or blocking.
+        If you created an optional account, you can permanently delete it anytime from your{' '}
+        <a href="/profile">Profile</a> page. We may restrict, suspend, or terminate access
+        (including IP-level rate limiting, blocking, or account suspension) for any user who
+        violates these Terms.
       </p>
 
       <h2 id="changes-to-terms">13. Changes to These Terms</h2>
