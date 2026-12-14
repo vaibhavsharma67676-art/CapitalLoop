@@ -26,6 +26,8 @@ interface BoardTileProps {
   mortgaged: boolean;
   ownerColor: string | null;
   ownerName: string | null;
+  isCompleteSet?: boolean;
+  isSetJustCompleted?: boolean;
   onInspect: (tileId: number) => void;
 }
 
@@ -67,6 +69,15 @@ function hexToDilutedWash(hex: string): string | undefined {
   return `linear-gradient(150deg, rgba(${r}, ${g}, ${b}, 0.14) 0%, rgba(${r}, ${g}, ${b}, 0.04) 100%)`;
 }
 
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.trim().replace(/^#/, '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return `rgba(250, 204, 21, ${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 function getTileTintGradient(tile: BoardTileData): string | undefined {
   if ('countryCode' in tile && tile.countryCode) {
     const code = tile.countryCode.trim().toUpperCase();
@@ -98,6 +109,8 @@ export const BoardTile = memo(function BoardTile({
   mortgaged,
   ownerColor,
   ownerName,
+  isCompleteSet = false,
+  isSetJustCompleted = false,
   onInspect,
 }: BoardTileProps) {
   const purchasable = isPurchasableTile(tile);
@@ -110,10 +123,18 @@ export const BoardTile = memo(function BoardTile({
   const isCommunity = tile.type === 'COMMUNITY';
   const isSpecialCentered = isChance || isCommunity || isTax;
   const hasHotel = houses >= HOTEL_LEVEL;
+  const showSetGlow = Boolean(isCompleteSet && isOwned && !mortgaged && ownerColor);
 
   const tileStyle: CSSProperties = {
     gridColumn,
     gridRow,
+    ...(showSetGlow && ownerColor
+      ? ({
+          '--set-glow-solid': ownerColor,
+          '--set-glow-soft': hexToRgba(ownerColor, 0.42),
+          '--set-glow-strong': hexToRgba(ownerColor, 0.78),
+        } as CSSProperties)
+      : {}),
   };
 
   const flagTint = getTileTintGradient(tile);
@@ -134,12 +155,11 @@ export const BoardTile = memo(function BoardTile({
 
   const tooltipText =
     isStreet
-      ? `${tile.name} (${tile.country}) — Price $${tile.price} • Base Rent $${tile.baseRent}${ownerName ? ` • Owned by ${ownerName}` : ' • Unowned'}${hasHotel ? ' • Hotel' : houses > 0 ? ` • ${houses} house${houses > 1 ? 's' : ''}` : ''}${mortgaged ? ' [MORTGAGED]' : ''}`
+      ? `${tile.name} (${tile.country}) — Price $${tile.price} • Base Rent $${tile.baseRent}${ownerName ? ` • Owned by ${ownerName}` : ' • Unowned'}${showSetGlow ? ' • FULL SET' : ''}${hasHotel ? ' • Hotel' : houses > 0 ? ` • ${houses} house${houses > 1 ? 's' : ''}` : ''}${mortgaged ? ' [MORTGAGED]' : ''}`
       : purchasable
         ? `${tile.name} — $${tile.price}${ownerName ? ` • Owned by ${ownerName}` : ' • Unowned'}${mortgaged ? ' [MORTGAGED]' : ''}`
         : tile.name;
 
-  // Round flags & transit/utility emblems stay anchored on the center border
   const renderCenterBadge = () => {
     if (isSpecialCentered) return null;
 
@@ -218,7 +238,6 @@ export const BoardTile = memo(function BoardTile({
     return null;
   };
 
-  // Treasury, Surprise, and Tax tiles show their main icon right in the middle
   const renderMiddleSpecialIcon = () => {
     if (isCommunity) {
       return (
@@ -250,7 +269,7 @@ export const BoardTile = memo(function BoardTile({
       data-tile-id={tile.id}
       data-owned={isOwned ? 'true' : 'false'}
       data-tile-edge={edge}
-      className={`board-tile tile-edge-${edge} ${isSpecialCentered ? 'tile-special-centered' : ''} ${isOwned ? 'tile-owned' : ''} ${mortgaged ? 'mortgaged' : ''}`}
+      className={`board-tile tile-edge-${edge} ${isSpecialCentered ? 'tile-special-centered' : ''} ${isOwned ? 'tile-owned' : ''} ${mortgaged ? 'mortgaged' : ''} ${showSetGlow ? 'tile-set-complete' : ''} ${showSetGlow && isSetJustCompleted ? 'tile-set-just-completed' : ''}`}
       style={tileStyle}
       onClick={() => onInspect(tile.id)}
       title={tooltipText}
