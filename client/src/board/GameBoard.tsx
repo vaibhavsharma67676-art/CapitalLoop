@@ -1,10 +1,12 @@
 import {
   getBoardMap,
+  getColorGroupTiles,
   type ClientGameState,
+  type ColorGroup,
   type CornerTile as CornerTileType,
   type GameAction,
 } from '@capitalloop/shared';
-import { memo, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import { ActionBar } from '../components/ActionBar';
 import { ActivityLog } from '../components/ActivityLog';
@@ -65,6 +67,93 @@ export const GameBoard = memo(function GameBoard({
     [gameState.turnOrder, gameState.players],
   );
 
+  // Detect completed street color sets (supports both Individual and shared Team Mode sets)
+  const completedColorGroups = useMemo(() => {
+    const completed = new Set<ColorGroup>();
+    const seenGroups = new Set<ColorGroup>();
+    const isTeamMode = gameState.settings.gameMode === 'TEAM';
+
+    for (const tile of map.tiles) {
+      if (tile.type !== 'STREET' || seenGroups.has(tile.colorGroup)) continue;
+      seenGroups.add(tile.colorGroup);
+
+      const groupTiles = getColorGroupTiles(gameState.settings.mapId, tile.colorGroup);
+      if (groupTiles.length === 0) continue;
+
+      let factionKey: string | null = null;
+      let allMatch = true;
+      for (const gt of groupTiles) {
+        const prop = gameState.properties[gt.id];
+        if (!prop?.ownerId || prop.mortgaged) {
+          allMatch = false;
+          break;
+        }
+        const owner = gameState.players[prop.ownerId];
+        if (!owner || owner.isBankrupt) {
+          allMatch = false;
+          break;
+        }
+        const key = isTeamMode && owner.teamId ? `team:${owner.teamId}` : `plr:${owner.id}`;
+        if (factionKey === null) {
+          factionKey = key;
+        } else if (factionKey !== key) {
+          allMatch = false;
+          break;
+        }
+      }
+
+      if (allMatch && factionKey !== null) {
+        completed.add(tile.colorGroup);
+      }
+    }
+    return completed;
+  }, [gameState.players, gameState.properties, gameState.settings.gameMode, gameState.settings.mapId, map.tiles]);
+
+  // Trigger a 2.5s celebratory shimmer burst whenever a color set newly completes
+  const [justCompletedGroups, setJustCompletedGroups] = useState<Set<ColorGroup>>(() => new Set());
+  const prevCompletedGroupsRef = useRef<Set<ColorGroup> | null>(null);
+  const prevRoomCodeRef = useRef<string>(gameState.roomCode);
+
+  useEffect(() => {
+    if (prevRoomCodeRef.current !== gameState.roomCode) {
+      prevRoomCodeRef.current = gameState.roomCode;
+      prevCompletedGroupsRef.current = new Set(completedColorGroups);
+      setJustCompletedGroups(new Set());
+      return;
+    }
+
+    if (prevCompletedGroupsRef.current === null) {
+      prevCompletedGroupsRef.current = new Set(completedColorGroups);
+      return;
+    }
+
+    const newlyCompleted: ColorGroup[] = [];
+    for (const grp of completedColorGroups) {
+      if (!prevCompletedGroupsRef.current.has(grp)) {
+        newlyCompleted.push(grp);
+      }
+    }
+    prevCompletedGroupsRef.current = new Set(completedColorGroups);
+
+    if (newlyCompleted.length === 0) return;
+
+    setJustCompletedGroups((prev) => {
+      const next = new Set(prev);
+      for (const g of newlyCompleted) next.add(g);
+      return next;
+    });
+
+    const timer = window.setTimeout(() => {
+      setJustCompletedGroups((prev) => {
+        const next = new Set(prev);
+        for (const g of newlyCompleted) next.delete(g);
+        return next;
+      });
+    }, 2500);
+
+    return () => window.clearTimeout(timer);
+  }, [completedColorGroups, gameState.roomCode]);
+
   const boardStyleClass =
     map.visualStyle === 'CORPORATE_EMPIRE'
       ? 'board-style-corporate'
@@ -111,6 +200,10 @@ export const GameBoard = memo(function GameBoard({
 
             const propState = gameState.properties[tile.id];
             const owner = propState?.ownerId ? gameState.players[propState.ownerId] : undefined;
+            const isCompleteSet =
+              tile.type === 'STREET' && completedColorGroups.has(tile.colorGroup);
+            const isSetJustCompleted =
+              tile.type === 'STREET' && justCompletedGroups.has(tile.colorGroup);
 
             return (
               <BoardTile
@@ -123,6 +216,8 @@ export const GameBoard = memo(function GameBoard({
                 mortgaged={propState?.mortgaged ?? false}
                 ownerColor={owner?.color ?? null}
                 ownerName={owner?.nickname ?? null}
+                isCompleteSet={isCompleteSet}
+                isSetJustCompleted={isSetJustCompleted}
                 onInspect={onInspectTile}
               />
             );
