@@ -1,5 +1,5 @@
 import type { GameDomainEvent } from './events';
-import type { GameState, TradeOfferItem } from './game';
+import type { GameState, LoanTier, TradeOfferItem } from './game';
 
 export type GameAction =
   | { type: 'ROLL_DICE' }
@@ -13,6 +13,9 @@ export type GameAction =
   | { type: 'MORTGAGE_PROPERTY'; tileId: number }
   | { type: 'UNMORTGAGE_PROPERTY'; tileId: number }
   | { type: 'SELL_PROPERTY'; tileId: number }
+  | { type: 'TAKE_LOAN'; tier: LoanTier; amount: number; collateralTileId?: number | null }
+  | { type: 'REPAY_LOAN'; amount?: number }
+  | { type: 'BUYOUT_LOAN'; targetPlayerId: string }
   | { type: 'PAY_JAIL_BAIL' }
   | { type: 'USE_JAIL_CARD' }
   | { type: 'CHOOSE_TAX_OPTION'; choice: 'FLAT' | 'PERCENT' }
