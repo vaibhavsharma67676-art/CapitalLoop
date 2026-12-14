@@ -65,6 +65,9 @@ import type {
 const AuctionModal = lazy(() =>
   import('../modals/AuctionModal').then((m) => ({ default: m.AuctionModal })),
 );
+const BankLoanModal = lazy(() =>
+  import('../modals/BankLoanModal').then((m) => ({ default: m.BankLoanModal })),
+);
 const BankruptcyModal = lazy(() =>
   import('../modals/BankruptcyModal').then((m) => ({ default: m.BankruptcyModal })),
 );
@@ -176,8 +179,11 @@ export function GameScreen({
     }
   }, [mobileTab, unreadChatCount]);
 
-  // Live countdown ticker for active Vote-to-Kick ballot
+  // Server-clock synced countdown ticker for active Vote-to-Kick ballot
   const activeKickVote = room.activeKickVote ?? null;
+  const serverClockOffsetRef = useRef<number>(room.serverNow - Date.now());
+  serverClockOffsetRef.current = room.serverNow - Date.now();
+
   useEffect(() => {
     if (!activeKickVote) {
       setVoteSecondsLeft(0);
@@ -186,7 +192,8 @@ export function GameScreen({
     }
 
     const updateRemaining = () => {
-      const left = Math.max(0, Math.ceil((activeKickVote.expiresAt - Date.now()) / 1000));
+      const approxServerNow = Date.now() + serverClockOffsetRef.current;
+      const left = Math.max(0, Math.ceil((activeKickVote.expiresAt - approxServerNow) / 1000));
       setVoteSecondsLeft(left);
     };
     updateRemaining();
@@ -318,6 +325,10 @@ export function GameScreen({
     setModal({ kind: 'MORTGAGE' });
   }, []);
 
+  const handleOpenBankLoan = useCallback(() => {
+    setModal({ kind: 'BANK_LOAN' });
+  }, []);
+
   const handleQuickTrade = useCallback((targetPlayerId: string) => {
     setModal({ kind: 'TRADE_CREATE', targetPlayerId });
   }, []);
@@ -362,6 +373,7 @@ export function GameScreen({
     gameState.phase === 'DEBT_RESOLUTION' &&
     gameState.pendingDebt?.debtorId === myPlayerId &&
     modal.kind !== 'MORTGAGE' &&
+    modal.kind !== 'BANK_LOAN' &&
     modal.kind !== 'DEED' &&
     modal.kind !== 'BUILD_ASSETS' &&
     modal.kind !== 'TRADE_CREATE' &&
@@ -698,6 +710,7 @@ export function GameScreen({
           onOpenBuild={handleOpenBuild}
           onOpenTrade={handleOpenTrade}
           onOpenMortgage={handleOpenMortgage}
+          onOpenBankLoan={handleOpenBankLoan}
         />
       </main>
 
@@ -718,6 +731,7 @@ export function GameScreen({
             onOpenBuild={handleOpenBuild}
             onOpenTrade={handleOpenTrade}
             onOpenMortgage={handleOpenMortgage}
+            onOpenBankLoan={handleOpenBankLoan}
           />
         </div>
       )}
@@ -733,6 +747,7 @@ export function GameScreen({
           hasActiveKickVote={Boolean(activeKickVote)}
           onQuickTrade={handleQuickTrade}
           onVoteKickPlayer={(targetId) => void handleStartVoteKick(targetId)}
+          onOpenBankLoan={handleOpenBankLoan}
         />
 
         <div className="panel-card trades-quick-panel">
@@ -955,6 +970,15 @@ export function GameScreen({
 
         {modal.kind === 'MORTGAGE' && (
           <MortgageModal
+            gameState={gameState}
+            myPlayerId={myPlayerId}
+            onAction={onAction}
+            onClose={() => setModal({ kind: 'NONE' })}
+          />
+        )}
+
+        {modal.kind === 'BANK_LOAN' && (
+          <BankLoanModal
             gameState={gameState}
             myPlayerId={myPlayerId}
             onAction={onAction}
