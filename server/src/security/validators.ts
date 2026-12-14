@@ -184,6 +184,7 @@ export const partialSettingsSchema = z
     gameSpeed: z.enum(['NORMAL', 'FAST']).optional(),
     doubleGoOnExactLand: z.boolean().optional(),
     collectRentInJail: z.boolean().optional(),
+    bankLoansEnabled: z.boolean().optional(),
     // CapitalLoop master update — Section 17 (team mode) & Section 15 (auto-remove).
     gameMode: z.enum(['INDIVIDUAL', 'TEAM']).optional(),
     autoRemoveMissedTurns: z
@@ -233,6 +234,20 @@ export const gameActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('MORTGAGE_PROPERTY'), tileId: tileIdSchema }),
   z.object({ type: z.literal('UNMORTGAGE_PROPERTY'), tileId: tileIdSchema }),
   z.object({ type: z.literal('SELL_PROPERTY'), tileId: tileIdSchema }),
+  z.object({
+    type: z.literal('TAKE_LOAN'),
+    tier: z.enum(['STANDARD', 'EXPRESS']),
+    amount: z.number().int().min(100).max(600),
+    collateralTileId: tileIdSchema.nullable().optional(),
+  }),
+  z.object({
+    type: z.literal('REPAY_LOAN'),
+    amount: z.number().int().min(10).max(10_000).optional(),
+  }),
+  z.object({
+    type: z.literal('BUYOUT_LOAN'),
+    targetPlayerId: z.string().min(3).max(64),
+  }),
   z.object({ type: z.literal('PAY_JAIL_BAIL') }),
   z.object({ type: z.literal('USE_JAIL_CARD') }),
   z.object({ type: z.literal('CHOOSE_TAX_OPTION'), choice: z.enum(['FLAT', 'PERCENT']) }),
