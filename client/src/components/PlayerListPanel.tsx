@@ -13,8 +13,8 @@ interface PlayerListPanelProps {
   myPlayerId: string;
   hasActiveKickVote?: boolean;
   onQuickTrade: (targetPlayerId: string) => void;
-  /** In-game democratic Vote-to-Kick (available to all active players when >= 3 remain). */
   onVoteKickPlayer?: (targetPlayerId: string) => void;
+  onOpenBankLoan?: () => void;
 }
 
 function resolveTeamInfo(gameState: ClientGameState, teamId: string | null | undefined) {
@@ -34,6 +34,7 @@ export const PlayerListPanel = memo(function PlayerListPanel({
   hasActiveKickVote = false,
   onQuickTrade,
   onVoteKickPlayer,
+  onOpenBankLoan,
 }: PlayerListPanelProps) {
   const prevCashRef = useRef<Record<string, number>>({});
   const cashDelta = useMemo(() => {
@@ -57,6 +58,7 @@ export const PlayerListPanel = memo(function PlayerListPanel({
 
   const currentPlayerId = gameState.turnOrder[gameState.currentPlayerIndex];
   const isTeamMode = gameState.settings.gameMode === 'TEAM';
+  const loansEnabled = Boolean(gameState.settings.bankLoansEnabled);
   const myTeamId = gameState.players[myPlayerId]?.teamId ?? null;
   const amAlive = Boolean(gameState.players[myPlayerId] && !gameState.players[myPlayerId]?.isBankrupt);
 
@@ -119,6 +121,15 @@ export const PlayerListPanel = memo(function PlayerListPanel({
           activePlayerCount >= 3 &&
           gameState.phase !== 'GAME_OVER';
 
+        const loan = loansEnabled ? (player.activeLoan ?? null) : null;
+        const canBuyoutThisLoan =
+          Boolean(onOpenBankLoan) &&
+          loansEnabled &&
+          amAlive &&
+          !isMe &&
+          Boolean(loan?.isDefaulted && loan.collateralTileId !== null) &&
+          gameState.phase !== 'GAME_OVER';
+
         const tradeHighlightClass = isReceivingTrade
           ? 'trade-highlight-recipient'
           : isOfferingTrade
@@ -129,13 +140,13 @@ export const PlayerListPanel = memo(function PlayerListPanel({
           <div
             key={player.id}
             className={`player-card-row ${isCurrent ? 'active-turn' : ''} ${tradeHighlightClass} ${player.isBankrupt ? 'bankrupt' : ''}`}
-            style={
-              teamInfo
-                ? { borderLeft: `3px solid ${teamInfo.color}` }
-                : undefined
-            }
+            style={{
+              ...(teamInfo ? { borderLeft: `3px solid ${teamInfo.color}` } : {}),
+              flexWrap: 'wrap',
+              rowGap: 6,
+            }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: '1 1 115px' }}>
               <span
                 className="player-avatar-dot player-avatar-emoji"
                 style={{ '--token-color': player.color } as CSSProperties}
@@ -179,10 +190,7 @@ export const PlayerListPanel = memo(function PlayerListPanel({
                 >
                   {teamInfo && (
                     <span
-                      style={{
-                        color: teamInfo.color,
-                        fontWeight: 800,
-                      }}
+                      style={{ color: teamInfo.color, fontWeight: 800 }}
                       title={isTeammate ? 'Teammate — $0 rent & shared color sets' : teamInfo.name}
                     >
                       ● {teamInfo.name}
@@ -193,6 +201,22 @@ export const PlayerListPanel = memo(function PlayerListPanel({
                     <span style={{ color: '#fb7185' }}>Bankrupt</span>
                   ) : (
                     <>
+                      {loansEnabled && player.creditRating === 'VIP' && (
+                        <span style={{ color: '#10b981', fontWeight: 800 }}>VIP</span>
+                      )}
+                      {loansEnabled && player.creditRating === 'RISKY' && (
+                        <span style={{ color: '#f87171', fontWeight: 800 }}>Risky</span>
+                      )}
+                      {loan && (
+                        <span
+                          style={{
+                            color: loan.isDefaulted ? '#ef4444' : '#fbbf24',
+                            fontWeight: 800,
+                          }}
+                        >
+                          {loan.isDefaulted ? `DEFAULT $${loan.remainingBalance}` : `Loan $${loan.remainingBalance}`}
+                        </span>
+                      )}
                       {isOfferingTrade && (
                         <span className="trade-role-tag trade-role-offering">
                           <TradeArrowsIcon size={9} /> Offering Trade
@@ -214,13 +238,32 @@ export const PlayerListPanel = memo(function PlayerListPanel({
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                flexWrap: 'wrap',
+                gap: 5,
+                marginLeft: 'auto',
+              }}
+            >
               <span
                 key={`${player.id}:${player.cash}`}
                 className={`player-cash-badge ${cashDelta[player.id] ? `cash-flash-${cashDelta[player.id]}` : ''}`}
               >
                 ${player.cash.toLocaleString()}
               </span>
+              {canBuyoutThisLoan && (
+                <button
+                  type="button"
+                  className="btn btn-warning btn-xs"
+                  onClick={onOpenBankLoan}
+                  title={`Buy out ${player.nickname}'s defaulted loan`}
+                >
+                  Buyout
+                </button>
+              )}
               {canTradeWith && (
                 <button
                   type="button"
@@ -243,7 +286,7 @@ export const PlayerListPanel = memo(function PlayerListPanel({
                       : `Start a vote to kick ${player.nickname}`
                   }
                 >
-                  {hasActiveKickVote ? 'Voting...' : 'Vote Kick'}
+                  {hasActiveKickVote ? 'Voting' : 'Vote Kick'}
                 </button>
               )}
             </div>
