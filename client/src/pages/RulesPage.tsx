@@ -23,104 +23,132 @@ export function RulesPage({
         <header className="content-page-hero">
           <h1>CapitalLoop — Complete Game Rules</h1>
           <p>
-            These rules describe the actual CapitalLoop engine. Hosts can customize most values
-            in the lobby; defaults are shown below.
+            These rules match the live CapitalLoop server engine across all three boards. Room
+            hosts can customize house rules before starting; default values are shown below.
           </p>
         </header>
 
         <article className="content-article">
           <section>
-            <h2>Turn sequence</h2>
+            <h2>Turn sequence &amp; timers</h2>
             <ol>
-              <li>Turn order is fixed after a randomized start; bankrupt players are skipped.</li>
-              <li>On your turn: roll the dice → resolve the tile you land on (buy, auction, rent, tax, card, prison, vacation) → optionally build, trade, mortgage → end your turn.</li>
-              <li>Rolling doubles grants an extra roll/turn (when enabled). Rolling three doubles in one turn sends you straight to Prison (when enabled).</li>
-              <li>A turn timer runs on the server (default <strong>180 seconds</strong>; configurable 0 = off, 30–240s). Expired turns are auto-resolved safely: auto-roll, auto-decline purchases, auto-pay flat tax, auto-acknowledge cards, auto-pay/settle debt, or auto-end the turn.</li>
+              <li>Turn order is randomized at match start and stays fixed; bankrupt players are skipped automatically.</li>
+              <li>On your turn: roll the dice &rarr; resolve the tile you land on (buy, auction, rent, tax, card, Prison, or Vacation) &rarr; optionally build, trade, mortgage, return properties, or manage Bank Loans &rarr; end your turn.</li>
+              <li>Rolling doubles grants an extra roll (when enabled). Rolling three doubles in a row sends you straight to Prison (when enabled).</li>
+              <li>A server-synced turn timer runs on every turn (default <strong>180 seconds</strong>; configurable Off or 30&ndash;240s, shortened in Fast mode). Expired turns auto-resolve safely: auto-roll, auto-decline purchases, auto-pay flat tax, auto-acknowledge cards, auto-pay/settle debt, or auto-end the turn.</li>
+              <li><strong>Auto-Remove Idle Players:</strong> Missing consecutive turns beyond the room limit (default <strong>2 missed turns</strong>; configurable Off or 1&ndash;3) automatically removes an idle player so matches never stall.</li>
             </ol>
           </section>
 
           <section>
-            <h2>Extra-time grants</h2>
+            <h2>Extra-time requests &amp; grants</h2>
             <ul>
-              <li>Any non-active player may grant the active player <strong>+15 seconds</strong>.</li>
-              <li>Each player may grant <strong>once per turn</strong>; total extensions are capped at <strong>+90 seconds per turn</strong>.</li>
-              <li>The active player cannot extend their own timer; grants are logged and synchronized to every screen.</li>
+              <li>When the turn timer is active, the current player can tap <strong>Request Extra Time</strong> if they need more time for a trade or tough decision.</li>
+              <li>Once requested, any non-active player may grant extra time (once per player per turn, up to the per-turn extension cap).</li>
+              <li>The active player cannot grant extra time to themselves, and extensions are disabled during auctions.</li>
             </ul>
           </section>
 
           <section>
             <h2>Dice &amp; movement</h2>
             <ul>
-              <li>Two six-sided dice, rolled server-side with a cryptographic RNG — clients never decide rolls.</li>
-              <li>Tokens move clockwise; passing Start pays the pass-Start bonus (default $200).</li>
-              <li>Cards can move you to specific tiles, the nearest transit/utility, relative steps, or Prison.</li>
+              <li>Two six-sided dice are rolled exclusively on the server using cryptographic randomness (<code>crypto.randomInt</code>) &mdash; clients and bots can never predict or alter rolls.</li>
+              <li>Tokens advance clockwise around the 40-tile board; passing Start pays the Pass-Start bonus (default <strong>$200</strong>; optional 2x bonus on exact Start landing).</li>
+              <li>Surprise &amp; Treasury cards can move you directly to specific cities, the nearest airport or utility, relative steps, or Prison.</li>
             </ul>
           </section>
 
           <section>
-            <h2>Property &amp; rent</h2>
+            <h2>Property, full sets &amp; rent</h2>
             <ul>
-              <li>22 streets in 8 color sets, 4 transit hubs, 2 utilities.</li>
-              <li>Unowned property: buy at the printed price, or decline → auction (when auctions are enabled; 18s base, minimum bid $1, late bids extend the clock).</li>
-              <li>Completing a color set doubles street base rent (when enabled).</li>
-              <li>Transit rent schedule: $25 / $50 / $100 / $200 for 1–4 hubs owned. Utilities: dice ×4 with one, ×10 with both.</li>
-              <li>Mortgaged properties collect no rent, and a set must be unmortgaged before you can build on it.</li>
+              <li>40 tiles total: 22 streets in 8 color sets, 4 transit hubs/airports, 2 utilities, 2 tax tiles, Surprise &amp; Treasury cards, Start, Prison, Vacation, and Go to Prison.</li>
+              <li>Unowned property: buy at the printed price, or decline to trigger a live auction (when enabled; minimum bid $1, late bids extend the clock).</li>
+              <li>Completing a full color set illuminates those tiles with a glowing set highlight and doubles base street rent on unimproved properties (when enabled).</li>
+              <li>Transit rent scales by hubs owned ($25 / $50 / $100 / $200). Utilities charge 4&times; dice roll with one utility or 10&times; with both.</li>
+              <li>Mortgaged properties collect no rent, and all properties in a set must be unmortgaged before building.</li>
             </ul>
           </section>
 
           <section>
             <h2>Building rules</h2>
             <ul>
-              <li>Build only on complete sets; houses cost the per-street house price, hotels the hotel price.</li>
-              <li>Even-building mode (optional, off by default): buildings must be distributed as evenly as possible across the set — this also governs selling order.</li>
-              <li>Direct Hotel upgrade from fewer than 4 houses is allowed when even-building is off.</li>
-              <li>Limited bank supply (default on): 32 houses and 12 hotels total. Selling a Hotel returns 4 houses to the street and requires enough house supply.</li>
-              <li>Selling refunds half the build cost and may be done repeatedly in the same visit, including during Debt Resolution.</li>
+              <li>Build on completed color sets (or shared team sets in Team Mode); houses cost the street&rsquo;s house price and hotels cost the hotel price.</li>
+              <li><strong>Even-Building Rule (default Off):</strong> When Off, you may build freely and even construct a Hotel directly. When On, houses must be built and sold evenly across the set.</li>
+              <li><strong>Limited Bank Supply (default Off):</strong> When enabled, enforces the classic 32 houses and 12 hotels bank cap.</li>
+              <li>Selling buildings refunds 50% of the build cost and can be repeated in the same visit, including during Debt Resolution.</li>
             </ul>
           </section>
 
           <section>
             <h2>Trading rules</h2>
             <ul>
-              <li>Trades can include cash, any owned property and Get Out of Prison cards (up to 3 pending outgoing offers per player).</li>
-              <li>Streets with buildings in their color group cannot be traded until the buildings are sold.</li>
-              <li>The recipient may accept, reject or counter; a counter creates a fresh offer.</li>
-              <li>Debt never blocks accepting a valid trade — a debtor may accept and then settle their debt normally.</li>
+              <li>Propose trades containing cash, unimproved properties, and Get Out of Prison Free cards. Recipients can accept, reject, or counteroffer.</li>
+              <li>Streets in a color group with active buildings cannot be traded until those buildings are sold.</li>
+              <li>Properties pledged as Bank Loan collateral are locked from trading until the loan is repaid.</li>
+              <li>Trades remain open during Debt Resolution so a debtor can negotiate cash or swaps before settling debt.</li>
             </ul>
           </section>
 
           <section>
-            <h2>Mortgages &amp; debt</h2>
+            <h2>Mortgages, property returns &amp; debt</h2>
             <ul>
-              <li>Mortgaging a property pays its mortgage value immediately; it stops earning rent and cannot be built on.</li>
-              <li>Unmortgaging costs the mortgage value plus the configured interest (default 10%).</li>
-              <li>Owing more than your cash (rent, tax, card fines) triggers Debt Resolution: sell buildings, mortgage properties, trade, pay the debt — or declare bankruptcy.</li>
+              <li>Mortgaging pays a property&rsquo;s mortgage value immediately; unmortgaging costs the mortgage value plus room interest (default <strong>10%</strong>, configurable 0&ndash;20%).</li>
+              <li>You may also return an unimproved, non-collateral property back to the Bank for a refund (full price if unmortgaged, or the remaining 50% if mortgaged).</li>
+              <li>Owing more than your current cash triggers <strong>Debt Resolution</strong>: sell buildings, mortgage or return properties, negotiate a trade, take a Bank Loan (if enabled), pay the debt, or declare bankruptcy.</li>
             </ul>
           </section>
 
           <section>
-            <h2>Taxes, Vacation pot &amp; Prison</h2>
+            <h2>Bank Loans &amp; Credit System (optional setting)</h2>
+            <p>
+              Off by default in Room Settings; hosts can toggle it On before a match starts. Each
+              player may hold <strong>1 active loan at a time</strong> and take up to{' '}
+              <strong>3 loans per match</strong>.
+            </p>
             <ul>
-              <li>Income Tax: pay a flat $200, 10% of your cash, or choose between them (default: your choice). Luxury Tax is a flat $100.</li>
-              <li>Vacation awards the configured reward (default $200). When the pot is enabled, all taxes and fines collected by the Bank accumulate and are won by the next player landing on Vacation.</li>
-              <li>Prison: pay $50 bail, use a Prison card, or roll doubles. After 3 unsuccessful turns you pay bail automatically.</li>
+              <li><strong>Standard Collateral Loan:</strong> Pledge one unmortgaged, unimproved property as collateral to borrow <strong>$100&ndash;$1,000</strong> ($600 cap if Risky). Lower flat interest (10% VIP / 15% Standard / 25% Risky) with automatic EMI deducted each time you pass Start. Collateral cannot be mortgaged, built on, returned, or traded while pledged.</li>
+              <li><strong>Emergency Express Loan:</strong> No collateral required &mdash; borrow <strong>$100&ndash;$600</strong> ($700 VIP / $400 Risky) at higher flat interest (25% VIP / 35% Standard / 45% Risky) with a strict <strong>3-turn</strong> repayment deadline. Usable even during Debt Resolution.</li>
+              <li><strong>Credit Rating (VIP / Standard / Risky):</strong> Repaying a loan on time upgrades your credit rating toward <strong>VIP</strong> for cheaper rates and higher limits; defaulting drops you to <strong>Risky</strong>.</li>
+              <li><strong>Early Payoff Discount:</strong> Paying off a loan in full within <strong>2 of your turns</strong> applies a reduced flat interest rate.</li>
+              <li><strong>Default, Hostile Buyout &amp; Foreclosure Auction:</strong> Missing a Start-pass EMI puts a Standard loan into Default for a 1-turn grace period. Any rival player may pay the remaining balance to execute a <strong>Hostile Debt Buyout</strong> and seize the collateral property immediately. If still unpaid after the grace turn, the Bank seizes the collateral and launches a <strong>Live Foreclosure Auction</strong>.</li>
+              <li><strong>Loan Event Cards:</strong> Drawing <em>Central Bank Rate Cut</em> slashes 30% off an active loan (or awards $75 if debt-free). <em>Sudden Bank Audit</em> charges a $100 audit fee to active borrowers (or pays a $50 Good Credit bonus if debt-free).</li>
             </ul>
           </section>
 
           <section>
-            <h2>Bankruptcy &amp; winning</h2>
+            <h2>Team Mode (optional setting)</h2>
             <ul>
-              <li>Declaring bankruptcy (or failing Debt Resolution) eliminates you: assets go to the creditor, or back to the Bank per the room setting.</li>
-              <li>The game ends when one solvent player remains; rankings list everyone by net worth.</li>
+              <li>Hosts can switch Game Mode from Individual to <strong>Team Mode</strong> (up to 4 balanced teams).</li>
+              <li>Teammates pay <strong>$0 rent</strong> on each other&rsquo;s properties, combine color sets to unlock building, and get a private <strong>Team Chat</strong> channel.</li>
+              <li>In Team Mode, players with an active Bank Loan cannot gift cash to teammates via trade.</li>
+              <li>The entire team wins together as soon as all remaining solvent players belong to the same team.</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>Taxes, Vacation &amp; Prison</h2>
+            <ul>
+              <li>Income Tax: pay a flat $200, 10% of net worth, or choose between them (default: player&rsquo;s choice). Luxury Tax is a flat $100.</li>
+              <li>Vacation pays the configured base reward (default <strong>$200</strong>). When Vacation Cash Pot is enabled, taxes and fines accumulate into the pot for the next player who lands on Vacation.</li>
+              <li>Prison: pay $50 bail, use a Get Out of Prison Free card, or roll doubles. After 3 failed rolls, mandatory $50 bail applies.</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>Bankruptcy, Vote-to-Kick &amp; winning</h2>
+            <ul>
+              <li><strong>Bankruptcy:</strong> Eliminated players return all properties unmortgaged to the Bank by default (or transfer assets to the creditor if the host selects Creditor mode).</li>
+              <li><strong>Lobby Kick vs. Vote-to-Kick:</strong> In a Private Room lobby, the host can remove players directly. Once a match is active (or in Play Online), direct kick is disabled &mdash; any active player can start a <strong>Vote-to-Kick</strong> when 3 or more players remain (20-second ballot, majority Yes required, anti-spam cooldowns enforced).</li>
+              <li><strong>Winning:</strong> The match ends immediately when one solvent player (or one team in Team Mode) remains, with full net-worth rankings.</li>
             </ul>
           </section>
 
           <section>
             <h2>Multiplayer fairness</h2>
             <ul>
-              <li>The server is the single source of truth: every action is validated server-side with rate limits, session tokens and phase checks.</li>
-              <li>Reconnecting restores your exact seat via a secure session token; hidden card deck order is never sent to clients or bots.</li>
-              <li>For accounts: every win, XP point and leaderboard update is written by the game server itself — clients can never report their own results.</li>
+              <li>The server is the single source of truth: every roll, timer, loan, trade, and kick vote is validated server-side with rate limits and session tokens.</li>
+              <li>Reconnecting restores your exact seat seamlessly; hidden card deck order is never sent to clients or AI bots.</li>
+              <li>For optional player accounts, wins, XP, and leaderboard updates are recorded exclusively by the server on match end.</li>
             </ul>
           </section>
 
