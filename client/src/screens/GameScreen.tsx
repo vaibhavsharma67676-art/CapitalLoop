@@ -11,6 +11,7 @@ import {
 } from '@capitalloop/shared';
 import {
   lazy,
+  memo,
   Suspense,
   useCallback,
   useEffect,
@@ -115,6 +116,157 @@ interface MobileCashPopup {
   delta: number;
 }
 
+/**
+ * Isolated memoized strip so floating +$ / -$ popup state updates never re-render GameBoard.
+ */
+const MobileCashStrip = memo(function MobileCashStrip({
+  roomCode,
+  orderedPlayers,
+  currentPlayerId,
+  myPlayerId,
+  isGameOver,
+  onOpenPlayersTab,
+}: {
+  roomCode: string;
+  orderedPlayers: PlayerGameState[];
+  currentPlayerId: string;
+  myPlayerId: string;
+  isGameOver: boolean;
+  onOpenPlayersTab: () => void;
+}) {
+  const [popupsByPlayer, setPopupsByPlayer] = useState<Record<string, MobileCashPopup[]>>({});
+  const prevCashRef = useRef<Record<string, number>>({});
+  const prevRoomRef = useRef<string>(roomCode);
+  const initRef = useRef<boolean>(false);
+  const seqRef = useRef<number>(1);
+  const timersRef = useRef<Set<number>>(new Set());
+
+  const cashSig = orderedPlayers.map((p) => `${p.id}:${p.cash}`).join('|');
+
+  useEffect(() => {
+    if (prevRoomRef.current !== roomCode) {
+      prevRoomRef.current = roomCode;
+      initRef.current = false;
+      prevCashRef.current = {};
+      setPopupsByPlayer({});
+    }
+
+    if (!initRef.current) {
+      const initial: Record<string, number> = {};
+      for (const p of orderedPlayers) initial[p.id] = p.cash;
+      prevCashRef.current = initial;
+      initRef.current = true;
+      return;
+    }
+
+    const spawned: Array<{ playerId: string; item: MobileCashPopup }> = [];
+    for (const p of orderedPlayers) {
+      const prev = prevCashRef.current[p.id];
+      if (prev !== undefined && prev !== p.cash) {
+        spawned.push({
+          playerId: p.id,
+          item: { id: seqRef.current++, delta: p.cash - prev },
+        });
+      }
+      prevCashRef.current[p.id] = p.cash;
+    }
+
+    if (spawned.length > 0) {
+      setPopupsByPlayer((prev) => {
+        const updated = { ...prev };
+        for (const { playerId, item } of spawned) {
+          const list = updated[playerId] ?? [];
+          updated[playerId] = [...list.slice(-1), item];
+        }
+        return updated;
+      });
+
+      const timerId = window.setTimeout(() => {
+        timersRef.current.delete(timerId);
+        const removeIds = new Set(spawned.map((s) => s.item.id));
+        setPopupsByPlayer((prev) => {
+          const updated: Record<string, MobileCashPopup[]> = {};
+          for (const [pid, list] of Object.entries(prev)) {
+            const kept = list.filter((it) => !removeIds.has(it.id));
+            if (kept.length > 0) updated[pid] = kept;
+          }
+          return updated;
+        });
+      }, 1200);
+      timersRef.current.add(timerId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cashSig, roomCode]);
+
+  useEffect(() => {
+    return () => {
+      for (const id of timersRef.current) {
+        window.clearTimeout(id);
+      }
+      timersRef.current.clear();
+    };
+  }, []);
+
+  if (orderedPlayers.length === 0) return null;
+
+  return (
+    <div className="mobile-cash-strip" role="region" aria-label="All players live cash">
+      {orderedPlayers.map((player) => {
+        const isTurn = player.id === currentPlayerId && !isGameOver;
+        const isSelf = player.id === myPlayerId;
+        const isLowCash = !player.isBankrupt && player.cash < 100;
+        const popups = popupsByPlayer[player.id] ?? [];
+
+        return (
+          <button
+            key={player.id}
+            type="button"
+            className={`mobile-cash-chip ${isTurn ? 'is-turn' : ''} ${isSelf ? 'is-self' : ''} ${player.isBankrupt ? 'is-bankrupt' : ''}`}
+            style={{ '--chip-color': player.color, position: 'relative', overflow: 'visible' } as CSSProperties}
+            onClick={onOpenPlayersTab}
+            title={`${player.nickname}: $${player.cash.toLocaleString()} — tap for details`}
+            aria-label={`${player.nickname}${isSelf ? ' (You)' : ''}, ${
+              player.isBankrupt ? 'Bankrupt' : `$${player.cash.toLocaleString()}`
+            }`}
+          >
+            <span className="mobile-cash-token" aria-hidden="true">
+              <TokenEmojiGlyph emoji={player.tokenEmoji} size={13} />
+            </span>
+            <span className="mobile-cash-info">
+              <span className="mobile-cash-name">
+                {isSelf ? 'You' : player.nickname}
+                {player.inJail && !player.isBankrupt ? ' 🔒' : ''}
+              </span>
+              <span
+                className={`mobile-cash-amount ${
+                  player.isBankrupt ? 'is-out' : isLowCash ? 'is-low' : ''
+                }`}
+              >
+                {player.isBankrupt ? 'OUT' : `$${player.cash.toLocaleString()}`}
+              </span>
+            </span>
+
+            {popups.length > 0 && (
+              <span className="cash-delta-anchor cash-delta-mobile" aria-hidden="true">
+                {popups.map((popup) => (
+                  <span
+                    key={popup.id}
+                    className={`cash-delta-pill ${popup.delta > 0 ? 'is-gain' : 'is-loss'}`}
+                  >
+                    {popup.delta > 0
+                      ? `+$${popup.delta.toLocaleString()}`
+                      : `-$${Math.abs(popup.delta).toLocaleString()}`}
+                  </span>
+                ))}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+});
+
 export function GameScreen({
   room,
   gameState,
@@ -145,7 +297,6 @@ export function GameScreen({
   const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
   const [voteSecondsLeft, setVoteSecondsLeft] = useState<number>(0);
   const [voteSubmitting, setVoteSubmitting] = useState<boolean>(false);
-  const [mobileCashPopups, setMobileCashPopups] = useState<Record<string, MobileCashPopup[]>>({});
 
   const mobileTabRef = useRef<MobileDrawerTab>(mobileTab);
   mobileTabRef.current = mobileTab;
@@ -154,91 +305,54 @@ export function GameScreen({
   const processedChatIdsRef = useRef<Set<string>>(
     new Set(room.chat.map((m) => m.id)),
   );
-  const prevMobileCashRef = useRef<Record<string, number>>({});
-  const mobileCashInitRef = useRef<boolean>(false);
-  const mobilePopupSeqRef = useRef<number>(1);
-  const mobilePopupTimersRef = useRef<Set<number>>(new Set());
+  const prevSoundCashRef = useRef<Record<string, number>>({});
+  const soundCashInitRef = useRef<boolean>(false);
 
-  // Track live cash changes for mobile player chips (+$200 / -$200 floating pills below each chip)
-  const mobileCashSig = gameState.turnOrder
+  // Zero-render cash change SFX tracker (fires once per transaction across desktop & mobile)
+  const cashSoundSig = gameState.turnOrder
     .map((id) => `${id}:${gameState.players[id]?.cash ?? -1}`)
     .join('|');
 
   useEffect(() => {
-    if (!mobileCashInitRef.current) {
+    if (!soundCashInitRef.current) {
       const initial: Record<string, number> = {};
       for (const id of gameState.turnOrder) {
         const p = gameState.players[id];
         if (p) initial[id] = p.cash;
       }
-      prevMobileCashRef.current = initial;
-      mobileCashInitRef.current = true;
+      prevSoundCashRef.current = initial;
+      soundCashInitRef.current = true;
       return;
     }
 
-    const spawned: Array<{ playerId: string; item: MobileCashPopup }> = [];
+    let myDelta: number | null = null;
+    let firstDelta: number | null = null;
     for (const id of gameState.turnOrder) {
       const p = gameState.players[id];
       if (!p) continue;
-      const prev = prevMobileCashRef.current[id];
+      const prev = prevSoundCashRef.current[id];
       if (prev !== undefined && prev !== p.cash) {
-        spawned.push({
-          playerId: id,
-          item: { id: mobilePopupSeqRef.current++, delta: p.cash - prev },
-        });
+        const diff = p.cash - prev;
+        if (id === myPlayerId) myDelta = diff;
+        if (firstDelta === null) firstDelta = diff;
       }
-      prevMobileCashRef.current[id] = p.cash;
+      prevSoundCashRef.current[id] = p.cash;
     }
 
-    if (spawned.length > 0) {
-      const myChange = spawned.find((s) => s.playerId === myPlayerId);
-      const primaryChange = myChange ?? spawned[0];
-      if (primaryChange) {
-        soundService.play(primaryChange.item.delta > 0 ? 'cashGain' : 'cashLoss');
-      }
-      setMobileCashPopups((prev) => {
-        const updated = { ...prev };
-        for (const { playerId, item } of spawned) {
-          const list = updated[playerId] ?? [];
-          updated[playerId] = [...list.slice(-1), item];
-        }
-        return updated;
-      });
-
-      const timerId = window.setTimeout(() => {
-        mobilePopupTimersRef.current.delete(timerId);
-        const removeIds = new Set(spawned.map((s) => s.item.id));
-        setMobileCashPopups((prev) => {
-          const updated: Record<string, MobileCashPopup[]> = {};
-          for (const [pid, list] of Object.entries(prev)) {
-            const kept = list.filter((it) => !removeIds.has(it.id));
-            if (kept.length > 0) updated[pid] = kept;
-          }
-          return updated;
-        });
-      }, 2100);
-      mobilePopupTimersRef.current.add(timerId);
+    const primaryDelta = myDelta ?? firstDelta;
+    if (primaryDelta !== null) {
+      soundService.play(primaryDelta > 0 ? 'cashGain' : 'cashLoss');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mobileCashSig, room.roomCode]);
+  }, [cashSoundSig, room.roomCode, myPlayerId]);
 
-  useEffect(() => {
-    return () => {
-      for (const id of mobilePopupTimersRef.current) {
-        window.clearTimeout(id);
-      }
-      mobilePopupTimersRef.current.clear();
-    };
-  }, []);
-
-  // Track incoming chat messages from other players: play notification sound & increment badge when not on Chat tab
+  // Track incoming chat messages from other players
   useEffect(() => {
     if (prevRoomCodeRef.current !== room.roomCode) {
       prevRoomCodeRef.current = room.roomCode;
       processedChatIdsRef.current = new Set(room.chat.map((m) => m.id));
-      mobileCashInitRef.current = false;
-      prevMobileCashRef.current = {};
-      setMobileCashPopups({});
+      soundCashInitRef.current = false;
+      prevSoundCashRef.current = {};
       setUnreadChatCount(0);
       return;
     }
@@ -257,14 +371,12 @@ export function GameScreen({
     }
   }, [room.chat, room.roomCode, myPlayerId]);
 
-  // Clear unread chat badge as soon as user opens the Chat tab
   useEffect(() => {
     if (mobileTab === 'chat' && unreadChatCount > 0) {
       setUnreadChatCount(0);
     }
   }, [mobileTab, unreadChatCount]);
 
-  // Server-clock synced countdown ticker for active Vote-to-Kick ballot
   const activeKickVote = room.activeKickVote ?? null;
   const serverClockOffsetRef = useRef<number>(room.serverNow - Date.now());
   serverClockOffsetRef.current = room.serverNow - Date.now();
@@ -420,6 +532,10 @@ export function GameScreen({
 
   const handleInspectTrade = useCallback((tradeId: string) => {
     setModal({ kind: 'TRADE_VIEW', tradeId });
+  }, []);
+
+  const handleOpenPlayersTab = useCallback(() => {
+    setMobileTab('players');
   }, []);
 
   useEffect(() => {
@@ -650,65 +766,19 @@ export function GameScreen({
         </div>
       </header>
 
-      {/* MOBILE BOARD LIVE PLAYER CASH STRIP (ALWAYS VISIBLE ON BOARD TAB) */}
-      {mobileTab === 'board' && orderedPlayers.length > 0 && (
-        <div className="mobile-cash-strip" role="region" aria-label="All players live cash">
-          {orderedPlayers.map((player) => {
-            const isTurn = player.id === currentPlayerId && gameState.phase !== 'GAME_OVER';
-            const isSelf = player.id === myPlayerId;
-            const isLowCash = !player.isBankrupt && player.cash < 100;
-            const popups = mobileCashPopups[player.id] ?? [];
-
-            return (
-              <button
-                key={player.id}
-                type="button"
-                className={`mobile-cash-chip ${isTurn ? 'is-turn' : ''} ${isSelf ? 'is-self' : ''} ${player.isBankrupt ? 'is-bankrupt' : ''}`}
-                style={{ '--chip-color': player.color, position: 'relative', overflow: 'visible' } as CSSProperties}
-                onClick={() => setMobileTab('players')}
-                title={`${player.nickname}: $${player.cash.toLocaleString()} — tap for details`}
-                aria-label={`${player.nickname}${isSelf ? ' (You)' : ''}, ${
-                  player.isBankrupt ? 'Bankrupt' : `$${player.cash.toLocaleString()}`
-                }`}
-              >
-                <span className="mobile-cash-token" aria-hidden="true">
-                  <TokenEmojiGlyph emoji={player.tokenEmoji} size={13} />
-                </span>
-                <span className="mobile-cash-info">
-                  <span className="mobile-cash-name">
-                    {isSelf ? 'You' : player.nickname}
-                    {player.inJail && !player.isBankrupt ? ' 🔒' : ''}
-                  </span>
-                  <span
-                    className={`mobile-cash-amount ${
-                      player.isBankrupt ? 'is-out' : isLowCash ? 'is-low' : ''
-                    }`}
-                  >
-                    {player.isBankrupt ? 'OUT' : `$${player.cash.toLocaleString()}`}
-                  </span>
-                </span>
-
-                {popups.length > 0 && (
-                  <span className="cash-delta-anchor cash-delta-mobile" aria-hidden="true">
-                    {popups.map((popup) => (
-                      <span
-                        key={popup.id}
-                        className={`cash-delta-pill ${popup.delta > 0 ? 'is-gain' : 'is-loss'}`}
-                      >
-                        {popup.delta > 0
-                          ? `+$${popup.delta.toLocaleString()}`
-                          : `-$${Math.abs(popup.delta).toLocaleString()}`}
-                      </span>
-                    ))}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+      {/* ISOLATED MOBILE LIVE PLAYER CASH STRIP */}
+      {mobileTab === 'board' && (
+        <MobileCashStrip
+          roomCode={room.roomCode}
+          orderedPlayers={orderedPlayers}
+          currentPlayerId={currentPlayerId}
+          myPlayerId={myPlayerId}
+          isGameOver={gameState.phase === 'GAME_OVER'}
+          onOpenPlayersTab={handleOpenPlayersTab}
+        />
       )}
 
-      {/* LEFT RAIL: Brand Bar, Room Info, Room/Team Chat */}
+      {/* LEFT RAIL */}
       <aside
         className={`game-rail rail-left ${
           mobileTab === 'chat' || mobileTab === 'log' ? 'mobile-active' : 'mobile-hidden'
@@ -996,7 +1066,7 @@ export function GameScreen({
         })}
       </nav>
 
-      {/* ESSENTIAL INTERACTIVE MODALS */}
+      {/* MODALS */}
       <Suspense fallback={<div className="modal-lazy-fallback" />}>
         {gameState.phase === 'AUCTION_ACTIVE' && gameState.activeAuction && (
           <AuctionModal
