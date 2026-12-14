@@ -110,6 +110,11 @@ interface GameScreenProps {
   onCopied: (label: string) => void;
 }
 
+interface MobileCashPopup {
+  id: number;
+  delta: number;
+}
+
 export function GameScreen({
   room,
   gameState,
@@ -140,6 +145,7 @@ export function GameScreen({
   const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
   const [voteSecondsLeft, setVoteSecondsLeft] = useState<number>(0);
   const [voteSubmitting, setVoteSubmitting] = useState<boolean>(false);
+  const [mobileCashPopups, setMobileCashPopups] = useState<Record<string, MobileCashPopup[]>>({});
 
   const mobileTabRef = useRef<MobileDrawerTab>(mobileTab);
   mobileTabRef.current = mobileTab;
@@ -148,12 +154,86 @@ export function GameScreen({
   const processedChatIdsRef = useRef<Set<string>>(
     new Set(room.chat.map((m) => m.id)),
   );
+  const prevMobileCashRef = useRef<Record<string, number>>({});
+  const mobileCashInitRef = useRef<boolean>(false);
+  const mobilePopupSeqRef = useRef<number>(1);
+  const mobilePopupTimersRef = useRef<Set<number>>(new Set());
+
+  // Track live cash changes for mobile player chips (+$200 / -$200 floating pills below each chip)
+  const mobileCashSig = gameState.turnOrder
+    .map((id) => `${id}:${gameState.players[id]?.cash ?? -1}`)
+    .join('|');
+
+  useEffect(() => {
+    if (!mobileCashInitRef.current) {
+      const initial: Record<string, number> = {};
+      for (const id of gameState.turnOrder) {
+        const p = gameState.players[id];
+        if (p) initial[id] = p.cash;
+      }
+      prevMobileCashRef.current = initial;
+      mobileCashInitRef.current = true;
+      return;
+    }
+
+    const spawned: Array<{ playerId: string; item: MobileCashPopup }> = [];
+    for (const id of gameState.turnOrder) {
+      const p = gameState.players[id];
+      if (!p) continue;
+      const prev = prevMobileCashRef.current[id];
+      if (prev !== undefined && prev !== p.cash) {
+        spawned.push({
+          playerId: id,
+          item: { id: mobilePopupSeqRef.current++, delta: p.cash - prev },
+        });
+      }
+      prevMobileCashRef.current[id] = p.cash;
+    }
+
+    if (spawned.length > 0) {
+      setMobileCashPopups((prev) => {
+        const updated = { ...prev };
+        for (const { playerId, item } of spawned) {
+          const list = updated[playerId] ?? [];
+          updated[playerId] = [...list.slice(-1), item];
+        }
+        return updated;
+      });
+
+      const timerId = window.setTimeout(() => {
+        mobilePopupTimersRef.current.delete(timerId);
+        const removeIds = new Set(spawned.map((s) => s.item.id));
+        setMobileCashPopups((prev) => {
+          const updated: Record<string, MobileCashPopup[]> = {};
+          for (const [pid, list] of Object.entries(prev)) {
+            const kept = list.filter((it) => !removeIds.has(it.id));
+            if (kept.length > 0) updated[pid] = kept;
+          }
+          return updated;
+        });
+      }, 2100);
+      mobilePopupTimersRef.current.add(timerId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mobileCashSig, room.roomCode]);
+
+  useEffect(() => {
+    return () => {
+      for (const id of mobilePopupTimersRef.current) {
+        window.clearTimeout(id);
+      }
+      mobilePopupTimersRef.current.clear();
+    };
+  }, []);
 
   // Track incoming chat messages from other players: play notification sound & increment badge when not on Chat tab
   useEffect(() => {
     if (prevRoomCodeRef.current !== room.roomCode) {
       prevRoomCodeRef.current = room.roomCode;
       processedChatIdsRef.current = new Set(room.chat.map((m) => m.id));
+      mobileCashInitRef.current = false;
+      prevMobileCashRef.current = {};
+      setMobileCashPopups({});
       setUnreadChatCount(0);
       return;
     }
@@ -572,12 +652,14 @@ export function GameScreen({
             const isTurn = player.id === currentPlayerId && gameState.phase !== 'GAME_OVER';
             const isSelf = player.id === myPlayerId;
             const isLowCash = !player.isBankrupt && player.cash < 100;
+            const popups = mobileCashPopups[player.id] ?? [];
+
             return (
               <button
                 key={player.id}
                 type="button"
                 className={`mobile-cash-chip ${isTurn ? 'is-turn' : ''} ${isSelf ? 'is-self' : ''} ${player.isBankrupt ? 'is-bankrupt' : ''}`}
-                style={{ '--chip-color': player.color } as CSSProperties}
+                style={{ '--chip-color': player.color, position: 'relative', overflow: 'visible' } as CSSProperties}
                 onClick={() => setMobileTab('players')}
                 title={`${player.nickname}: $${player.cash.toLocaleString()} — tap for details`}
                 aria-label={`${player.nickname}${isSelf ? ' (You)' : ''}, ${
@@ -600,6 +682,21 @@ export function GameScreen({
                     {player.isBankrupt ? 'OUT' : `$${player.cash.toLocaleString()}`}
                   </span>
                 </span>
+
+                {popups.length > 0 && (
+                  <span className="cash-delta-anchor cash-delta-mobile" aria-hidden="true">
+                    {popups.map((popup) => (
+                      <span
+                        key={popup.id}
+                        className={`cash-delta-pill ${popup.delta > 0 ? 'is-gain' : 'is-loss'}`}
+                      >
+                        {popup.delta > 0
+                          ? `+$${popup.delta.toLocaleString()}`
+                          : `-$${Math.abs(popup.delta).toLocaleString()}`}
+                      </span>
+                    ))}
+                  </span>
+                )}
               </button>
             );
           })}
