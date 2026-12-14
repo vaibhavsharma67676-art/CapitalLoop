@@ -191,6 +191,11 @@ export function GameScreen({
     }
 
     if (spawned.length > 0) {
+      const myChange = spawned.find((s) => s.playerId === myPlayerId);
+      const primaryChange = myChange ?? spawned[0];
+      if (primaryChange) {
+        soundService.play(primaryChange.item.delta > 0 ? 'cashGain' : 'cashLoss');
+      }
       setMobileCashPopups((prev) => {
         const updated = { ...prev };
         for (const { playerId, item } of spawned) {
