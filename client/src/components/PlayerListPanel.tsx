@@ -98,7 +98,7 @@ export const PlayerListPanel = memo(function PlayerListPanel({
         const updated = { ...prev };
         for (const { playerId, item } of spawned) {
           const list = updated[playerId] ?? [];
-          updated[playerId] = [...list.slice(-2), item];
+          updated[playerId] = [...list.slice(-1), item];
         }
         return updated;
       });
@@ -114,7 +114,7 @@ export const PlayerListPanel = memo(function PlayerListPanel({
           }
           return updated;
         });
-      }, 2100);
+      }, 1200);
       cleanupTimersRef.current.add(timerId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -368,7 +368,6 @@ export const PlayerListPanel = memo(function PlayerListPanel({
               )}
             </div>
 
-            {/* Smooth floating +$200 / -$200 cash transition pill below player box */}
             {popups.length > 0 && (
               <div className="cash-delta-anchor" aria-hidden="true">
                 {popups.map((popup) => (
