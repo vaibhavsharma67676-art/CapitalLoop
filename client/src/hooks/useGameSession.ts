@@ -266,6 +266,22 @@ export function useGameSession(): GameSessionController {
             }
             break;
 
+          case 'LOAN_TAKEN':
+            soundService.play('moneyReceive');
+            break;
+
+          case 'LOAN_REPAID':
+            soundService.play(ev.paidInFull ? 'unmortgage' : 'moneyDeduct');
+            break;
+
+          case 'LOAN_DEFAULTED':
+            soundService.play('debtEnter');
+            break;
+
+          case 'LOAN_BUYOUT':
+            soundService.play('auctionWin');
+            break;
+
           case 'CARD_DRAWN':
             scheduleSound(
               ev.card.deck === 'CHANCE' ? 'surpriseCard' : 'treasuryCard',
