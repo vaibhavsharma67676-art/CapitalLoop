@@ -1,5 +1,5 @@
 import type { CardDefinition } from './cards';
-import type { DiceRollResult } from './game';
+import type { DiceRollResult, LoanTier } from './game';
 
 export type GameDomainEvent =
   | { type: 'DICE_ROLLED'; playerId: string; roll: DiceRollResult }
@@ -15,6 +15,34 @@ export type GameDomainEvent =
   | { type: 'RENT_PAID'; fromPlayerId: string; toPlayerId: string; tileId: number; amount: number }
   | { type: 'BUILDING_CHANGED'; playerId: string; tileId: number; houses: number; delta: number }
   | { type: 'MORTGAGE_CHANGED'; playerId: string; tileId: number; mortgaged: boolean; amount: number }
+  | {
+      type: 'LOAN_TAKEN';
+      playerId: string;
+      tier: LoanTier;
+      principal: number;
+      totalOwed: number;
+      collateralTileId: number | null;
+    }
+  | {
+      type: 'LOAN_REPAID';
+      playerId: string;
+      amount: number;
+      remainingBalance: number;
+      paidInFull: boolean;
+    }
+  | {
+      type: 'LOAN_DEFAULTED';
+      playerId: string;
+      collateralTileId: number | null;
+      reason: string;
+    }
+  | {
+      type: 'LOAN_BUYOUT';
+      buyerId: string;
+      debtorId: string;
+      tileId: number;
+      amount: number;
+    }
   | { type: 'AUCTION_STARTED'; tileId: number; endsAt: number }
   | { type: 'AUCTION_BID'; playerId: string; tileId: number; amount: number; endsAt: number }
   | { type: 'AUCTION_ENDED'; tileId: number; winnerId: string | null; amount: number }
