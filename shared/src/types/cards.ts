@@ -11,7 +11,9 @@ export type CardEffect =
   | { kind: 'GET_OUT_OF_JAIL_FREE' }
   | { kind: 'REPAIRS'; perHouse: number; perHotel: number }
   | { kind: 'COLLECT_FROM_ALL'; amountPerPlayer: number }
-  | { kind: 'PAY_ALL_PLAYERS'; amountPerPlayer: number };
+  | { kind: 'PAY_ALL_PLAYERS'; amountPerPlayer: number }
+  | { kind: 'BANK_RATE_CUT' }
+  | { kind: 'BANK_AUDIT' };
 
 export interface CardDefinition {
   id: string;
