@@ -79,6 +79,13 @@ export const CHANCE_CARDS: readonly CardDefinition[] = [
     effect: { kind: 'GAIN_CASH', amount: 150 },
   },
   {
+    id: 'chance-central-bank-rate-cut',
+    deck: 'CHANCE',
+    title: 'Central Bank Rate Cut',
+    description: 'Active Bank Loan balance is slashed by 30%! Debt-free players collect a $75 dividend.',
+    effect: { kind: 'BANK_RATE_CUT' },
+  },
+  {
     id: 'chance-speeding-fine',
     deck: 'CHANCE',
     title: 'Speeding Citation',
