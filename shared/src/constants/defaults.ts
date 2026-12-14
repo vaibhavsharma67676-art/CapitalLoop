@@ -42,16 +42,16 @@ export const SETTINGS_BOUNDS = {
 } as const;
 
 export const BANK_LOAN_CONFIG = {
-  maxLoansPerMatch: 2,
+  maxLoansPerMatch: 3,
   minAmount: 100,
   amountStep: 50,
   earlyPayoffMaxTurns: 2,
   expressDurationTurns: 3,
   standardEmiRatio: 0.35,
   maxAmountByCredit: {
-    VIP: { STANDARD: 600, EXPRESS: 350 },
-    STANDARD: { STANDARD: 500, EXPRESS: 300 },
-    RISKY: { STANDARD: 300, EXPRESS: 200 },
+    VIP: { STANDARD: 1000, EXPRESS: 700 },
+    STANDARD: { STANDARD: 1000, EXPRESS: 600 },
+    RISKY: { STANDARD: 600, EXPRESS: 400 },
   },
   interestByCredit: {
     VIP: { STANDARD: 10, EXPRESS: 25 },
