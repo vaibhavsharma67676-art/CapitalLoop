@@ -237,7 +237,7 @@ export const gameActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('TAKE_LOAN'),
     tier: z.enum(['STANDARD', 'EXPRESS']),
-    amount: z.number().int().min(100).max(600),
+    amount: z.number().int().min(100).max(1000),
     collateralTileId: tileIdSchema.nullable().optional(),
   }),
   z.object({
