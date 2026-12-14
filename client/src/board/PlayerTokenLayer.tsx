@@ -26,19 +26,18 @@ interface TileCenterMetric {
   safeZoneY: number;
   safeWidth: number;
   safeHeight: number;
-  /** Edge of the property name closest to the token zone (grid-relative px). */
   nameBound: number | null;
-  /** Inner edge of the 30% outer ownership strip, if present (grid-relative px). */
   stripInner: number | null;
-  /** Outer edge of the tile (grid-relative px). */
   outerBound: number | null;
   edge: string | null;
 }
 
+type Point2D = [number, number];
+
 interface ActiveTokenAnimation {
   startX: number;
   startY: number;
-  intermediateTiles: number[];
+  intermediatePoints: Point2D[];
   toTile: number;
   startTime: number;
   duration: number;
@@ -54,7 +53,6 @@ interface PlayerLayout {
   hasMetric: boolean;
 }
 
-type Point2D = [number, number];
 type TileMetricRecord = Record<number, TileCenterMetric>;
 type TokenElRecord = Record<string, HTMLDivElement>;
 type ActiveAnimRecord = Record<string, ActiveTokenAnimation>;
@@ -66,8 +64,8 @@ const CORNER_UNITS = 1.58;
 const TOTAL_GRID_UNITS = CORNER_UNITS + 9 + CORNER_UNITS; // 12.16
 const MAX_NORMAL_DICE_STEPS = 12;
 
-function easeInOutSine(t: number): number {
-  return -(Math.cos(Math.PI * t) - 1) / 2;
+function easeInOutQuad(t: number): number {
+  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 }
 
 function trackCenterPercent(trackIndexZeroBased: number): number {
@@ -130,10 +128,6 @@ function getFormationOffsetPx(
   return [Math.cos(angle) * rx, Math.sin(angle) * ry];
 }
 
-/**
- * Keeps tokens completely clear of the property name while allowing them
- * to gently overlap the 30% outer ownership strip so larger tokens stay readable.
- */
 function clampTokenClearOfName(
   x: number,
   y: number,
@@ -196,7 +190,6 @@ function clampTokenClearOfName(
     return [clampedX, clampedY];
   }
 
-  // Left edge
   const minY = metric.tileTop + half + 1;
   const maxY = metric.tileTop + metric.height - half - 1;
   const clampedY =
@@ -209,44 +202,51 @@ function clampTokenClearOfName(
   return [clampedX, clampedY];
 }
 
-function samplePolyline(points: readonly Point2D[], fraction: number): Point2D {
-  const first = points[0];
-  const last = points[points.length - 1];
-  if (!first || !last) return [0, 0];
-  if (points.length === 1 || fraction <= 0) return [first[0], first[1]];
-  if (fraction >= 1) return [last[0], last[1]];
+/** Zero-allocation polyline sampler for stutter-free 60/120 FPS token gliding. */
+function samplePath(
+  startX: number,
+  startY: number,
+  mids: readonly Point2D[],
+  endX: number,
+  endY: number,
+  fraction: number,
+): Point2D {
+  if (fraction <= 0) return [startX, startY];
+  if (fraction >= 1) return [endX, endY];
 
-  const segLengths: number[] = [];
+  const segCount = mids.length + 1;
   let totalLength = 0;
+  let px = startX;
+  let py = startY;
 
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const a = points[i];
-    const b = points[i + 1];
-    if (!a || !b) continue;
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    segLengths.push(len);
-    totalLength += len;
+  for (let i = 0; i < segCount; i += 1) {
+    const nx = i < mids.length ? mids[i]![0] : endX;
+    const ny = i < mids.length ? mids[i]![1] : endY;
+    totalLength += Math.hypot(nx - px, ny - py);
+    px = nx;
+    py = ny;
   }
 
-  if (totalLength < 0.01) {
-    return [last[0], last[1]];
-  }
+  if (totalLength < 0.01) return [endX, endY];
 
   let remaining = fraction * totalLength;
-  for (let i = 0; i < segLengths.length; i += 1) {
-    const segLen = segLengths[i] ?? 0;
-    const a = points[i];
-    const b = points[i + 1];
-    if (!a || !b) continue;
+  px = startX;
+  py = startY;
 
-    if (remaining <= segLen || i === segLengths.length - 1) {
+  for (let i = 0; i < segCount; i += 1) {
+    const nx = i < mids.length ? mids[i]![0] : endX;
+    const ny = i < mids.length ? mids[i]![1] : endY;
+    const segLen = Math.hypot(nx - px, ny - py);
+    if (remaining <= segLen || i === segCount - 1) {
       const localT = segLen > 0.001 ? Math.min(1, Math.max(0, remaining / segLen)) : 1;
-      return [a[0] + (b[0] - a[0]) * localT, a[1] + (b[1] - a[1]) * localT];
+      return [px + (nx - px) * localT, py + (ny - py) * localT];
     }
     remaining -= segLen;
+    px = nx;
+    py = ny;
   }
 
-  return [last[0], last[1]];
+  return [endX, endY];
 }
 
 export const PlayerTokenLayer = memo(function PlayerTokenLayer({
@@ -264,6 +264,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
   const lastVisualPosRef = useRef<VisualPointRecord>({});
   const latestTargetsRef = useRef<VisualPointRecord>({});
   const rafLoopIdRef = useRef<number | null>(null);
+  const lastMeasuredSizeRef = useRef<string>('');
 
   const reducedMotionRef = useRef<boolean>(
     typeof window !== 'undefined' &&
@@ -271,12 +272,16 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
 
-  const measureTiles = useCallback(() => {
+  const measureTiles = useCallback((force = false) => {
     const gridEl = boardGridRef.current;
     if (!gridEl) return;
 
     const gridRect = gridEl.getBoundingClientRect();
     if (gridRect.width === 0 || gridRect.height === 0) return;
+
+    const sizeKey = `${Math.round(gridRect.width)}x${Math.round(gridRect.height)}`;
+    if (!force && lastMeasuredSizeRef.current === sizeKey) return;
+    lastMeasuredSizeRef.current = sizeKey;
 
     const nextMetrics: TileMetricRecord = {};
     const tileNodes = gridEl.querySelectorAll<HTMLElement>('[data-tile-id]');
@@ -405,7 +410,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
   }, [boardGridRef]);
 
   useLayoutEffect(() => {
-    measureTiles();
+    measureTiles(true);
   }, [measureTiles]);
 
   useEffect(() => {
@@ -415,7 +420,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     let rafId = 0;
     const scheduleMeasure = () => {
       window.cancelAnimationFrame(rafId);
-      rafId = window.requestAnimationFrame(measureTiles);
+      rafId = window.requestAnimationFrame(() => measureTiles(false));
     };
 
     const observer = new ResizeObserver(scheduleMeasure);
@@ -426,7 +431,10 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     let cancelled = false;
     if (typeof document !== 'undefined' && 'fonts' in document && document.fonts?.ready) {
       void document.fonts.ready.then(() => {
-        if (!cancelled) scheduleMeasure();
+        if (!cancelled) {
+          window.cancelAnimationFrame(rafId);
+          rafId = window.requestAnimationFrame(() => measureTiles(true));
+        }
       });
     }
 
@@ -439,71 +447,67 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     };
   }, [boardGridRef, measureTiles]);
 
-  // Continuous 60/120 FPS requestAnimationFrame glide loop
+  // Ultra-lean, transform-only RAF glide loop
   const ensureRafLoop = useCallback(() => {
     if (rafLoopIdRef.current !== null) return;
 
     const tick = (now: number) => {
       const anims = activeAnimsRef.current;
       const centers = tileCentersRef.current;
-      const finishedIds: string[] = [];
+      let hasActive = false;
 
-      for (const [playerId, anim] of Object.entries(anims)) {
+      for (const playerId in anims) {
+        const anim = anims[playerId];
+        if (!anim) continue;
+
         const el = tokenElRefs.current[playerId];
         const destMetric = centers[anim.toTile];
-        const endPt: Point2D | null =
+        const endPt =
           latestTargetsRef.current[playerId] ??
-          (destMetric ? [destMetric.safeZoneX, destMetric.safeZoneY] : null);
+          (destMetric ? ([destMetric.safeZoneX, destMetric.safeZoneY] as Point2D) : null);
 
         if (!endPt) {
-          finishedIds.push(playerId);
+          delete anims[playerId];
           continue;
         }
 
         const rawT =
           anim.duration > 0 ? Math.min(1, Math.max(0, (now - anim.startTime) / anim.duration)) : 1;
-        const easedT = easeInOutSine(rawT);
+        const easedT = easeInOutQuad(rawT);
 
-        const waypoints: Point2D[] = [[anim.startX, anim.startY]];
-        for (const tileId of anim.intermediateTiles) {
-          const m = centers[tileId];
-          if (m) {
-            waypoints.push([m.safeZoneX, m.safeZoneY]);
-          }
-        }
-        waypoints.push(endPt);
+        const [x, y] =
+          rawT >= 1
+            ? endPt
+            : samplePath(
+                anim.startX,
+                anim.startY,
+                anim.intermediatePoints,
+                endPt[0],
+                endPt[1],
+                easedT,
+              );
 
-        const [x, y] = rawT >= 1 ? endPt : samplePolyline(waypoints, easedT);
         anim.currentX = x;
         anim.currentY = y;
         lastVisualPosRef.current[playerId] = [x, y];
 
         if (el) {
-          el.style.transition = 'none';
-          el.style.zIndex = '24';
           el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
         }
 
         if (rawT >= 1) {
-          finishedIds.push(playerId);
+          delete anims[playerId];
+          if (el) {
+            el.classList.remove('is-moving');
+            el.style.transition = '';
+            el.style.zIndex = '';
+          }
+        } else {
+          hasActive = true;
         }
       }
 
-      for (const id of finishedIds) {
-        delete anims[id];
-        const el = tokenElRefs.current[id];
-        if (el) {
-          el.classList.remove('is-moving');
-          window.requestAnimationFrame(() => {
-            if (!activeAnimsRef.current[id]) {
-              el.style.transition = '';
-              el.style.zIndex = '';
-            }
-          });
-        }
-      }
-
-      if (Object.keys(anims).length > 0) {
+      if (hasActive) {
         rafLoopIdRef.current = window.requestAnimationFrame(tick);
       } else {
         rafLoopIdRef.current = null;
@@ -590,7 +594,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     return { activePlayers: active, playerLayouts: layouts };
   }, [players, tileCenters]);
 
-  // Synchronously launch continuous path glides BEFORE browser paint (zero 1-frame flash)
+  // Launch fast, crisp path glides synchronously before paint
   useLayoutEffect(() => {
     const activeIdLookup: Record<string, true> = {};
     for (const p of activePlayers) {
@@ -647,24 +651,28 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
       const forwardSteps = (player.position - prevTile + 40) % 40;
       const shouldDirectJump = player.inJail || forwardSteps > MAX_NORMAL_DICE_STEPS;
 
-      const intermediateTiles: number[] = [];
+      const intermediatePoints: Point2D[] = [];
       if (!shouldDirectJump && forwardSteps > 1) {
-        if (existingAnim) {
-          intermediateTiles.push(prevTile);
+        if (existingAnim && prevMetric) {
+          intermediatePoints.push([prevMetric.safeZoneX, prevMetric.safeZoneY]);
         }
         for (let step = 1; step < forwardSteps; step += 1) {
-          intermediateTiles.push((prevTile + step) % 40);
+          const midMetric = tileCenters[(prevTile + step) % 40];
+          if (midMetric) {
+            intermediatePoints.push([midMetric.safeZoneX, midMetric.safeZoneY]);
+          }
         }
       }
 
+      // Snappy ~2x faster durations for responsive gameplay
       const duration = shouldDirectJump
-        ? 320
-        : Math.min(900, Math.max(220, 155 + forwardSteps * 62));
+        ? 190
+        : Math.min(460, Math.max(130, 85 + forwardSteps * 30));
 
       activeAnimsRef.current[player.id] = {
         startX,
         startY,
-        intermediateTiles,
+        intermediatePoints,
         toTile: player.position,
         startTime: now,
         duration,
