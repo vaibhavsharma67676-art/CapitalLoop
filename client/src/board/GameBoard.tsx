@@ -13,6 +13,7 @@ import { ActivityLog } from '../components/ActivityLog';
 import { DiceRoller } from '../components/DiceRoller';
 import { GrantExtraTimeButton } from '../components/GrantExtraTimeButton';
 import { TurnTimerPill } from '../components/TurnTimerPill';
+import { soundService } from '../services/soundService';
 import { BoardTile, type BoardEdge } from './BoardTile';
 import { CornerTile } from './CornerTile';
 import { getTileGridCoords, PlayerTokenLayer } from './PlayerTokenLayer';
@@ -109,7 +110,7 @@ export const GameBoard = memo(function GameBoard({
     return completed;
   }, [gameState.players, gameState.properties, gameState.settings.gameMode, gameState.settings.mapId, map.tiles]);
 
-  // Trigger a 2.5s celebratory shimmer burst whenever a color set newly completes
+  // Trigger 2.5s celebratory shimmer burst + chime whenever a color set newly completes
   const [justCompletedGroups, setJustCompletedGroups] = useState<Set<ColorGroup>>(() => new Set());
   const prevCompletedGroupsRef = useRef<Set<ColorGroup> | null>(null);
   const prevRoomCodeRef = useRef<string>(gameState.roomCode);
@@ -136,6 +137,8 @@ export const GameBoard = memo(function GameBoard({
     prevCompletedGroupsRef.current = new Set(completedColorGroups);
 
     if (newlyCompleted.length === 0) return;
+
+    soundService.play('setComplete');
 
     setJustCompletedGroups((prev) => {
       const next = new Set(prev);
