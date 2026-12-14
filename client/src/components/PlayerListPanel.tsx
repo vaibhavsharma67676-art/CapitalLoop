@@ -3,7 +3,7 @@ import {
   TEAM_COLOR_PRESETS,
   type ClientGameState,
 } from '@capitalloop/shared';
-import { memo, useMemo, useRef, type CSSProperties } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { CrownIcon, RobotIcon, TradeArrowsIcon } from '../assets/icons';
 import { TokenEmojiGlyph } from '../assets/tokenShapes';
 
@@ -15,6 +15,11 @@ interface PlayerListPanelProps {
   onQuickTrade: (targetPlayerId: string) => void;
   onVoteKickPlayer?: (targetPlayerId: string) => void;
   onOpenBankLoan?: () => void;
+}
+
+interface CashPopupItem {
+  id: number;
+  delta: number;
 }
 
 function resolveTeamInfo(gameState: ClientGameState, teamId: string | null | undefined) {
@@ -37,24 +42,92 @@ export const PlayerListPanel = memo(function PlayerListPanel({
   onOpenBankLoan,
 }: PlayerListPanelProps) {
   const prevCashRef = useRef<Record<string, number>>({});
-  const cashDelta = useMemo(() => {
-    const deltas: Record<string, 'up' | 'down'> = {};
-    for (const playerId of gameState.turnOrder) {
-      const player = gameState.players[playerId];
-      if (!player) continue;
-      const prev = prevCashRef.current[playerId];
-      if (prev !== undefined && prev !== player.cash) {
-        deltas[playerId] = player.cash > prev ? 'up' : 'down';
-      }
-      prevCashRef.current[playerId] = player.cash;
+  const prevRoomRef = useRef<string>(gameState.roomCode);
+  const initializedRef = useRef<boolean>(false);
+  const nextPopupIdRef = useRef<number>(1);
+  const cleanupTimersRef = useRef<Set<number>>(new Set());
+
+  const [cashDelta, setCashDelta] = useState<Record<string, 'up' | 'down'>>({});
+  const [cashPopups, setCashPopups] = useState<Record<string, CashPopupItem[]>>({});
+
+  const cashSig = gameState.turnOrder
+    .map((id) => `${id}:${gameState.players[id]?.cash ?? -1}`)
+    .join('|');
+
+  useEffect(() => {
+    if (prevRoomRef.current !== gameState.roomCode) {
+      prevRoomRef.current = gameState.roomCode;
+      initializedRef.current = false;
+      prevCashRef.current = {};
+      setCashDelta({});
+      setCashPopups({});
     }
-    return deltas;
+
+    if (!initializedRef.current) {
+      const initial: Record<string, number> = {};
+      for (const id of gameState.turnOrder) {
+        const p = gameState.players[id];
+        if (p) initial[id] = p.cash;
+      }
+      prevCashRef.current = initial;
+      initializedRef.current = true;
+      return;
+    }
+
+    const nextDeltas: Record<string, 'up' | 'down'> = {};
+    const spawned: Array<{ playerId: string; item: CashPopupItem }> = [];
+
+    for (const id of gameState.turnOrder) {
+      const p = gameState.players[id];
+      if (!p) continue;
+      const prev = prevCashRef.current[id];
+      if (prev !== undefined && prev !== p.cash) {
+        const diff = p.cash - prev;
+        nextDeltas[id] = diff > 0 ? 'up' : 'down';
+        spawned.push({
+          playerId: id,
+          item: { id: nextPopupIdRef.current++, delta: diff },
+        });
+      }
+      prevCashRef.current[id] = p.cash;
+    }
+
+    if (spawned.length > 0) {
+      setCashDelta(nextDeltas);
+      setCashPopups((prev) => {
+        const updated = { ...prev };
+        for (const { playerId, item } of spawned) {
+          const list = updated[playerId] ?? [];
+          updated[playerId] = [...list.slice(-2), item];
+        }
+        return updated;
+      });
+
+      const timerId = window.setTimeout(() => {
+        cleanupTimersRef.current.delete(timerId);
+        const removeIds = new Set(spawned.map((s) => s.item.id));
+        setCashPopups((prev) => {
+          const updated: Record<string, CashPopupItem[]> = {};
+          for (const [pid, list] of Object.entries(prev)) {
+            const kept = list.filter((it) => !removeIds.has(it.id));
+            if (kept.length > 0) updated[pid] = kept;
+          }
+          return updated;
+        });
+      }, 2100);
+      cleanupTimersRef.current.add(timerId);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    gameState.turnOrder
-      .map((id) => `${id}:${gameState.players[id]?.cash ?? -1}`)
-      .join('|'),
-  ]);
+  }, [cashSig, gameState.roomCode]);
+
+  useEffect(() => {
+    return () => {
+      for (const id of cleanupTimersRef.current) {
+        window.clearTimeout(id);
+      }
+      cleanupTimersRef.current.clear();
+    };
+  }, []);
 
   const currentPlayerId = gameState.turnOrder[gameState.currentPlayerIndex];
   const isTeamMode = gameState.settings.gameMode === 'TEAM';
@@ -136,12 +209,16 @@ export const PlayerListPanel = memo(function PlayerListPanel({
             ? 'trade-highlight-proposer'
             : '';
 
+        const popups = cashPopups[player.id] ?? [];
+
         return (
           <div
             key={player.id}
             className={`player-card-row ${isCurrent ? 'active-turn' : ''} ${tradeHighlightClass} ${player.isBankrupt ? 'bankrupt' : ''}`}
             style={{
               ...(teamInfo ? { borderLeft: `3px solid ${teamInfo.color}` } : {}),
+              position: 'relative',
+              overflow: 'visible',
               flexWrap: 'wrap',
               rowGap: 6,
             }}
@@ -290,6 +367,22 @@ export const PlayerListPanel = memo(function PlayerListPanel({
                 </button>
               )}
             </div>
+
+            {/* Smooth floating +$200 / -$200 cash transition pill below player box */}
+            {popups.length > 0 && (
+              <div className="cash-delta-anchor" aria-hidden="true">
+                {popups.map((popup) => (
+                  <span
+                    key={popup.id}
+                    className={`cash-delta-pill ${popup.delta > 0 ? 'is-gain' : 'is-loss'}`}
+                  >
+                    {popup.delta > 0
+                      ? `+$${popup.delta.toLocaleString()}`
+                      : `-$${Math.abs(popup.delta).toLocaleString()}`}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         );
       })}
