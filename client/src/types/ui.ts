@@ -30,6 +30,7 @@ export type ActiveModalState =
   | { kind: 'TRADE_CREATE'; targetPlayerId?: string }
   | { kind: 'TRADE_VIEW'; tradeId: string }
   | { kind: 'MORTGAGE' }
+  | { kind: 'BANK_LOAN' }
   | { kind: 'SETTINGS_VIEW' }
   | { kind: 'THEME' }
   | { kind: 'BANKRUPTCY_CONFIRM' };
