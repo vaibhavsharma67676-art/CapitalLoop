@@ -13,24 +13,24 @@ export function AboutPage({ onOpenRules }: AboutPageProps) {
     >
       <h2 id="what-is-capitalloop">What is CapitalLoop?</h2>
       <p>
-        CapitalLoop is a premium, server-authoritative multiplayer strategy board game inspired by
-        classic real-estate trading board games &mdash; reimagined for the modern web. It runs
-        entirely in your browser: no installs, no app store, no mandatory sign-in. Open the site,
-        pick a nickname, choose one of three unique boards, and start playing in seconds.
+        CapitalLoop is a fast, server-authoritative multiplayer strategy board game inspired by
+        classic property-trading board games &mdash; reimagined for the modern web. It runs
+        entirely in your browser with no installs, no app store, and no mandatory sign-in. Open
+        the site, pick a nickname, choose one of three boards, and start playing in seconds.
       </p>
       <p>
         The game is built with <strong>React</strong>, <strong>TypeScript</strong>,{' '}
         <strong>Vite</strong>, <strong>Node.js</strong>, <strong>Express</strong>, and{' '}
-        <strong>Socket.IO</strong>. The same authoritative game engine drives all three boards, so
-        rules, fairness, and multiplayer synchronization are identical across every edition.
+        <strong>Socket.IO</strong>. One authoritative engine drives every board and mode so rules,
+        fairness, and multiplayer sync stay rock-solid across desktop and mobile.
       </p>
 
       <h2 id="three-boards">Three Unique Boards</h2>
       <h3>1. Global World Edition</h3>
       <p>
         22 iconic cities across 8 countries &mdash; from Salvador in Brazil to New York in the USA
-        &mdash; with 4 international airports and 2 global utilities. The classic balanced
-        progression for players who love the traditional feel.
+        &mdash; with 4 international airports and 2 global utilities. Balanced classic progression
+        with crisp circular country flags and subtle tinted tiles.
       </p>
       <h3>2. Corporate Empire Edition</h3>
       <p>
@@ -41,103 +41,85 @@ export function AboutPage({ onOpenRules }: AboutPageProps) {
       <h3>3. Wealth &amp; Luxury Empire</h3>
       <p>
         22 prestige assets &mdash; Estate Vineyards, Luxury Shopping districts, Alpine Retreats,
-        Stadiums, Grand Hotels, Cruises, Resorts, and Private Islands. The most aspirational board,
-        for players who want to own the world&apos;s finest.
+        Stadiums, Grand Hotels, Cruises, Resorts, and Private Islands for high-stakes empire
+        building.
       </p>
 
-      <h2 id="three-modes">Three Game Modes</h2>
+      <h2 id="game-modes">Game Modes &amp; Deep Strategy</h2>
       <ul>
         <li>
-          <strong>Private Rooms with Friends:</strong> Create a unique 5-character invite code,
-          share the <code>/join/:code</code> link, host controls house rules and seat lock, all
-          players ready up before the host starts the match.
+          <strong>Play Online:</strong> Matchmaking pairs you by board, speed, and table size
+          (2&ndash;4 players), with staggered smart AI backfill so lobbies never stall empty.
+          Confirm your match settings before launching.
         </li>
         <li>
-          <strong>Play Online:</strong> Server-side matchmaking pairs you with online players on
-          any of the three boards. A 45-second pre-game settings popup lets everyone confirm or
-          customize rules before the match begins. Open to guest players &mdash; no sign-in
-          required.
+          <strong>Private Rooms with Friends:</strong> Share a 5-character room code or{' '}
+          <code>/join/:code</code> link, customize every house rule, toggle Team Mode or Bank
+          Loans, lock seats, and mix friends with Easy/Medium/Hard/Expert AI bots.
         </li>
         <li>
-          <strong>AI Bots:</strong> Choose Easy / Medium / Hard / Expert difficulty. Bots follow
-          the same rules and cryptographic dice as humans. Mix bots and humans freely in private
-          rooms.
+          <strong>Team Mode:</strong> Form up to 4 teams with $0 teammate rent, shared color-set
+          building, private Team Chat, and shared team victory.
+        </li>
+        <li>
+          <strong>Optional Bank Loan &amp; Credit System:</strong> Choose Standard Collateral Loans
+          (up to $1,000 with Start-pass Auto-EMI) or no-collateral Emergency Express Loans, build
+          VIP Credit, earn Early Payoff Discounts, execute Hostile Debt Buyouts on defaulted loans,
+          and bid in Live Foreclosure Auctions.
         </li>
       </ul>
 
       <h2 id="fair-play">Fair Play by Design</h2>
       <p>
-        CapitalLoop is server-authoritative. Every dice roll is generated server-side using{' '}
-        <code>crypto.randomInt</code> &mdash; a cryptographically secure RNG &mdash; so no client
-        can influence or predict outcomes. Every action (purchase, trade, mortgage, build, sell,
-        end-turn) is validated server-side with rate limits, session tokens, and phase checks. The
-        server is the single source of truth on every screen.
+        CapitalLoop is strictly server-authoritative. Every dice roll uses Node.js{' '}
+        <code>crypto.randomInt</code> so no client or bot can influence rolls. Every purchase,
+        auction bid, trade, mortgage, loan, and democratic <strong>Vote-to-Kick</strong> ballot is
+        validated on the server with rate limits, session tokens, and phase checks.
       </p>
 
-      <h2 id="premium-experience">A Premium Player Experience</h2>
-      <p>
-        CapitalLoop is designed to feel like a professionally developed premium multiplayer board
-        game:
-      </p>
+      <h2 id="premium-experience">Built for Desktop &amp; Mobile</h2>
       <ul>
         <li>
-          A signature <strong>purple-blue luxury dark theme</strong> across all three boards, with
-          subtle ambient lighting, premium borders, and elegant shadows.
+          <strong>Clean Dark &amp; Light Themes:</strong> High-contrast glassmorphism board with
+          diluted flag/brand washes, legible property names, and instant theme switching.
         </li>
         <li>
-          Premium <strong>3D shoe-shaped player tokens</strong> in each player&apos;s color,
-          rendered as miniature game pieces with highlights, shadows, and depth.
+          <strong>Custom Emoji Tokens &amp; Live Feedback:</strong> Pick any emoji on your chosen
+          color ring, glide smoothly at 60 FPS across tiles, watch completed color sets glow, and
+          track live <code>+$</code> / <code>-$</code> cash animations right under each player box.
         </li>
         <li>
-          <strong>Player ownership color bands</strong> on purchased properties &mdash; full tile
-          width, ~28% of tile height &mdash; synchronized across every connected player&apos;s
-          screen instantly when a purchase or trade settles.
+          <strong>Web Audio Sound Engine:</strong> Zero-dependency synthesized SFX for dice rolls,
+          property buys, completed sets, cash changes, trades, auctions, and optional ambient music.
         </li>
         <li>
-          Fully <strong>completely visible property names</strong> on all three boards, on mobile
-          and desktop.
-        </li>
-        <li>
-          A minimal premium header (logo, rules, theme, sound) and a clean, crawlable footer with
-          links to all trust and legal pages.
-        </li>
-        <li>
-          Mobile-portrait-first responsive design: dedicated bottom navigation bar, board zoom
-          toggle, safe-area-inset support for notched phones.
+          <strong>Mobile-First Controls:</strong> Edge-to-edge portrait board, live cash strip,
+          zoom toggle, dedicated bottom navigation bar, and safe-area support for notched phones.
         </li>
       </ul>
+
+      <h2 id="guest-and-accounts">Instant Guest Play &amp; Optional Accounts</h2>
+      <p>
+        You can play every mode as a guest with zero registration. If you want to track lifetime
+        wins, XP, and leaderboard standing, you can optionally create a free account at any time.
+        See our <a href="/privacy">Privacy Policy</a> for full details.
+      </p>
 
       <h2 id="creator">Creator &amp; Credits</h2>
       <p>
         CapitalLoop is created, designed, and maintained by <strong>Vaibhav Kumar Sharma</strong>.
       </p>
       <p>
-        CapitalLoop uses the following open-source libraries, each &copy; their respective authors
-        and used under their respective licenses: React, ReactDOM, Vite, TypeScript, Node.js,
-        Express, Socket.IO, Zod, Helmet, Vitest, esbuild, and Plus Jakarta Sans (typography).
-      </p>
-
-      <h2 id="no-tracking">No Tracking, No Accounts</h2>
-      <p>
-        CapitalLoop does not require a Google account, does not embed advertising or analytics
-        trackers, and does not maintain persistent user profiles. The only data processed is the
-        minimal ephemeral state needed to run live multiplayer rooms. See our{' '}
-        <a href="/privacy">Privacy Policy</a> for the full details.
-      </p>
-
-      <h2 id="roadmap">Roadmap</h2>
-      <p>
-        We continue to improve CapitalLoop with regular updates &mdash; new boards, additional
-        house-rule options, mobile UX polish, accessibility improvements, and performance
-        optimizations. Have an idea or feature request? <a href="/contact">Contact us</a>.
+        CapitalLoop uses open-source libraries including React, ReactDOM, Vite, TypeScript,
+        Node.js, Express, Socket.IO, Zod, Helmet, Vitest, and esbuild, each &copy; their respective
+        authors.
       </p>
 
       <h2 id="start-playing">Start Playing</h2>
       <p>
-        Ready to begin? Return to the <a href="/">home page</a>, choose your board, and click{' '}
-        <strong>Play Online</strong> &mdash; or create a private room and invite your friends. See
-        the <a href="/faq">FAQ</a> for quick answers or open the in-app Rules modal for the full
-        rulebook.
+        Ready to play? Return to the <a href="/">home page</a>, pick your board, and click{' '}
+        <strong>Play Online</strong> &mdash; or create a private room with friends. Check the{' '}
+        <a href="/faq">FAQ</a> or the <a href="/rules">Complete Rules</a> anytime.
       </p>
     </LegalLayout>
   );
