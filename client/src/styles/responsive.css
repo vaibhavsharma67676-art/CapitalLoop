@@ -997,3 +997,17 @@ body,
     height: min(100cqw, 100cqh);
   }
 }
+
+@media (max-width: 860px) {
+  .mobile-cash-strip {
+    padding-bottom: 26px;
+    margin-bottom: -24px;
+    position: relative;
+    z-index: 25;
+  }
+
+  .cash-delta-anchor.cash-delta-mobile .cash-delta-pill {
+    font-size: 0.68rem;
+    padding: 1.5px 7px;
+  }
+}
