@@ -28,7 +28,7 @@ const SEO_BY_PATH: Record<string, { title: string; description: string }> = {
   '/faq': {
     title: 'FAQ — Frequently Asked Questions',
     description:
-      'CapitalLoop FAQ: how to play as a guest without login, create private rooms, use Play Online matchmaking, choose boards, play against AI bots, and understand fair-play guarantees.',
+      'CapitalLoop FAQ: play free as a guest without login, create private rooms, Play Online matchmaking, Bank Loans & Credit System, Team Mode, Vote-to-Kick, AI bots, and fair-play guarantees.',
   },
   '/privacy': {
     title: 'Privacy Policy',
@@ -43,7 +43,7 @@ const SEO_BY_PATH: Record<string, { title: string; description: string }> = {
   '/about': {
     title: 'About CapitalLoop',
     description:
-      'About CapitalLoop — a premium multiplayer strategy board game with three unique boards (Global World, Corporate Empire, Wealth & Luxury), Play Online matchmaking, private rooms, and AI bots.',
+      'About CapitalLoop — a multiplayer strategy board game with three unique boards (Global World, Corporate Empire, Wealth & Luxury), Play Online, Team Mode, Bank Loans, private rooms, and AI bots.',
   },
   '/contact': {
     title: 'Contact Us',
@@ -53,17 +53,17 @@ const SEO_BY_PATH: Record<string, { title: string; description: string }> = {
   '/disclaimer': {
     title: 'Disclaimer',
     description:
-      'CapitalLoop Disclaimer: entertainment only with fictional in-game currency, no real-money prizes, no professional advice, brand/country references are flavor only, and limitation of liability.',
+      'CapitalLoop Disclaimer: entertainment only with fictional in-game currency and loans, no real-money prizes, no professional advice, brand/country references are flavor only, and limitation of liability.',
   },
   '/how-to-play': {
     title: 'How to Play — Step-by-Step Guide',
     description:
-      'Learn how to play CapitalLoop in minutes: create or join a room, roll the dice, buy properties, charge rent, build houses & hotels, trade, mortgage and bankrupt your rivals to win.',
+      'Learn how to play CapitalLoop in minutes: create or join a room, roll fair dice, complete glowing property sets, build houses & hotels, trade, use Bank Loans or Team Mode, and bankrupt rivals to win.',
   },
   '/rules': {
     title: 'Complete Game Rules',
     description:
-      'The complete, engine-accurate rules of CapitalLoop: turn sequence, timers & extra time, dice and movement, rent math, auctions, trading, mortgages, bankruptcy, taxes and victory conditions.',
+      'The complete, engine-accurate rules of CapitalLoop: turn sequence, timers & extra time, Bank Loans & Credit System, Team Mode, Vote-to-Kick, rent math, auctions, trading, mortgages, and bankruptcy.',
   },
 };
 
