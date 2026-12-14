@@ -15,7 +15,7 @@ export function AboutLegalModal({ initialTab = 'about', onClose }: AboutLegalMod
   return (
     <ModalShell
       title="CAPITALLOOP"
-      subtitle="Version 3.0 • © 2026 Vaibhav Kumar Sharma. All rights reserved."
+      subtitle="Version 3.5 • © 2026 Vaibhav Kumar Sharma. All rights reserved."
       wide
       onClose={onClose}
     >
@@ -53,7 +53,8 @@ export function AboutLegalModal({ initialTab = 'about', onClose }: AboutLegalMod
               <h3>About CAPITALLOOP</h3>
               <p>
                 CAPITALLOOP is a fast, server-authoritative multiplayer strategy board game
-                optimized for mobile portrait phones, tablets, and desktop browsers.
+                optimized for mobile portrait phones, tablets, and desktop browsers. Play instantly
+                as a guest or sign in optionally to track stats, XP, and leaderboard progress.
               </p>
             </section>
 
@@ -62,21 +63,22 @@ export function AboutLegalModal({ initialTab = 'about', onClose }: AboutLegalMod
               <ul>
                 <li>
                   <strong>Three Playable Boards:</strong> Global World Edition, Corporate Empire
-                  Edition, and Wealth &amp; Luxury Empire — all powered by the same authoritative
+                  Edition, and Wealth &amp; Luxury Empire &mdash; all powered by one authoritative
                   game engine.
                 </li>
                 <li>
-                  <strong>Three Game Modes:</strong> Play Private Rooms with Friends, Play Online
-                  with pre-game settings confirmation, or challenge fair AI Bots.
+                  <strong>Flexible Modes:</strong> Play Online with fast matchmaking and smart AI
+                  backfill, Private Rooms with friends &amp; custom AI bots, and optional Team Mode.
                 </li>
                 <li>
-                  <strong>Fair Cryptographic Dice:</strong> Every roll is generated server-side
-                  using Node.js <code>crypto.randomInt</code> with zero bias.
+                  <strong>Fair Cryptographic Dice &amp; Vote-to-Kick:</strong> Server-side{' '}
+                  <code>crypto.randomInt</code> rolls, rate-limited validation, and democratic
+                  in-game Vote-to-Kick.
                 </li>
                 <li>
-                  <strong>Full Strategy Economy:</strong> Live auctions, detailed player-to-player
-                  trades, mid-purchase mortgages, Vacation cash rewards, progressive 1–4 houses
-                  &amp; hotels, and seamless reconnection.
+                  <strong>Deep Strategy Economy:</strong> Live auctions, multi-asset trades,
+                  glowing full sets, optional Bank Loans &amp; Credit System (collateral, hostile
+                  buyouts, foreclosure auctions), mortgages, and instant reconnection.
                 </li>
               </ul>
             </section>
@@ -100,29 +102,17 @@ export function AboutLegalModal({ initialTab = 'about', onClose }: AboutLegalMod
             <section className="info-section">
               <h3>How to Play — Step by Step</h3>
               <ol>
-                <li><strong>Enter the game:</strong> Open CAPITALLOOP in any modern browser — no install or account needed. Pick a nickname and you are in.</li>
-                <li><strong>Create a Private Room:</strong> Choose one of the 3 boards, tune the house rules (starting cash, timer, taxes, auctions) and share the 5-character room code or invite link with friends.</li>
-                <li><strong>Join a Room:</strong> Tap &ldquo;Join Room&rdquo;, type the 5-character code (read aloud by a friend), and you land in the lobby.</li>
-                <li><strong>Play Online:</strong> Get matched with online players on your chosen board, then confirm the pre-game settings within 45 seconds.</li>
-                <li><strong>Add bots:</strong> Fill empty seats with Easy / Medium / Hard / Expert AI that follows the exact same rules and fair dice as humans.</li>
-                <li><strong>Ready up:</strong> Every player taps Ready; the host starts the match. Turn order is randomized.</li>
-                <li><strong>Read the board:</strong> 40 tiles — 22 properties in 8 color sets, 4 transit hubs, 2 utilities, tax tiles, card decks, Jail and Vacation.</li>
-                <li><strong>Your turn:</strong> The active player&rsquo;s token is highlighted and a turn timer counts down (default 3 minutes). Everyone sees the same countdown.</li>
-                <li><strong>Roll the dice:</strong> Tap Roll. Dice are generated server-side with cryptographic randomness — no client can influence them. Rolling doubles grants another roll (three doubles in a row sends you to Prison).</li>
-                <li><strong>Move:</strong> Your token advances clockwise by the dice total. Passing Start pays the pass-Start bonus (exact landing can pay double if the room enables it).</li>
-                <li><strong>Buy properties:</strong> Landing on an unowned property lets you buy it at printed price — or decline (which starts an auction when auctions are enabled).</li>
-                <li><strong>Pay rent:</strong> Landing on a rival property pays rent to its owner. Completing a color set doubles street rent (when enabled).</li>
-                <li><strong>Trade:</strong> Open Trade, pick a player, offer cash, properties and Prison cards. The other side can accept, reject or counter. Trades also work while you are in debt.</li>
-                <li><strong>Manage money:</strong> Keep cash for rent, taxes and building. Your balance is always visible in the HUD and player panel.</li>
-                <li><strong>Build houses:</strong> Own a full color set, then build 1 → 4 houses per street (direct Hotel upgrade is available in non-even-building mode).</li>
-                <li><strong>Build hotels:</strong> Upgrade a 4-house street to a Hotel for the top rent tier. Bank supply is limited: 32 houses, 12 hotels.</li>
-                <li><strong>Sell buildings:</strong> Sell houses one at a time or downgrade a Hotel back to 4 houses — you receive half the build cost, and you can keep selling in the same visit.</li>
-                <li><strong>Mortgage:</strong> Mortgage a property for quick cash (it stops earning rent). Unmortgage later by repaying plus the configured interest (0–20%).</li>
-                <li><strong>Handle debt:</strong> If you cannot pay rent or tax, you enter Debt Resolution: sell buildings, mortgage, or trade to raise cash — then pay the debt or declare bankruptcy.</li>
-                <li><strong>Trades in debt:</strong> A player in debt can still review and accept valid trade offers. Accepting a trade never erases the debt — it just gives you a chance to settle it.</li>
-                <li><strong>Turn timer &amp; extra time:</strong> When time runs out the server auto-plays the safest action for you. Other players may each grant you +15s once per turn (max +90s per turn).</li>
-                <li><strong>Bankruptcy:</strong> A bankrupt player&rsquo;s assets transfer to the creditor (or back to the Bank, per room setting) and they are eliminated.</li>
-                <li><strong>Winning:</strong> Be the last solvent player standing — the game ends instantly and the winner is announced with final rankings.</li>
+                <li><strong>Enter the game:</strong> Open CAPITALLOOP in any browser &mdash; no install or mandatory login. Pick a nickname and jump in.</li>
+                <li><strong>Create or Join a Private Room:</strong> Pick one of the 3 boards, tune rules (Team Mode, Bank Loans, cash, timers, auctions), and share the 5-character code or invite link.</li>
+                <li><strong>Play Online:</strong> Choose board, speed, and player count (2&ndash;4). Smart AI opponents backfill smoothly if seats are open, then confirm match settings and start.</li>
+                <li><strong>Customize &amp; Ready Up:</strong> Choose your emoji token and color ring, tap Ready, and let the host start. Turn order is randomized.</li>
+                <li><strong>Roll &amp; Move:</strong> Dice are rolled server-side. Doubles grant an extra roll; three doubles in a row send you to Prison. Passing Start pays the Start bonus.</li>
+                <li><strong>Buy or Auction:</strong> Buy unowned properties at printed price, or decline to trigger a live auction (when enabled).</li>
+                <li><strong>Complete Glowing Sets &amp; Build:</strong> Completing a color set highlights those tiles with a glow, doubles unimproved street rent, and unlocks houses &amp; hotels.</li>
+                <li><strong>Trade Anytime:</strong> Offer cash, properties, and Prison cards. Recipients can accept, reject, or counteroffer &mdash; even while in debt.</li>
+                <li><strong>Manage Cash &amp; Bank Loans:</strong> Watch live floating <code>+$</code>/<code>-$</code> animations under player boxes. Sell buildings, mortgage or return properties to the Bank, or use the optional <strong>Bank</strong> modal for Standard Collateral Loans (up to $1,000) or Emergency Express Loans.</li>
+                <li><strong>Extra Time &amp; Fair Voting:</strong> Request extra time on your turn for others to grant. Use <strong>Vote Kick</strong> during active matches (with 3+ players) to remove offline or disruptive players fairly.</li>
+                <li><strong>Win the Match:</strong> Bankrupt all rival players (or rival teams in Team Mode) to win immediately with final net-worth rankings.</li>
               </ol>
             </section>
           </>
@@ -133,102 +123,68 @@ export function AboutLegalModal({ initialTab = 'about', onClose }: AboutLegalMod
             <section className="info-section">
               <h3>Complete Game Rules</h3>
               <p className="info-muted">
-                These rules describe the actual CAPITALLOOP engine. Room hosts can customize most
-                values in the lobby; defaults are shown below.
+                These rules describe the live CAPITALLOOP engine. Room hosts can customize settings
+                before starting; defaults are shown below.
               </p>
             </section>
 
             <section className="info-section">
-              <h4>Turn Sequence</h4>
+              <h4>Turn Sequence, Timers &amp; Extra Time</h4>
               <ol>
-                <li>Turn order is fixed after a randomized start; skipped players are bankrupt.</li>
-                <li>On your turn: roll the dice → resolve the tile you land on (buy, auction, rent, tax, card, prison, vacation) → optionally build, trade, mortgage → end your turn.</li>
-                <li>Rolling doubles grants an extra roll/turn (when enabled). Rolling three doubles in one turn sends you straight to Prison (when enabled).</li>
-                <li>A turn timer runs on the server (default <strong>180 seconds</strong>; configurable 0 = off, 30–240s). Expired turns are auto-resolved safely: auto-roll, auto-decline purchases, auto-pay flat tax, auto-acknowledge cards, auto-pay/settle debt, or auto-end the turn.</li>
+                <li>Turn order is fixed after a randomized start; bankrupt players are skipped.</li>
+                <li>On your turn: roll &rarr; resolve tile (buy, auction, rent, tax, card, Prison, Vacation) &rarr; optionally build, trade, mortgage, return properties, or manage Bank Loans &rarr; end turn.</li>
+                <li>Doubles grant an extra roll; three consecutive doubles send you to Prison (when enabled).</li>
+                <li>Turn timer defaults to <strong>180 seconds</strong> (configurable Off or 30&ndash;240s; shorter in Fast mode). Missing consecutive turns beyond the room limit (default <strong>2</strong>) auto-removes idle players.</li>
+                <li>The active player may <strong>Request Extra Time</strong>; other players can then grant an extension once per turn up to the per-turn cap.</li>
               </ol>
             </section>
 
             <section className="info-section">
-              <h4>Extra-Time Grants</h4>
+              <h4>Property, Full Sets &amp; Building</h4>
               <ul>
-                <li>Any non-active player may grant the active player <strong>+15 seconds</strong>.</li>
-                <li>Each player may grant <strong>once per turn</strong>; total extensions are capped at <strong>+90 seconds per turn</strong>.</li>
-                <li>The active player cannot extend their own timer; grants are logged and synchronized to every screen.</li>
+                <li>22 streets in 8 color sets, 4 transit hubs ($25/$50/$100/$200 rent), and 2 utilities (4&times; / 10&times; dice).</li>
+                <li>Declining an unowned property starts an open auction (when enabled).</li>
+                <li>Completing a color set glows on the board, doubles unimproved rent (when enabled), and unlocks building once all tiles in the set are unmortgaged.</li>
+                <li><strong>Even-Building</strong> and <strong>Limited Bank Supply</strong> (32 houses / 12 hotels) are optional toggles (both Off by default). Selling buildings refunds 50% of build cost.</li>
               </ul>
             </section>
 
             <section className="info-section">
-              <h4>Dice &amp; Movement</h4>
+              <h4>Trading, Mortgages &amp; Property Returns</h4>
               <ul>
-                <li>Two six-sided dice, rolled server-side with a cryptographic RNG — clients never decide rolls.</li>
-                <li>Tokens move clockwise; passing Start pays the pass-Start bonus (default $200).</li>
-                <li>Cards can move you to specific tiles, the nearest transit/utility, relative steps, or Prison.</li>
+                <li>Trade cash, unimproved properties, and Prison cards (also allowed during Debt Resolution). Buildings in a color group must be sold before trading those streets.</li>
+                <li>Mortgaged properties earn no rent and require mortgage value + interest (default 10%) to unmortgage.</li>
+                <li>Unimproved, non-collateral properties can be returned to the Bank for a refund (100% if unmortgaged, remaining 50% if mortgaged).</li>
               </ul>
             </section>
 
             <section className="info-section">
-              <h4>Property &amp; Rent</h4>
+              <h4>Bank Loans &amp; Credit System (Optional, Default Off)</h4>
               <ul>
-                <li>22 streets in 8 color sets, 4 transit hubs, 2 utilities.</li>
-                <li>Unowned property: buy at printed price, or decline → auction (when auctions enabled; 18s base, minimum bid $1, late bids extend the clock).</li>
-                <li>Completing a color set doubles street base rent (when enabled).</li>
-                <li>Transit rent schedule: $25 / $50 / $100 / $200 for 1–4 hubs owned. Utilities: dice ×4 with one, ×10 with both.</li>
-                <li>Mortgaged properties collect no rent. You must unmortgage a set before building on it.</li>
+                <li>Max <strong>1 active loan</strong> at a time and <strong>3 loans per match</strong>.</li>
+                <li><strong>Standard Collateral Loan:</strong> Pledge an unmortgaged, unimproved property to borrow <strong>$100&ndash;$1,000</strong> ($600 if Risky) with Start-pass Auto-EMI (10% VIP / 15% Standard / 25% Risky). Collateral is locked until repaid.</li>
+                <li><strong>Emergency Express Loan:</strong> No collateral; borrow <strong>$100&ndash;$600</strong> ($700 VIP / $400 Risky) at 25%/35%/45% interest, due in full in <strong>3 turns</strong>. Usable during Debt Resolution.</li>
+                <li><strong>Credit Rating &amp; Early Discount:</strong> On-time payoff upgrades rating toward <strong>VIP</strong>; paying in full within <strong>2 turns</strong> grants a reduced interest rate.</li>
+                <li><strong>Default, Buyout &amp; Foreclosure:</strong> Missing a Start-pass EMI defaults the loan (1-turn grace). Rivals can execute a <strong>Hostile Debt Buyout</strong> to pay the remaining balance and seize the collateral; otherwise the Bank forecloses and runs a <strong>Live Foreclosure Auction</strong>.</li>
+                <li><strong>Loan Cards:</strong> <em>Central Bank Rate Cut</em> cuts 30% off an active loan (or pays $75 if debt-free). <em>Sudden Bank Audit</em> charges $100 to active borrowers (or pays $50 if debt-free).</li>
               </ul>
             </section>
 
             <section className="info-section">
-              <h4>Building Rules</h4>
+              <h4>Team Mode, Taxes, Vacation &amp; Prison</h4>
               <ul>
-                <li>Build only on complete sets; houses cost the per-street house price, hotels the hotel price.</li>
-                <li>Even-building mode (optional, off by default): buildings must be distributed as evenly as possible across the set — this also governs selling order.</li>
-                <li>Direct Hotel upgrade from fewer than 4 houses is allowed when even-building is off.</li>
-                <li>Limited bank supply (default on): 32 houses and 12 hotels total. Selling a Hotel returns 4 houses to the street and requires enough house supply.</li>
-                <li>Selling refunds half the build cost and may be done repeatedly in the same visit, including during Debt Resolution.</li>
+                <li><strong>Team Mode (Optional):</strong> Up to 4 teams, $0 teammate rent, shared color sets for building, private Team Chat, and shared team victory. Borrowers with an active Bank Loan cannot gift cash to teammates.</li>
+                <li><strong>Taxes &amp; Vacation:</strong> Income Tax defaults to player choice ($200 or 10% net worth); Luxury Tax is $100. Vacation awards the configured base reward (default $200), plus accumulated fines if Vacation Cash Pot is enabled.</li>
+                <li><strong>Prison:</strong> Pay $50 bail, use a Prison card, or roll doubles (mandatory bail after 3 failed rolls).</li>
               </ul>
             </section>
 
             <section className="info-section">
-              <h4>Trading Rules</h4>
+              <h4>Bankruptcy, Vote-to-Kick &amp; Fairness</h4>
               <ul>
-                <li>Trades can include cash, any owned property and Get Out of Prison cards (up to 3 pending outgoing offers per player).</li>
-                <li>Streets with buildings in their color group cannot be traded until buildings are sold.</li>
-                <li>The recipient may accept, reject or counter; a counter creates a fresh offer.</li>
-                <li>Debt never blocks accepting a valid trade — a debtor may accept and then settle their debt normally.</li>
-              </ul>
-            </section>
-
-            <section className="info-section">
-              <h4>Mortgages &amp; Debt</h4>
-              <ul>
-                <li>Mortgaging a property pays its mortgage value immediately; it stops earning rent and cannot be built on.</li>
-                <li>Unmortgaging costs the mortgage value plus the configured interest (default 10%).</li>
-                <li>Owed more than your cash (rent, tax, card fines) triggers Debt Resolution: sell buildings, mortgage properties, trade, pay the debt — or declare bankruptcy.</li>
-              </ul>
-            </section>
-
-            <section className="info-section">
-              <h4>Taxes, Vacation Pot &amp; Prison</h4>
-              <ul>
-                <li>Income Tax: pay a flat $200, 10% of your cash, or choose between them (default: your choice). Luxury Tax is a flat $100.</li>
-                <li>Vacation awards the configured reward (default $200). When the pot is enabled, all taxes and fines collected by the Bank accumulate and are won by the next player landing on Vacation.</li>
-                <li>Prison: pay $50 bail, use a Prison card, or roll doubles. After 3 unsuccessful turns you pay bail automatically.</li>
-              </ul>
-            </section>
-
-            <section className="info-section">
-              <h4>Bankruptcy &amp; Winning</h4>
-              <ul>
-                <li>Declaring bankruptcy (or failing Debt Resolution) eliminates you: assets go to the creditor, or back to the Bank per the room setting.</li>
-                <li>The game ends when one solvent player remains; rankings list everyone by net worth.</li>
-              </ul>
-            </section>
-
-            <section className="info-section">
-              <h4>Multiplayer Fairness</h4>
-              <ul>
-                <li>The server is the single source of truth: every action is validated server-side with rate limits, session tokens and phase checks.</li>
-                <li>Reconnecting restores your exact seat via a secure session token; hidden card deck order is never sent to clients or bots.</li>
+                <li>Bankrupt players return all properties unmortgaged to the Bank by default (or transfer assets to the creditor if configured).</li>
+                <li>Host direct kick works only in a Private Lobby. In-game and Play Online matches use democratic <strong>Vote-to-Kick</strong> (requires 3+ active players, 20-second ballot, majority Yes).</li>
+                <li>Every roll, timer, trade, loan, and vote is validated server-side; hidden card deck order is never sent to clients or bots.</li>
               </ul>
             </section>
           </>
@@ -239,7 +195,7 @@ export function AboutLegalModal({ initialTab = 'about', onClose }: AboutLegalMod
             <h3>Privacy Policy</h3>
             <p>
               CAPITALLOOP collects only the minimal technical data required to operate live
-              multiplayer rooms:
+              multiplayer rooms and optional player accounts:
             </p>
             <ul>
               <li>
@@ -248,13 +204,17 @@ export function AboutLegalModal({ initialTab = 'about', onClose }: AboutLegalMod
                 state.
               </li>
               <li>
+                <strong>Optional Account Stats:</strong> If you choose to sign up, your username,
+                hashed password, and match statistics are stored to power profiles and leaderboards.
+              </li>
+              <li>
                 <strong>Abuse Prevention:</strong> Temporary IP addresses are used strictly in
-                server memory for rate limiting and host kick enforcement.
+                server memory for rate limiting and lobby kick enforcement.
               </li>
             </ul>
             <p className="info-muted">
-              No personal accounts, third-party ad trackers, or external logins are required.
-              Expired room snapshots are automatically purged by the server.
+              Guest play requires no account or external login. Expired room snapshots are
+              automatically purged by the server.
             </p>
           </section>
         )}
@@ -268,8 +228,8 @@ export function AboutLegalModal({ initialTab = 'about', onClose }: AboutLegalMod
                 rooms or matchmaking queues may result in rate-limiting or removal.
               </li>
               <li>
-                <strong>Chat Conduct:</strong> Keep room chat respectful and free of harassment or
-                malicious links.
+                <strong>Chat Conduct:</strong> Keep room and team chat respectful and free of
+                harassment or malicious links.
               </li>
               <li>
                 <strong>Entertainment Only:</strong> CAPITALLOOP is provided &ldquo;as is&rdquo;
