@@ -874,8 +874,19 @@ function resolveDrawnCard(
         finishTurnTransition(state, grantExtraTurn);
         return;
       }
+      chargeOrCreateDebt(state, rng, events, {
+        debtorId: player.id,
+        creditorId: null,
+        amount: totalOwed,
+        reason: card.title,
+        addToVacationPot: false,
+        resumePhase: grantExtraTurn ? 'WAITING_FOR_ROLL' : 'POST_ROLL_ACTIONS',
+        grantExtraTurnOnResolve: grantExtraTurn,
+      });
+      return;
+    }
 
-     case 'BANK_RATE_CUT': {
+    case 'BANK_RATE_CUT': {
       if (state.settings.bankLoansEnabled && player.activeLoan) {
         const loan = player.activeLoan;
         const cut = Math.min(
@@ -918,7 +929,7 @@ function resolveDrawnCard(
       finishTurnTransition(state, grantExtraTurn);
       return;
     }
-      
+
     case 'BANK_AUDIT': {
       if (state.settings.bankLoansEnabled && player.activeLoan) {
         const paid = chargeOrCreateDebt(state, rng, events, {
@@ -952,16 +963,6 @@ function resolveDrawnCard(
       );
       finishTurnTransition(state, grantExtraTurn);
       return;
-    }
-      chargeOrCreateDebt(state, rng, events, {
-        debtorId: player.id,
-        creditorId: null,
-        amount: totalOwed,
-        reason: card.title,
-        addToVacationPot: false,
-        resumePhase: grantExtraTurn ? 'WAITING_FOR_ROLL' : 'POST_ROLL_ACTIONS',
-        grantExtraTurnOnResolve: grantExtraTurn,
-      });
     }
   }
 }
@@ -1781,7 +1782,10 @@ export function applyGameAction(
       player.cash -= requestedAmount;
       loan.remainingBalance = Math.max(0, loan.remainingBalance - requestedAmount);
 
-      if (loan.isDefaulted && requestedAmount >= Math.min(loan.emiPerStartPass, loan.remainingBalance + requestedAmount)) {
+      if (
+        loan.isDefaulted &&
+        requestedAmount >= Math.min(loan.emiPerStartPass, loan.remainingBalance + requestedAmount)
+      ) {
         loan.isDefaulted = false;
         loan.defaultGraceTurnsLeft = null;
       }
