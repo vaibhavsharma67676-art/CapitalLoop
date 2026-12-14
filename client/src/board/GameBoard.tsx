@@ -68,7 +68,7 @@ export const GameBoard = memo(function GameBoard({
     [gameState.turnOrder, gameState.players],
   );
 
-  // Detect completed street color sets (supports both Individual and shared Team Mode sets)
+  // Detect completed street color sets (Individual & shared Team Mode sets)
   const completedColorGroups = useMemo(() => {
     const completed = new Set<ColorGroup>();
     const seenGroups = new Set<ColorGroup>();
@@ -110,15 +110,29 @@ export const GameBoard = memo(function GameBoard({
     return completed;
   }, [gameState.players, gameState.properties, gameState.settings.gameMode, gameState.settings.mapId, map.tiles]);
 
-  // Trigger 2.5s celebratory shimmer burst + chime whenever a color set newly completes
+  // Trigger an exact 2-second glow + chime whenever a color set newly completes
   const [justCompletedGroups, setJustCompletedGroups] = useState<Set<ColorGroup>>(() => new Set());
   const prevCompletedGroupsRef = useRef<Set<ColorGroup> | null>(null);
   const prevRoomCodeRef = useRef<string>(gameState.roomCode);
+  const glowTimersRef = useRef<Set<number>>(new Set());
+
+  useEffect(() => {
+    return () => {
+      for (const id of glowTimersRef.current) {
+        window.clearTimeout(id);
+      }
+      glowTimersRef.current.clear();
+    };
+  }, []);
 
   useEffect(() => {
     if (prevRoomCodeRef.current !== gameState.roomCode) {
       prevRoomCodeRef.current = gameState.roomCode;
       prevCompletedGroupsRef.current = new Set(completedColorGroups);
+      for (const id of glowTimersRef.current) {
+        window.clearTimeout(id);
+      }
+      glowTimersRef.current.clear();
       setJustCompletedGroups(new Set());
       return;
     }
@@ -146,15 +160,15 @@ export const GameBoard = memo(function GameBoard({
       return next;
     });
 
-    const timer = window.setTimeout(() => {
+    const timerId = window.setTimeout(() => {
+      glowTimersRef.current.delete(timerId);
       setJustCompletedGroups((prev) => {
         const next = new Set(prev);
         for (const g of newlyCompleted) next.delete(g);
         return next;
       });
-    }, 2500);
-
-    return () => window.clearTimeout(timer);
+    }, 2000);
+    glowTimersRef.current.add(timerId);
   }, [completedColorGroups, gameState.roomCode]);
 
   const boardStyleClass =
@@ -226,7 +240,6 @@ export const GameBoard = memo(function GameBoard({
             );
           })}
 
-          {/* Center Board Area: Header, Compact Bottom-Faded Side Emblems, Dice, Centralized Actions & Live Log */}
           <div className="board-center">
             <div className="center-turn-header">
               <div className="turn-pill">
@@ -257,7 +270,6 @@ export const GameBoard = memo(function GameBoard({
 
             <div className="center-dice-stage">
               <div className="center-dice-arena">
-                {/* Compact, Closer-to-Center Subtle Side Logos with Bottom Fade */}
                 <div className="center-side-emblem center-side-left" aria-hidden="true">
                   <CapitalLoopLogo variant="mark" size={24} />
                   <span>{map.visualStyle === 'LUXURY_EMPIRE' ? 'PRESTIGE' : map.visualStyle === 'CORPORATE_EMPIRE' ? 'BRANDS' : 'GLOBAL'}</span>
