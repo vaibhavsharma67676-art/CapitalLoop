@@ -12,6 +12,35 @@ export type GamePhase =
   | 'POST_ROLL_ACTIONS'
   | 'GAME_OVER';
 
+export type CreditRating = 'VIP' | 'STANDARD' | 'RISKY';
+export type LoanTier = 'STANDARD' | 'EXPRESS';
+
+export interface PlayerLoanState {
+  id: string;
+  tier: LoanTier;
+  principal: number;
+  /** Total amount originally due (principal + flat interest). */
+  totalOwed: number;
+  /** Remaining balance left to clear. */
+  remainingBalance: number;
+  /** Flat interest rate applied on issuance (%). */
+  interestPercent: number;
+  /** Reduced flat interest rate when paid in full within 2 of the borrower's turns (%). */
+  earlyPayoffInterestPercent: number;
+  /** Borrower turns elapsed since issuance (for 2-turn Early Payoff Discount). */
+  turnsElapsed: number;
+  /** For STANDARD: auto-EMI deducted on each Start pass. For EXPRESS: 0. */
+  emiPerStartPass: number;
+  /** For EXPRESS: borrower turns remaining before mandatory settlement. Null for STANDARD. */
+  turnsRemaining: number | null;
+  /** Property tileId pledged as collateral (STANDARD tier only). */
+  collateralTileId: number | null;
+  /** True when a Standard loan missed an EMI and is open for Hostile Buyout / Foreclosure. */
+  isDefaulted: boolean;
+  /** Grace turns left after default before Bank Foreclosure Auction triggers. */
+  defaultGraceTurnsLeft: number | null;
+}
+
 export interface PropertyState {
   tileId: number;
   ownerId: string | null;
@@ -46,6 +75,14 @@ export interface PlayerGameState {
   isBot?: boolean;
   botDifficulty?: BotDifficulty | null;
   stats: PlayerStats;
+  /** Active Bank Loan (max 1 active at a time). */
+  activeLoan?: PlayerLoanState | null;
+  /** Bank Credit Rating controlling interest rates & max borrow limits. */
+  creditRating?: CreditRating;
+  /** Total loans issued to this player in this match (capped at 2). */
+  loansTakenCount?: number;
+  /** Count of loans repaid in full without defaulting. */
+  loansRepaidOnTime?: number;
   /**
    * CapitalLoop master update — Section 15: consecutive missed turns.
    * Authoritative server-side counter. Reset to 0 the moment a player
@@ -135,6 +172,7 @@ export type GameLogType =
   | 'RENT'
   | 'BUILD'
   | 'MORTGAGE'
+  | 'LOAN'
   | 'AUCTION'
   | 'TRADE'
   | 'CARD'
