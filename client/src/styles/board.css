@@ -3,7 +3,7 @@
    • Diluted country-flag & brand color washes layered over frosted tiles
    • Spacious 1.58fr tile tracks with crisp bold property names & flag breathing gap
    • Minimal colourful gradient START corner tile (text-only)
-   • Hardware-composited token animation (transform-only, zero repaint)
+   • Hardware-composited token, dice, 2s set-glow & cash-delta animations
    • CSS containment isolated per tile, center canvas & activity log
    ============================================================================ */
 
@@ -165,7 +165,7 @@
   background-image: var(--tile-flag-tint, none), var(--board-tile-bg);
   border: 1px solid var(--board-tile-border);
   box-shadow: var(--board-tile-shadow);
-  transition: border-color 0.15s ease;
+  transition: border-color 0.12s ease;
 }
 
 .board-tile:hover .tile-glass-surface {
@@ -197,7 +197,6 @@
   flex-direction: row;
 }
 
-/* Clean breathing space below round flag / icon before the property name */
 .tile-flag-spacer {
   flex: 0 0 clamp(14px, 1.7vw, 20px);
   width: 100%;
@@ -209,7 +208,6 @@
   height: 100%;
 }
 
-/* Full Property Name Zone — Subtle extra gap from flag on all 4 edges */
 .tile-name-zone {
   flex: 0 0 auto;
   width: 100%;
@@ -294,7 +292,6 @@
   transform: rotate(180deg);
 }
 
-/* Dedicated Token Gap + Centered Red MORT. */
 .tile-token-gap {
   flex: 1 1 auto;
   width: 100%;
@@ -335,7 +332,6 @@
   transform: rotate(180deg);
 }
 
-/* Centered Icon Zone for Treasury, Surprise, Income Tax & Luxury Tax */
 .tile-special-icon-zone {
   flex: 1 1 auto;
   display: flex;
@@ -388,7 +384,7 @@
   align-items: center;
   justify-content: center;
   padding: 0 2px;
-  transition: background-color 0.2s ease;
+  transition: background-color 0.14s ease;
 }
 
 .tile-edge-left .tile-outer-strip,
@@ -735,7 +731,8 @@
 
 /* Inline event banner */
 .desktop-event-slot {
-  width: 92%;
+  width: 96%;
+  max-width: 100%;
   flex-shrink: 0;
 }
 .mobile-event-slot {
@@ -746,18 +743,19 @@
   width: 100%;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 8px 11px;
   border-radius: 11px;
   background: var(--glass-banner-bg);
   border: 1px solid var(--border-subtle);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.10);
-  animation: bannerSlideIn 0.2s ease-out;
+  animation: bannerSlideIn 0.14s ease-out;
 }
 
 @keyframes bannerSlideIn {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translate3d(0, -4px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 .inline-event-banner.event-chance { border-left: 3.5px solid #F59E0B; }
@@ -808,7 +806,7 @@
   gap: 9px;
   flex-shrink: 0;
   width: 100%;
-  margin-top: clamp(8px, 1.5vw, 18px);
+  margin-top: clamp(2px, 0.8vw, 10px);
   padding: 2px 0;
 }
 
@@ -853,7 +851,7 @@
   color: #10B981;
 }
 
-/* Larger Crisp White Dice */
+/* Larger Crisp White Dice — Fast Snappy Roll */
 .dice-pair {
   display: flex;
   align-items: center;
@@ -877,7 +875,7 @@
   padding: 8px;
   gap: 3.5px;
   transform: rotate(-4deg);
-  transition: transform 0.18s ease;
+  transition: transform 0.12s ease-out;
 }
 
 .die-cube:nth-child(2) {
@@ -886,15 +884,15 @@
 
 .die-cube.rolling {
   will-change: transform;
-  animation: diceRoll 0.52s cubic-bezier(0.25, 1, 0.4, 1) infinite;
+  animation: diceRoll 0.34s cubic-bezier(0.25, 1, 0.4, 1) infinite;
 }
 
 @keyframes diceRoll {
-  0% { transform: rotate(0deg) translateY(0) scale(1); }
-  25% { transform: rotate(-20deg) translateY(-5px) scale(1.06); }
-  50% { transform: rotate(16deg) translateY(-2px) scale(0.95); }
-  75% { transform: rotate(-10deg) translateY(-3px) scale(1.04); }
-  100% { transform: rotate(0deg) translateY(0) scale(1); }
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  25% { transform: translate3d(0, -5px, 0) rotate(-20deg) scale(1.06); }
+  50% { transform: translate3d(0, -2px, 0) rotate(16deg) scale(0.95); }
+  75% { transform: translate3d(0, -3px, 0) rotate(-10deg) scale(1.04); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -943,7 +941,7 @@
   color: #FFFFFF;
   border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow: 0 6px 18px rgba(255, 90, 54, 0.34);
-  transition: transform 0.14s ease, box-shadow 0.16s ease, background 0.16s ease;
+  transition: transform 0.1s ease, box-shadow 0.12s ease, background 0.12s ease;
 }
 
 .btn-roll-dice:not(:disabled):hover {
@@ -976,8 +974,8 @@
 .center-log-box {
   width: 88%;
   margin: auto auto 6px auto;
-  flex: 0 1 46%;
-  min-height: 80px;
+  flex: 1 1 0;
+  min-height: 54px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1027,8 +1025,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: transform 0.1s ease-out;
+}
+
+.board-player-token.is-moving {
   will-change: transform;
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: none;
 }
 
 .board-player-token.fallback-pos {
@@ -1070,15 +1072,13 @@
   z-index: 22;
 }
 
-/* Pure GPU scale pulse on inner token disc (never triggers filter repaints) */
 .board-player-token.active-mover .emoji-player-token {
-  will-change: transform;
-  animation: emojiTokenScalePulse 1.8s ease-in-out infinite;
+  animation: emojiTokenScalePulse 1.4s ease-in-out infinite;
 }
 
 @keyframes emojiTokenScalePulse {
   0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.1); }
+  50% { transform: scale(1.09); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1094,85 +1094,59 @@
 }
 
 /* ============================================================================
-   Property Full-Set Glow Effect & Floating Cash Delta (+$200 / -$200)
+   2-Second GPU-Only Property Set Glow (Opacity + Transform Only — Zero Repaint)
    ============================================================================ */
-.board-tile.tile-set-complete {
-  z-index: 6;
-}
-
-.board-tile.tile-set-complete .tile-glass-surface {
-  border-color: var(--set-glow-solid, #facc15);
-  box-shadow:
-    inset 0 0 10px var(--set-glow-soft, rgba(250, 204, 21, 0.4)),
-    0 0 10px var(--set-glow-soft, rgba(250, 204, 21, 0.42)),
-    0 0 2px var(--set-glow-strong, rgba(250, 204, 21, 0.78));
-  animation: fullSetSteadyGlow 2.8s ease-in-out infinite;
-}
-
-.board-tile.tile-set-complete .tile-outer-owned {
-  box-shadow:
-    inset 0 0 8px rgba(255, 255, 255, 0.48),
-    0 0 10px var(--set-glow-soft, rgba(250, 204, 21, 0.5));
+.board-tile.tile-set-just-completed {
+  z-index: 8;
 }
 
 .board-tile.tile-set-just-completed .tile-glass-surface {
-  animation:
-    fullSetUnlockBurst 0.9s cubic-bezier(0.22, 1, 0.36, 1) 2,
-    fullSetSteadyGlow 2.8s ease-in-out 1.8s infinite;
+  border-color: var(--set-glow-solid, #facc15);
+}
+
+.board-tile.tile-set-just-completed .tile-glass-surface::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  border: 2px solid var(--set-glow-solid, #facc15);
+  box-shadow: inset 0 0 16px var(--set-glow-strong, rgba(250, 204, 21, 0.85));
+  will-change: opacity;
+  animation: fullSetGlowFade 2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .board-tile.tile-set-just-completed .tile-glass-surface::after {
   content: '';
   position: absolute;
-  inset: -20%;
+  inset: -15%;
   pointer-events: none;
   background: linear-gradient(
     115deg,
     transparent 30%,
-    rgba(255, 255, 255, 0.72) 50%,
+    rgba(255, 255, 255, 0.75) 50%,
     transparent 70%
   );
-  transform: translateX(-130%);
-  animation: fullSetShimmerSweep 1.15s cubic-bezier(0.22, 1, 0.36, 1) 2;
+  will-change: transform, opacity;
+  animation: fullSetShimmerSweep 0.9s cubic-bezier(0.22, 1, 0.36, 1) 2 forwards;
 }
 
-@keyframes fullSetSteadyGlow {
-  0%, 100% {
-    box-shadow:
-      inset 0 0 8px var(--set-glow-soft, rgba(250, 204, 21, 0.35)),
-      0 0 7px var(--set-glow-soft, rgba(250, 204, 21, 0.36));
-  }
-  50% {
-    box-shadow:
-      inset 0 0 13px var(--set-glow-strong, rgba(250, 204, 21, 0.65)),
-      0 0 15px var(--set-glow-strong, rgba(250, 204, 21, 0.72));
-  }
-}
-
-@keyframes fullSetUnlockBurst {
-  0% {
-    box-shadow:
-      inset 0 0 6px var(--set-glow-soft, rgba(250, 204, 21, 0.4)),
-      0 0 6px var(--set-glow-soft, rgba(250, 204, 21, 0.4));
-  }
-  50% {
-    box-shadow:
-      inset 0 0 18px rgba(255, 255, 255, 0.75),
-      0 0 24px var(--set-glow-strong, rgba(250, 204, 21, 0.95));
-  }
-  100% {
-    box-shadow:
-      inset 0 0 10px var(--set-glow-soft, rgba(250, 204, 21, 0.42)),
-      0 0 11px var(--set-glow-soft, rgba(250, 204, 21, 0.45));
-  }
+@keyframes fullSetGlowFade {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  45% { opacity: 0.6; }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 @keyframes fullSetShimmerSweep {
-  0% { transform: translateX(-130%); }
-  100% { transform: translateX(130%); }
+  0% { transform: translate3d(-130%, 0, 0); opacity: 0.95; }
+  100% { transform: translate3d(130%, 0, 0); opacity: 0; }
 }
 
-/* Floating +$200 / -$200 Cash Delta Pills Below Player Boxes */
+/* ============================================================================
+   Fast, Smooth Floating +$200 / -$200 Cash Delta Pills (1.15s GPU-Composited)
+   ============================================================================ */
 .cash-delta-anchor {
   position: absolute;
   right: 10px;
@@ -1205,18 +1179,18 @@
   letter-spacing: 0.01em;
   white-space: nowrap;
   will-change: transform, opacity;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
-  animation: cashDeltaDropFloat 2.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  animation: cashDeltaDropFloat 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .cash-delta-pill.is-gain {
-  background: rgba(16, 185, 129, 0.94);
+  background: rgba(16, 185, 129, 0.96);
   color: #ffffff;
   border: 1px solid rgba(167, 243, 208, 0.8);
 }
 
 .cash-delta-pill.is-loss {
-  background: rgba(239, 68, 68, 0.94);
+  background: rgba(239, 68, 68, 0.96);
   color: #ffffff;
   border: 1px solid rgba(254, 202, 202, 0.8);
 }
@@ -1224,29 +1198,24 @@
 @keyframes cashDeltaDropFloat {
   0% {
     opacity: 0;
-    transform: translate3d(0, -4px, 0) scale(0.8);
+    transform: translate3d(0, -2px, 0) scale(0.82);
   }
-  16% {
+  18% {
     opacity: 1;
-    transform: translate3d(0, 10px, 0) scale(1.06);
+    transform: translate3d(0, 9px, 0) scale(1.05);
   }
-  30% {
-    opacity: 1;
-    transform: translate3d(0, 14px, 0) scale(1);
-  }
-  75% {
-    opacity: 0.96;
-    transform: translate3d(0, 19px, 0) scale(1);
+  70% {
+    opacity: 0.98;
+    transform: translate3d(0, 15px, 0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translate3d(0, 30px, 0) scale(0.92);
+    transform: translate3d(0, 24px, 0) scale(0.92);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .board-tile.tile-set-complete .tile-glass-surface,
-  .board-tile.tile-set-just-completed .tile-glass-surface,
+  .board-tile.tile-set-just-completed .tile-glass-surface::before,
   .board-tile.tile-set-just-completed .tile-glass-surface::after {
     animation: none;
   }
