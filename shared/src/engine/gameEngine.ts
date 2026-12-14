@@ -1,5 +1,6 @@
 import { CHANCE_CARD_BY_ID } from '../cards/chanceCards';
 import { COMMUNITY_CARD_BY_ID } from '../cards/communityCards';
+import { BANK_LOAN_CONFIG, getLoanPayoffInfo, getLoanTerms } from '../constants/defaults';
 import {
   EXTRA_TIME_GRANT_SECONDS,
   EXTRA_TIME_MAX_PER_TURN_SECONDS,
@@ -41,9 +42,11 @@ import { isPurchasableTile } from '../types/board';
 import type { CardDeckType, CardDefinition } from '../types/cards';
 import type { GameDomainEvent } from '../types/events';
 import type {
+  CreditRating,
   DiceRollResult,
   GamePhase,
   GameState,
+  PlayerGameState,
   TradeOffer,
   TradeOfferItem,
 } from '../types/game';
@@ -88,6 +91,112 @@ function formatDurationLabel(seconds: number): string {
 
 function fail(code: ActionErrorCode, error: string): ActionResult {
   return { ok: false, code, error };
+}
+
+function isPropertyPledgedCollateral(state: GameState, tileId: number): boolean {
+  for (const p of Object.values(state.players)) {
+    if (!p.isBankrupt && p.activeLoan?.collateralTileId === tileId) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function upgradeCreditRatingOnRepay(player: PlayerGameState, hadDefault: boolean): CreditRating {
+  const current: CreditRating = player.creditRating ?? 'STANDARD';
+  if (hadDefault) return current;
+  player.loansRepaidOnTime = (player.loansRepaidOnTime ?? 0) + 1;
+  if (current === 'RISKY') {
+    player.creditRating = 'STANDARD';
+  } else {
+    player.creditRating = 'VIP';
+  }
+  return player.creditRating;
+}
+
+function processStartPassLoanEmi(
+  state: GameState,
+  playerId: string,
+  rng: RngProvider,
+  events: GameDomainEvent[],
+): void {
+  if (!state.settings.bankLoansEnabled) return;
+  const player = state.players[playerId];
+  const loan = player?.activeLoan;
+  if (!player || player.isBankrupt || !loan || loan.tier !== 'STANDARD') return;
+
+  const emiDue = Math.min(loan.emiPerStartPass, loan.remainingBalance);
+  if (emiDue <= 0) return;
+
+  if (player.cash >= emiDue) {
+    player.cash -= emiDue;
+    loan.remainingBalance -= emiDue;
+    const paidInFull = loan.remainingBalance <= 0;
+
+    if (paidInFull) {
+      const hadDefault = loan.isDefaulted;
+      player.activeLoan = null;
+      const newRating = upgradeCreditRatingOnRepay(player, hadDefault);
+      appendLog(
+        state,
+        rng,
+        'LOAN',
+        `${player.nickname} paid final $${emiDue} Start-pass EMI and cleared their Bank Loan! Credit: ${newRating}.`,
+        { actorId: player.id, amount: emiDue },
+      );
+      events.push({
+        type: 'LOAN_REPAID',
+        playerId: player.id,
+        amount: emiDue,
+        remainingBalance: 0,
+        paidInFull: true,
+      });
+    } else {
+      if (loan.isDefaulted) {
+        loan.isDefaulted = false;
+        loan.defaultGraceTurnsLeft = null;
+      }
+      appendLog(
+        state,
+        rng,
+        'LOAN',
+        `${player.nickname} auto-paid $${emiDue} Bank Loan EMI on Start pass ($${loan.remainingBalance} remaining).`,
+        { actorId: player.id, amount: emiDue },
+      );
+      events.push({
+        type: 'LOAN_REPAID',
+        playerId: player.id,
+        amount: emiDue,
+        remainingBalance: loan.remainingBalance,
+        paidInFull: false,
+      });
+    }
+    return;
+  }
+
+  // Missed EMI -> loan enters Default state; rivals can execute Hostile Debt Buyout or Bank forecloses next turn
+  loan.isDefaulted = true;
+  if (loan.defaultGraceTurnsLeft === null) {
+    loan.defaultGraceTurnsLeft = 1;
+  }
+  player.creditRating = 'RISKY';
+  const tileName =
+    loan.collateralTileId !== null
+      ? getTileById(state.settings.mapId, loan.collateralTileId).name
+      : 'collateral';
+  appendLog(
+    state,
+    rng,
+    'LOAN',
+    `${player.nickname} missed a $${emiDue} Loan EMI! ${tileName} is in DEFAULT — rivals may buy out the loan, or clear it before next turn ends to avoid foreclosure.`,
+    { actorId: player.id, tileId: loan.collateralTileId ?? undefined, amount: emiDue },
+  );
+  events.push({
+    type: 'LOAN_DEFAULTED',
+    playerId: player.id,
+    collateralTileId: loan.collateralTileId,
+    reason: `Missed $${emiDue} Start-pass EMI`,
+  });
 }
 
 /** Human-readable label for timeout logs. */
@@ -603,6 +712,9 @@ function resolveDrawnCard(
         passedStart: move.passedStart,
         startBonus: move.startBonus,
       });
+      if (move.passedStart) {
+        processStartPassLoanEmi(state, player.id, rng, events);
+      }
       resolveLanding(state, player.id, diceTotal, grantExtraTurn, rng, events);
       return;
     }
@@ -617,6 +729,9 @@ function resolveDrawnCard(
         passedStart: move.passedStart,
         startBonus: move.startBonus,
       });
+      if (move.passedStart) {
+        processStartPassLoanEmi(state, player.id, rng, events);
+      }
       resolveLanding(state, player.id, diceTotal, grantExtraTurn, rng, events);
       return;
     }
@@ -632,6 +747,9 @@ function resolveDrawnCard(
         passedStart: move.passedStart,
         startBonus: move.startBonus,
       });
+      if (move.passedStart) {
+        processStartPassLoanEmi(state, player.id, rng, events);
+      }
       resolveLanding(state, player.id, diceTotal, grantExtraTurn, rng, events, {
         transitMultiplier: card.effect.rentMultiplier,
       });
@@ -649,6 +767,9 @@ function resolveDrawnCard(
         passedStart: move.passedStart,
         startBonus: move.startBonus,
       });
+      if (move.passedStart) {
+        processStartPassLoanEmi(state, player.id, rng, events);
+      }
       resolveLanding(state, player.id, diceTotal, grantExtraTurn, rng, events, {
         utilityMultiplier: card.effect.diceMultiplier,
       });
@@ -831,6 +952,9 @@ function handleRollDice(
         passedStart: move.passedStart,
         startBonus: move.startBonus,
       });
+      if (move.passedStart) {
+        processStartPassLoanEmi(state, player.id, rng, events);
+      }
       // Escaping jail via doubles does NOT grant an extra roll
       resolveLanding(state, player.id, roll.total, false, rng, events);
       return { ok: true, state, events };
@@ -868,6 +992,9 @@ function handleRollDice(
         passedStart: move.passedStart,
         startBonus: move.startBonus,
       });
+      if (move.passedStart) {
+        processStartPassLoanEmi(state, player.id, rng, events);
+      }
       resolveLanding(state, player.id, roll.total, false, rng, events);
       return { ok: true, state, events };
     }
@@ -921,6 +1048,9 @@ function handleRollDice(
       `${player.nickname} passed Start and collected $${move.startBonus}.`,
       { actorId: player.id, tileId: 0, amount: move.startBonus },
     );
+  }
+  if (move.passedStart) {
+    processStartPassLoanEmi(state, player.id, rng, events);
   }
 
   const grantExtraTurn = roll.isDoubles && state.settings.doublesExtraTurn;
@@ -1085,6 +1215,9 @@ export function applyGameAction(
       if (state.phase !== 'WAITING_FOR_ROLL' && state.phase !== 'POST_ROLL_ACTIONS') {
         return fail('INVALID_PHASE', 'Resolve the current action before building.');
       }
+      if (isPropertyPledgedCollateral(state, action.tileId)) {
+        return fail('RULE_VIOLATION', 'Repay your Bank Loan before building on collateral property.');
+      }
       const check = validateBuildHouse(state, actorId, action.tileId);
       if (!check.valid) {
         return fail(check.code, check.error);
@@ -1123,6 +1256,9 @@ export function applyGameAction(
       }
       if (state.phase !== 'WAITING_FOR_ROLL' && state.phase !== 'POST_ROLL_ACTIONS') {
         return fail('INVALID_PHASE', 'Resolve the current action before building a hotel.');
+      }
+      if (isPropertyPledgedCollateral(state, action.tileId)) {
+        return fail('RULE_VIOLATION', 'Repay your Bank Loan before building on collateral property.');
       }
 
       const check = validateBuildHotel(state, actorId, action.tileId);
@@ -1209,6 +1345,9 @@ export function applyGameAction(
         }
         return fail('INVALID_PHASE', 'Cannot mortgage right now.');
       }
+      if (isPropertyPledgedCollateral(state, action.tileId)) {
+        return fail('RULE_VIOLATION', 'Cannot mortgage a property pledged as Bank Loan collateral.');
+      }
 
       const check = validateMortgage(state, actorId, action.tileId);
       if (!check.valid) {
@@ -1293,6 +1432,9 @@ export function applyGameAction(
         }
         return fail('INVALID_PHASE', 'Cannot delete properties right now.');
       }
+      if (isPropertyPledgedCollateral(state, action.tileId)) {
+        return fail('RULE_VIOLATION', 'Cannot return a property pledged as Bank Loan collateral.');
+      }
 
       const tile = getTileById(state.settings.mapId, action.tileId);
       const prop = state.properties[action.tileId];
@@ -1350,6 +1492,313 @@ export function applyGameAction(
           : `${player.nickname} returned ${tile.name} to the Bank for a full $${refund} refund.`,
         { actorId: player.id, tileId: tile.id, amount: refund },
       );
+
+      state.version += 1;
+      return { ok: true, state, events };
+    }
+
+    case 'TAKE_LOAN': {
+      if (!state.settings.bankLoansEnabled) {
+        return fail('FEATURE_DISABLED', 'Bank Loans are disabled in this room.');
+      }
+      const isDebtor = state.phase === 'DEBT_RESOLUTION' && state.pendingDebt?.debtorId === actorId;
+      const allowedPhase =
+        isDebtor ||
+        (isCurrentTurn &&
+          (state.phase === 'WAITING_FOR_ROLL' ||
+            state.phase === 'AWAITING_BUY_DECISION' ||
+            state.phase === 'POST_ROLL_ACTIONS'));
+      if (!allowedPhase) {
+        return fail(
+          isCurrentTurn ? 'INVALID_PHASE' : 'NOT_YOUR_TURN',
+          isCurrentTurn
+            ? 'Cannot take a Bank Loan during the current action.'
+            : 'You can only take a Bank Loan on your turn or while settling debt.',
+        );
+      }
+
+      const player = state.players[actorId]!;
+      if (player.activeLoan) {
+        return fail('RULE_VIOLATION', 'You already have an active Bank Loan. Repay it first.');
+      }
+      if ((player.loansTakenCount ?? 0) >= BANK_LOAN_CONFIG.maxLoansPerMatch) {
+        return fail(
+          'RULE_VIOLATION',
+          `Match loan limit reached (${BANK_LOAN_CONFIG.maxLoansPerMatch} loans max per match).`,
+        );
+      }
+
+      const rating: CreditRating = player.creditRating ?? 'STANDARD';
+      const maxAllowed = BANK_LOAN_CONFIG.maxAmountByCredit[rating][action.tier];
+      if (
+        !Number.isInteger(action.amount) ||
+        action.amount < BANK_LOAN_CONFIG.minAmount ||
+        action.amount > maxAllowed ||
+        action.amount % BANK_LOAN_CONFIG.amountStep !== 0
+      ) {
+        return fail(
+          'RULE_VIOLATION',
+          `Loan amount must be between $${BANK_LOAN_CONFIG.minAmount} and $${maxAllowed} (in $${BANK_LOAN_CONFIG.amountStep} steps) for your ${rating} credit rating.`,
+        );
+      }
+
+      let resolvedCollateralId: number | null = null;
+      if (action.tier === 'STANDARD') {
+        if (action.collateralTileId === undefined || action.collateralTileId === null) {
+          return fail('INVALID_TARGET', 'Select an unmortgaged property as collateral for a Standard Loan.');
+        }
+        const tile = getTileById(state.settings.mapId, action.collateralTileId);
+        const prop = state.properties[action.collateralTileId];
+        if (!isPurchasableTile(tile) || !prop || prop.ownerId !== actorId) {
+          return fail('INVALID_TARGET', 'You must own the selected collateral property.');
+        }
+        if (prop.mortgaged) {
+          return fail('RULE_VIOLATION', 'Mortgaged properties cannot be used as loan collateral.');
+        }
+        if (prop.houses > 0) {
+          return fail('RULE_VIOLATION', 'Sell buildings on this property before pledging it as collateral.');
+        }
+        if (tile.type === 'STREET') {
+          const groupHasBuildings = Object.values(state.properties).some((otherProp) => {
+            if (otherProp.houses <= 0) return false;
+            const otherTile = getTileById(state.settings.mapId, otherProp.tileId);
+            return otherTile.type === 'STREET' && otherTile.colorGroup === tile.colorGroup;
+          });
+          if (groupHasBuildings) {
+            return fail(
+              'RULE_VIOLATION',
+              'Cannot pledge a property from a color group that has buildings.',
+            );
+          }
+        }
+        resolvedCollateralId = tile.id;
+      }
+
+      const quote = getLoanTerms(action.tier, rating, action.amount);
+      player.cash += action.amount;
+      player.loansTakenCount = (player.loansTakenCount ?? 0) + 1;
+      player.activeLoan = {
+        id: rng.nextId('loan'),
+        tier: action.tier,
+        principal: action.amount,
+        totalOwed: quote.totalOwed,
+        remainingBalance: quote.totalOwed,
+        interestPercent: quote.interestPercent,
+        earlyPayoffInterestPercent: quote.earlyPayoffInterestPercent,
+        turnsElapsed: 0,
+        emiPerStartPass: quote.emiPerStartPass,
+        turnsRemaining: quote.turnsRemaining,
+        collateralTileId: resolvedCollateralId,
+        isDefaulted: false,
+        defaultGraceTurnsLeft: null,
+      };
+
+      // Cancel any pending trades involving the newly pledged collateral property
+      if (resolvedCollateralId !== null) {
+        for (const trade of state.trades) {
+          if (
+            trade.status === 'PENDING' &&
+            (trade.offered.propertyIds.includes(resolvedCollateralId) ||
+              trade.requested.propertyIds.includes(resolvedCollateralId))
+          ) {
+            trade.status = 'CANCELLED';
+            events.push({ type: 'TRADE_UPDATED', tradeId: trade.id, status: 'CANCELLED' });
+          }
+        }
+      }
+
+      const collateralLabel =
+        resolvedCollateralId !== null
+          ? ` (Collateral: ${getTileById(state.settings.mapId, resolvedCollateralId).name}, EMI $${quote.emiPerStartPass}/Start)`
+          : ` (Due in ${quote.turnsRemaining} turns)`;
+      appendLog(
+        state,
+        rng,
+        'LOAN',
+        `${player.nickname} took a $${action.amount} ${action.tier === 'STANDARD' ? 'Standard' : 'Express'} Bank Loan — $${quote.totalOwed} due${collateralLabel}.`,
+        { actorId: player.id, tileId: resolvedCollateralId ?? undefined, amount: action.amount },
+      );
+      events.push({
+        type: 'LOAN_TAKEN',
+        playerId: player.id,
+        tier: action.tier,
+        principal: action.amount,
+        totalOwed: quote.totalOwed,
+        collateralTileId: resolvedCollateralId,
+      });
+
+      state.version += 1;
+      return { ok: true, state, events };
+    }
+
+    case 'REPAY_LOAN': {
+      if (!state.settings.bankLoansEnabled) {
+        return fail('FEATURE_DISABLED', 'Bank Loans are disabled in this room.');
+      }
+      if (!isCurrentTurn) {
+        return fail('NOT_YOUR_TURN', 'You can only repay your Bank Loan on your turn.');
+      }
+      if (
+        state.phase !== 'WAITING_FOR_ROLL' &&
+        state.phase !== 'AWAITING_BUY_DECISION' &&
+        state.phase !== 'POST_ROLL_ACTIONS'
+      ) {
+        return fail('INVALID_PHASE', 'Resolve the current action before repaying your loan.');
+      }
+
+      const player = state.players[actorId]!;
+      const loan = player.activeLoan;
+      if (!loan) {
+        return fail('RULE_VIOLATION', 'You do not have an active Bank Loan.');
+      }
+
+      const payoff = getLoanPayoffInfo(loan);
+      const requestedAmount = action.amount;
+      const isFullPayoff =
+        requestedAmount === undefined || requestedAmount >= payoff.fullPayoffAmount;
+
+      if (isFullPayoff) {
+        if (player.cash < payoff.fullPayoffAmount) {
+          return fail(
+            'INSUFFICIENT_FUNDS',
+            `Need $${payoff.fullPayoffAmount} to pay off your loan in full.`,
+          );
+        }
+
+        const hadDefault = loan.isDefaulted;
+        player.cash -= payoff.fullPayoffAmount;
+        player.activeLoan = null;
+        const newRating = upgradeCreditRatingOnRepay(player, hadDefault);
+
+        appendLog(
+          state,
+          rng,
+          'LOAN',
+          payoff.isEarlyDiscount
+            ? `${player.nickname} repaid their Bank Loan early for $${payoff.fullPayoffAmount} (saved $${payoff.discountSaved} discount)! Credit: ${newRating}.`
+            : `${player.nickname} repaid their Bank Loan in full ($${payoff.fullPayoffAmount}). Credit: ${newRating}.`,
+          { actorId: player.id, amount: payoff.fullPayoffAmount },
+        );
+        events.push({
+          type: 'LOAN_REPAID',
+          playerId: player.id,
+          amount: payoff.fullPayoffAmount,
+          remainingBalance: 0,
+          paidInFull: true,
+        });
+
+        state.version += 1;
+        return { ok: true, state, events };
+      }
+
+      // Partial repayment
+      if (!Number.isInteger(requestedAmount) || requestedAmount < 50) {
+        return fail('RULE_VIOLATION', 'Partial loan repayment must be at least $50.');
+      }
+      if (player.cash < requestedAmount) {
+        return fail('INSUFFICIENT_FUNDS', `Need $${requestedAmount} to make this loan payment.`);
+      }
+
+      player.cash -= requestedAmount;
+      loan.remainingBalance = Math.max(0, loan.remainingBalance - requestedAmount);
+
+      if (loan.isDefaulted && requestedAmount >= Math.min(loan.emiPerStartPass, loan.remainingBalance + requestedAmount)) {
+        loan.isDefaulted = false;
+        loan.defaultGraceTurnsLeft = null;
+      }
+
+      appendLog(
+        state,
+        rng,
+        'LOAN',
+        `${player.nickname} paid $${requestedAmount} toward their Bank Loan ($${loan.remainingBalance} left).`,
+        { actorId: player.id, amount: requestedAmount },
+      );
+      events.push({
+        type: 'LOAN_REPAID',
+        playerId: player.id,
+        amount: requestedAmount,
+        remainingBalance: loan.remainingBalance,
+        paidInFull: false,
+      });
+
+      state.version += 1;
+      return { ok: true, state, events };
+    }
+
+    case 'BUYOUT_LOAN': {
+      if (!state.settings.bankLoansEnabled) {
+        return fail('FEATURE_DISABLED', 'Bank Loans are disabled in this room.');
+      }
+      if (!isCurrentTurn) {
+        return fail('NOT_YOUR_TURN', 'You can only execute a Hostile Loan Buyout on your turn.');
+      }
+      if (state.phase !== 'WAITING_FOR_ROLL' && state.phase !== 'POST_ROLL_ACTIONS') {
+        return fail('INVALID_PHASE', 'Resolve the current action before buying out a loan.');
+      }
+      if (action.targetPlayerId === actorId) {
+        return fail('INVALID_TARGET', 'Use Repay Loan to settle your own loan.');
+      }
+
+      const buyer = state.players[actorId]!;
+      const debtor = state.players[action.targetPlayerId];
+      if (!debtor || debtor.isBankrupt) {
+        return fail('PLAYER_NOT_FOUND', 'Target player not found.');
+      }
+      const loan = debtor.activeLoan;
+      if (!loan || !loan.isDefaulted || loan.collateralTileId === null) {
+        return fail(
+          'RULE_VIOLATION',
+          'Hostile Buyout is only available on defaulted collateral loans.',
+        );
+      }
+
+      const buyoutCost = loan.remainingBalance;
+      if (buyer.cash < buyoutCost) {
+        return fail(
+          'INSUFFICIENT_FUNDS',
+          `Need $${buyoutCost} to buy out ${debtor.nickname}'s defaulted loan.`,
+        );
+      }
+
+      const tileId = loan.collateralTileId;
+      const prop = state.properties[tileId];
+      const tile = getTileById(state.settings.mapId, tileId);
+      if (!prop || prop.ownerId !== debtor.id) {
+        return fail('INVALID_TARGET', 'Collateral property is no longer available.');
+      }
+
+      buyer.cash -= buyoutCost;
+      prop.ownerId = buyer.id;
+      prop.mortgaged = false;
+      prop.houses = 0;
+      debtor.activeLoan = null;
+
+      for (const trade of state.trades) {
+        if (
+          trade.status === 'PENDING' &&
+          (trade.offered.propertyIds.includes(tileId) ||
+            trade.requested.propertyIds.includes(tileId))
+        ) {
+          trade.status = 'CANCELLED';
+          events.push({ type: 'TRADE_UPDATED', tradeId: trade.id, status: 'CANCELLED' });
+        }
+      }
+
+      appendLog(
+        state,
+        rng,
+        'LOAN',
+        `HOSTILE BUYOUT! ${buyer.nickname} paid $${buyoutCost} to clear ${debtor.nickname}'s defaulted loan and seized ${tile.name}!`,
+        { actorId: buyer.id, tileId, amount: buyoutCost },
+      );
+      events.push({
+        type: 'LOAN_BUYOUT',
+        buyerId: buyer.id,
+        debtorId: debtor.id,
+        tileId,
+        amount: buyoutCost,
+      });
 
       state.version += 1;
       return { ok: true, state, events };
@@ -1463,6 +1912,22 @@ export function applyGameAction(
         return fail('INVALID_PHASE', 'Cannot propose trades during an active auction.');
       }
 
+      for (const tid of [...action.offered.propertyIds, ...action.requested.propertyIds]) {
+        if (isPropertyPledgedCollateral(state, tid)) {
+          return fail('TRADE_INVALID', 'Cannot trade a property pledged as Bank Loan collateral.');
+        }
+      }
+      if (
+        areTeammates(state, actorId, action.recipientId) &&
+        action.offered.cash > 0 &&
+        state.players[actorId]?.activeLoan
+      ) {
+        return fail(
+          'TRADE_INVALID',
+          'Cannot transfer cash to teammates while carrying an active Bank Loan.',
+        );
+      }
+
       const check = validateProposeTrade(
         state,
         actorId,
@@ -1517,6 +1982,22 @@ export function applyGameAction(
       const trade = state.trades.find((t) => t.id === action.tradeId);
       if (!trade) {
         return fail('TRADE_INVALID', 'Trade offer not found.');
+      }
+
+      for (const tid of [...trade.offered.propertyIds, ...trade.requested.propertyIds]) {
+        if (isPropertyPledgedCollateral(state, tid)) {
+          return fail('TRADE_INVALID', 'Cannot trade a property pledged as Bank Loan collateral.');
+        }
+      }
+      if (
+        areTeammates(state, trade.proposerId, trade.recipientId) &&
+        ((trade.offered.cash > 0 && state.players[trade.proposerId]?.activeLoan) ||
+          (trade.requested.cash > 0 && state.players[trade.recipientId]?.activeLoan))
+      ) {
+        return fail(
+          'TRADE_INVALID',
+          'Cannot transfer cash between teammates while carrying an active Bank Loan.',
+        );
       }
 
       const check = validateAcceptTrade(state, actorId, trade);
@@ -1601,6 +2082,22 @@ export function applyGameAction(
       }
       if (original.recipientId !== actorId) {
         return fail('TRADE_INVALID', 'Only the recipient can send a counteroffer.');
+      }
+
+      for (const tid of [...action.offered.propertyIds, ...action.requested.propertyIds]) {
+        if (isPropertyPledgedCollateral(state, tid)) {
+          return fail('TRADE_INVALID', 'Cannot trade a property pledged as Bank Loan collateral.');
+        }
+      }
+      if (
+        areTeammates(state, actorId, original.proposerId) &&
+        action.offered.cash > 0 &&
+        state.players[actorId]?.activeLoan
+      ) {
+        return fail(
+          'TRADE_INVALID',
+          'Cannot transfer cash to teammates while carrying an active Bank Loan.',
+        );
       }
 
       const check = validateProposeTrade(
@@ -1785,7 +2282,7 @@ export function applyGameAction(
       if (debtor.cash < debt.amount) {
         return fail(
           'INSUFFICIENT_FUNDS',
-          `Need $${debt.amount} to pay debt (you have $${debtor.cash}). Sell buildings, mortgage or delete properties, or declare bankruptcy.`,
+          `Need $${debt.amount} to pay debt (you have $${debtor.cash}). Sell buildings, mortgage or delete properties, take a Bank Loan, or declare bankruptcy.`,
         );
       }
 
@@ -1873,6 +2370,103 @@ export function applyGameAction(
           'INVALID_PHASE',
           'You must complete your roll and pending decisions before ending your turn.',
         );
+      }
+
+      const endingPlayer = state.players[actorId];
+      const activeLoan = endingPlayer?.activeLoan;
+      if (state.settings.bankLoansEnabled && endingPlayer && activeLoan) {
+        activeLoan.turnsElapsed += 1;
+
+        if (activeLoan.tier === 'STANDARD' && activeLoan.isDefaulted) {
+          if ((activeLoan.defaultGraceTurnsLeft ?? 0) > 0) {
+            activeLoan.defaultGraceTurnsLeft = (activeLoan.defaultGraceTurnsLeft ?? 1) - 1;
+          } else if (activeLoan.collateralTileId !== null) {
+            // Bank Foreclosure: seize collateral property and launch Live Foreclosure Auction!
+            const seizedTileId = activeLoan.collateralTileId;
+            const seizedProp = state.properties[seizedTileId];
+            const seizedTile = getTileById(state.settings.mapId, seizedTileId);
+            if (seizedProp) {
+              seizedProp.ownerId = null;
+              seizedProp.houses = 0;
+              seizedProp.mortgaged = false;
+            }
+            endingPlayer.activeLoan = null;
+            endingPlayer.creditRating = 'RISKY';
+
+            appendLog(
+              state,
+              rng,
+              'LOAN',
+              `FORECLOSURE! Bank seized ${seizedTile.name} from ${endingPlayer.nickname} and put it up for Live Auction!`,
+              { actorId: endingPlayer.id, tileId: seizedTileId },
+            );
+            events.push({
+              type: 'LOAN_DEFAULTED',
+              playerId: endingPlayer.id,
+              collateralTileId: seizedTileId,
+              reason: 'Collateral foreclosed and sent to auction',
+            });
+
+            const auction = startPropertyAuction(
+              state,
+              seizedTileId,
+              'POST_ROLL_ACTIONS',
+              false,
+              rng,
+            );
+            const otherBidders = auction.eligiblePlayerIds.filter((id) => id !== endingPlayer.id);
+            if (otherBidders.length > 0) {
+              auction.eligiblePlayerIds = otherBidders;
+            }
+            events.push({ type: 'AUCTION_STARTED', tileId: seizedTileId, endsAt: auction.endsAt });
+            state.version += 1;
+            return { ok: true, state, events };
+          }
+        } else if (activeLoan.tier === 'EXPRESS') {
+          activeLoan.turnsRemaining = Math.max(0, (activeLoan.turnsRemaining ?? 1) - 1);
+          if (activeLoan.turnsRemaining <= 0) {
+            const dueAmount = activeLoan.remainingBalance;
+            if (endingPlayer.cash >= dueAmount) {
+              endingPlayer.cash -= dueAmount;
+              endingPlayer.activeLoan = null;
+              const newRating = upgradeCreditRatingOnRepay(endingPlayer, activeLoan.isDefaulted);
+              appendLog(
+                state,
+                rng,
+                'LOAN',
+                `${endingPlayer.nickname}'s Express Loan matured — auto-paid $${dueAmount}. Credit: ${newRating}.`,
+                { actorId: endingPlayer.id, amount: dueAmount },
+              );
+              events.push({
+                type: 'LOAN_REPAID',
+                playerId: endingPlayer.id,
+                amount: dueAmount,
+                remainingBalance: 0,
+                paidInFull: true,
+              });
+            } else {
+              endingPlayer.activeLoan = null;
+              endingPlayer.creditRating = 'RISKY';
+              events.push({
+                type: 'LOAN_DEFAULTED',
+                playerId: endingPlayer.id,
+                collateralTileId: null,
+                reason: `Express Loan ($${dueAmount}) matured with insufficient cash`,
+              });
+              chargeOrCreateDebt(state, rng, events, {
+                debtorId: endingPlayer.id,
+                creditorId: null,
+                amount: dueAmount,
+                reason: 'Matured Express Bank Loan',
+                addToVacationPot: false,
+                resumePhase: 'POST_ROLL_ACTIONS',
+                grantExtraTurnOnResolve: false,
+              });
+              state.version += 1;
+              return { ok: true, state, events };
+            }
+          }
+        }
       }
 
       advanceToNextPlayerTurn(state, rng, events);
