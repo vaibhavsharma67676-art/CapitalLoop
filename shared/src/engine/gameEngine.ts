@@ -874,6 +874,85 @@ function resolveDrawnCard(
         finishTurnTransition(state, grantExtraTurn);
         return;
       }
+
+     case 'BANK_RATE_CUT': {
+      if (state.settings.bankLoansEnabled && player.activeLoan) {
+        const loan = player.activeLoan;
+        const cut = Math.min(
+          loan.remainingBalance,
+          Math.max(20, Math.round((loan.remainingBalance * 0.3) / 10) * 10),
+        );
+        loan.remainingBalance = Math.max(0, loan.remainingBalance - cut);
+        const cleared = loan.remainingBalance <= 0;
+        if (cleared) {
+          const hadDefault = loan.isDefaulted;
+          player.activeLoan = null;
+          upgradeCreditRatingOnRepay(player, hadDefault);
+        }
+        appendLog(
+          state,
+          rng,
+          'LOAN',
+          cleared
+            ? `Central Bank Rate Cut cleared ${player.nickname}'s remaining Bank Loan!`
+            : `Central Bank Rate Cut slashed $${cut} off ${player.nickname}'s Bank Loan ($${loan.remainingBalance} left).`,
+          { actorId: player.id, amount: cut },
+        );
+        events.push({
+          type: 'LOAN_REPAID',
+          playerId: player.id,
+          amount: cut,
+          remainingBalance: loan.remainingBalance,
+          paidInFull: cleared,
+        });
+      } else {
+        player.cash += 75;
+        appendLog(
+          state,
+          rng,
+          'CARD',
+          `${player.nickname} is debt-free and collected a $75 Central Bank dividend!`,
+          { actorId: player.id, amount: 75 },
+        );
+      }
+      finishTurnTransition(state, grantExtraTurn);
+      return;
+    }
+      
+    case 'BANK_AUDIT': {
+      if (state.settings.bankLoansEnabled && player.activeLoan) {
+        const paid = chargeOrCreateDebt(state, rng, events, {
+          debtorId: player.id,
+          creditorId: null,
+          amount: 100,
+          reason: card.title,
+          addToVacationPot: true,
+          resumePhase: grantExtraTurn ? 'WAITING_FOR_ROLL' : 'POST_ROLL_ACTIONS',
+          grantExtraTurnOnResolve: grantExtraTurn,
+        });
+        if (paid) {
+          appendLog(
+            state,
+            rng,
+            'LOAN',
+            `${player.nickname} paid a $100 Bank Audit fee on their active loan.`,
+            { actorId: player.id, amount: 100 },
+          );
+          finishTurnTransition(state, grantExtraTurn);
+        }
+        return;
+      }
+      player.cash += 50;
+      appendLog(
+        state,
+        rng,
+        'CARD',
+        `${player.nickname} passed the Bank Audit debt-free and earned a $50 Good Credit bonus!`,
+        { actorId: player.id, amount: 50 },
+      );
+      finishTurnTransition(state, grantExtraTurn);
+      return;
+    }
       chargeOrCreateDebt(state, rng, events, {
         debtorId: player.id,
         creditorId: null,
