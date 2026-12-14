@@ -17,6 +17,9 @@ export type SoundCue =
   | 'diceRoll'
   | 'diceLand'
   | 'buy'
+  | 'setComplete'
+  | 'cashGain'
+  | 'cashLoss'
   | 'rent'
   | 'rentPay'
   | 'rentReceive'
@@ -265,12 +268,22 @@ class SoundService {
           this.glide(210, 145, 0.075, 'sine', 0.09, 0);
           break;
 
-        // ---- Property & Buildings ----
+        // ---- Property, Full-Set Glow & Buildings ----
         case 'buy':
-          // Crisp stamp + confident 2-note chord (E5 -> B5)
+          // Crisp stamp + confident 2-note chord (C5 -> G5)
           this.noiseClick(0.025, 1300, 0.06, 0);
           this.tone(523.25, 0.09, 'triangle', 0.12, 0.01);
           this.tone(783.99, 0.17, 'sine', 0.13, 0.085);
+          break;
+
+        case 'setComplete':
+          // Celebratory shimmering chord sweep when a full color set unlocks & glows
+          this.tone(523.25, 0.09, 'triangle', 0.115, 0);
+          this.tone(659.25, 0.09, 'triangle', 0.115, 0.055);
+          this.tone(783.99, 0.10, 'triangle', 0.12, 0.11);
+          this.tone(1046.5, 0.14, 'sine', 0.13, 0.165);
+          this.tone(1318.51, 0.24, 'sine', 0.125, 0.22);
+          this.tone(1567.98, 0.30, 'sine', 0.10, 0.275);
           break;
 
         case 'houseBuild':
@@ -295,7 +308,19 @@ class SoundService {
           this.tone(392.0, 0.11, 'triangle', 0.09, 0.065);
           break;
 
-        // ---- Money, Rent & Tax ----
+        // ---- Floating Cash Delta (+$200 / -$200), Rent & Tax ----
+        case 'cashGain':
+          // Crisp, airy coin-up pop synced with floating +$ pill
+          this.tone(880.0, 0.06, 'sine', 0.095, 0);
+          this.tone(1174.66, 0.11, 'sine', 0.105, 0.05);
+          break;
+
+        case 'cashLoss':
+          // Smooth, subtle downward tick synced with floating -$ pill
+          this.tone(440.0, 0.065, 'triangle', 0.09, 0);
+          this.tone(329.63, 0.11, 'triangle', 0.09, 0.055);
+          break;
+
         case 'rentReceive':
           // Bright crisp cash-in coin sparkle (A5 -> E6)
           this.tone(880.0, 0.08, 'sine', 0.11, 0);
@@ -415,9 +440,11 @@ class SoundService {
           break;
 
         case 'tradeReject':
-          // Polite low muted decline (G3 -> Eb3)
-          this.tone(246.94, 0.09, 'sine', 0.095, 0);
-          this.tone(196.0, 0.16, 'sine', 0.095, 0.095);
+          // Crisp, clearly audible descending decline on both phone & desktop speakers
+          this.noiseClick(0.022, 1150, 0.065, 0);
+          this.tone(415.3, 0.085, 'triangle', 0.14, 0);
+          this.tone(311.13, 0.10, 'triangle', 0.14, 0.08);
+          this.glide(261.63, 215.0, 0.19, 'triangle', 0.135, 0.165);
           break;
 
         case 'auctionBid':
