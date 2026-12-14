@@ -1092,3 +1092,162 @@
 .mobile-action-dock {
   display: none;
 }
+
+/* ============================================================================
+   Property Full-Set Glow Effect & Floating Cash Delta (+$200 / -$200)
+   ============================================================================ */
+.board-tile.tile-set-complete {
+  z-index: 6;
+}
+
+.board-tile.tile-set-complete .tile-glass-surface {
+  border-color: var(--set-glow-solid, #facc15);
+  box-shadow:
+    inset 0 0 10px var(--set-glow-soft, rgba(250, 204, 21, 0.4)),
+    0 0 10px var(--set-glow-soft, rgba(250, 204, 21, 0.42)),
+    0 0 2px var(--set-glow-strong, rgba(250, 204, 21, 0.78));
+  animation: fullSetSteadyGlow 2.8s ease-in-out infinite;
+}
+
+.board-tile.tile-set-complete .tile-outer-owned {
+  box-shadow:
+    inset 0 0 8px rgba(255, 255, 255, 0.48),
+    0 0 10px var(--set-glow-soft, rgba(250, 204, 21, 0.5));
+}
+
+.board-tile.tile-set-just-completed .tile-glass-surface {
+  animation:
+    fullSetUnlockBurst 0.9s cubic-bezier(0.22, 1, 0.36, 1) 2,
+    fullSetSteadyGlow 2.8s ease-in-out 1.8s infinite;
+}
+
+.board-tile.tile-set-just-completed .tile-glass-surface::after {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.72) 50%,
+    transparent 70%
+  );
+  transform: translateX(-130%);
+  animation: fullSetShimmerSweep 1.15s cubic-bezier(0.22, 1, 0.36, 1) 2;
+}
+
+@keyframes fullSetSteadyGlow {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 8px var(--set-glow-soft, rgba(250, 204, 21, 0.35)),
+      0 0 7px var(--set-glow-soft, rgba(250, 204, 21, 0.36));
+  }
+  50% {
+    box-shadow:
+      inset 0 0 13px var(--set-glow-strong, rgba(250, 204, 21, 0.65)),
+      0 0 15px var(--set-glow-strong, rgba(250, 204, 21, 0.72));
+  }
+}
+
+@keyframes fullSetUnlockBurst {
+  0% {
+    box-shadow:
+      inset 0 0 6px var(--set-glow-soft, rgba(250, 204, 21, 0.4)),
+      0 0 6px var(--set-glow-soft, rgba(250, 204, 21, 0.4));
+  }
+  50% {
+    box-shadow:
+      inset 0 0 18px rgba(255, 255, 255, 0.75),
+      0 0 24px var(--set-glow-strong, rgba(250, 204, 21, 0.95));
+  }
+  100% {
+    box-shadow:
+      inset 0 0 10px var(--set-glow-soft, rgba(250, 204, 21, 0.42)),
+      0 0 11px var(--set-glow-soft, rgba(250, 204, 21, 0.45));
+  }
+}
+
+@keyframes fullSetShimmerSweep {
+  0% { transform: translateX(-130%); }
+  100% { transform: translateX(130%); }
+}
+
+/* Floating +$200 / -$200 Cash Delta Pills Below Player Boxes */
+.cash-delta-anchor {
+  position: absolute;
+  right: 10px;
+  bottom: -6px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  pointer-events: none;
+  z-index: 35;
+}
+
+.cash-delta-anchor.cash-delta-mobile {
+  left: 50%;
+  right: auto;
+  bottom: -4px;
+  transform: translateX(-50%);
+  align-items: center;
+}
+
+.cash-delta-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  will-change: transform, opacity;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+  animation: cashDeltaDropFloat 2.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.cash-delta-pill.is-gain {
+  background: rgba(16, 185, 129, 0.94);
+  color: #ffffff;
+  border: 1px solid rgba(167, 243, 208, 0.8);
+}
+
+.cash-delta-pill.is-loss {
+  background: rgba(239, 68, 68, 0.94);
+  color: #ffffff;
+  border: 1px solid rgba(254, 202, 202, 0.8);
+}
+
+@keyframes cashDeltaDropFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.8);
+  }
+  16% {
+    opacity: 1;
+    transform: translate3d(0, 10px, 0) scale(1.06);
+  }
+  30% {
+    opacity: 1;
+    transform: translate3d(0, 14px, 0) scale(1);
+  }
+  75% {
+    opacity: 0.96;
+    transform: translate3d(0, 19px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 30px, 0) scale(0.92);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-tile.tile-set-complete .tile-glass-surface,
+  .board-tile.tile-set-just-completed .tile-glass-surface,
+  .board-tile.tile-set-just-completed .tile-glass-surface::after {
+    animation: none;
+  }
+}
