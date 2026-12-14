@@ -25,7 +25,7 @@ const VIDEOGAME_NODE = {
   alternateName: 'CapitalLoop Online Monopoly-Style Board Game',
   url: `${SITE_URL}/`,
   description:
-    '100% free Monopoly-style multiplayer strategy board game online with all premium features unlocked: 3 playable boards, free private rooms with 20+ custom rules, fair cryptographic dice, 2v2 Team Mode, anti-stall turn timer, and smart AI bots — no login or download required.',
+    '100% free Monopoly-style multiplayer strategy board game online with all premium features unlocked: 3 playable boards, free private rooms with 20+ custom rules, optional Bank Loans & Credit System, fair cryptographic dice, 2v2 Team Mode, Vote-to-Kick, anti-stall turn timer, and smart AI bots — no login or download required.',
   genre: ['Strategy', 'Board Game', 'Multiplayer', 'Property Trading'],
   gamePlatform: ['Web browser', 'Mobile web', 'Desktop web'],
   applicationCategory: 'GameApplication',
@@ -50,7 +50,7 @@ const WEBSITE_NODE = {
   name: SITE_NAME,
   url: `${SITE_URL}/`,
   description:
-    'Free online Monopoly-style multiplayer board game with all 3 maps, private rooms, Team Mode, AI bots and fair cryptographic dice unlocked at $0.',
+    'Free online Monopoly-style multiplayer board game with all 3 maps, private rooms, Team Mode, optional Bank Loans & Credit System, AI bots, and fair cryptographic dice unlocked at $0.',
 };
 
 const HOME_FAQ_NODE = {
@@ -61,7 +61,7 @@ const HOME_FAQ_NODE = {
       name: 'Is CapitalLoop really a free Monopoly-style board game with no paywalls?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Yes. Every premium feature in CapitalLoop is 100% free forever — all 3 boards (Global World, Corporate Empire, Wealth & Luxury), private rooms, 20+ custom rules, Team Mode, custom emoji tokens, theme colors, and AI bots are unlocked from day one with zero coins, ads, or subscriptions.',
+        text: 'Yes. Every premium feature in CapitalLoop is 100% free forever — all 3 boards (Global World, Corporate Empire, Wealth & Luxury), private rooms, 20+ custom rules, Team Mode, Bank Loans & Credit System, custom emoji tokens, theme colors, and AI bots are unlocked from day one with zero coins, ads, or subscriptions.',
       },
     },
     {
@@ -74,10 +74,18 @@ const HOME_FAQ_NODE = {
     },
     {
       '@type': 'Question',
+      name: 'How does the optional Bank Loan & Credit System work in CapitalLoop?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'Hosts can toggle Bank Loans on in Room Settings. Players can take up to 3 loans per match (1 active at a time): Standard Collateral Loans up to $1,000 with Start-pass Auto-EMI, or no-collateral Emergency Express Loans due in 3 turns. On-time payoff builds VIP credit and unlocks early payoff discounts, while defaults trigger rival Hostile Debt Buyouts or Live Foreclosure Auctions.',
+      },
+    },
+    {
+      '@type': 'Question',
       name: 'How is CapitalLoop different from Richup.io, Business Tour, and other online Monopoly alternatives?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Unlike alternatives that lock extra maps, skins, or private rooms behind paywalls or coin grinds, CapitalLoop unlocks every board and customization for free. Every dice roll is generated server-side with cryptographic RNG to prevent rigged rolls or client cheats, and anti-stall turn timers auto-remove AFK players.',
+        text: 'Unlike alternatives that lock extra maps, skins, or private rooms behind paywalls or coin grinds, CapitalLoop unlocks every board and customization for free. Every dice roll uses server-side cryptographic RNG, active matches use democratic Vote-to-Kick, and anti-stall turn timers auto-remove AFK players.',
       },
     },
     {
@@ -85,7 +93,7 @@ const HOME_FAQ_NODE = {
       name: 'Are the dice rolls fair and cheat-proof?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Yes. CapitalLoop is 100% server-authoritative. Every dice roll uses cryptographic randomness on the server, hidden card decks are never sent to browsers, and every trade, rent, and auction is verified server-side.',
+        text: 'Yes. CapitalLoop is 100% server-authoritative. Every dice roll uses cryptographic randomness on the server, hidden card decks are never sent to browsers, and every trade, rent, loan, auction, and kick vote is verified server-side.',
       },
     },
     {
@@ -130,7 +138,7 @@ export const SEO_ROUTE_META: Record<string, RouteSeo> = {
   '/': {
     title: 'CapitalLoop – Free Monopoly Style Multiplayer Board Game Online (No Login)',
     description:
-      'Play CapitalLoop — a 100% free Monopoly-style multiplayer board game online with all premium features unlocked. No login, no download, no paid maps. Enjoy 3 boards, free private rooms with friends, fair cryptographic dice, team mode, anti-stall timer & smart AI bots.',
+      'Play CapitalLoop — a 100% free Monopoly-style multiplayer board game online with all premium features unlocked. No login, no download, no paid maps. Enjoy 3 boards, free private rooms, optional Bank Loans, Team Mode, Vote-to-Kick, fair cryptographic dice & smart AI bots.',
     path: '/',
     jsonLd: HOME_GRAPH_JSONLD,
   },
@@ -143,38 +151,38 @@ export const SEO_ROUTE_META: Record<string, RouteSeo> = {
   '/how-to-play': {
     title: 'How to Play CapitalLoop — Free Online Monopoly-Style Guide',
     description:
-      'Learn how to play CapitalLoop in minutes: create a free private room, roll fair dice, buy properties, charge rent, build houses & hotels, trade, mortgage and bankrupt rivals to win.',
+      'Learn how to play CapitalLoop in minutes: create a free private room or Play Online, roll fair dice, complete glowing property sets, build houses & hotels, trade, use Bank Loans or Team Mode, and bankrupt rivals to win.',
     path: '/how-to-play',
   },
   '/rules': {
     title: 'Complete Game Rules — CapitalLoop Multiplayer Board Game',
     description:
-      'The complete, engine-accurate rules of CapitalLoop: turn sequence, anti-stall timers, request-based extra time, dice and movement, rent math, auctions, trading, mortgages, team mode and victory conditions.',
+      'The complete, engine-accurate rules of CapitalLoop: turn sequence, anti-stall timers, extra time, Bank Loans & Credit System, Team Mode, Vote-to-Kick, rent math, auctions, trading, mortgages, and bankruptcy.',
     path: '/rules',
   },
   '/faq': {
     title: 'FAQ — Free Monopoly-Style Board Game Online | CapitalLoop',
     description:
-      'CapitalLoop FAQ: 100% free play with all boards unlocked, no login required, free private rooms, fair cryptographic dice, Team Mode, AI bots and mobile browser support.',
+      'CapitalLoop FAQ: 100% free play with all boards unlocked, no login required, Play Online matchmaking, Bank Loans & Credit System, Team Mode, Vote-to-Kick, fair cryptographic dice, and AI bots.',
     path: '/faq',
     jsonLd: FAQ_PAGE_JSONLD,
   },
   '/about': {
     title: 'About CapitalLoop — Free Online Monopoly Alternative',
     description:
-      'About CapitalLoop — a 100% free Monopoly-style multiplayer board game built with zero paywalls, 3 unlocked boards, fair server dice, Team Mode, private rooms and smart AI bots.',
+      'About CapitalLoop — a 100% free Monopoly-style multiplayer board game built with zero paywalls, 3 unlocked boards, fair server dice, Team Mode, Bank Loans, private rooms, and smart AI bots.',
     path: '/about',
   },
   '/privacy': {
     title: 'Privacy Policy | CapitalLoop',
     description:
-      'CapitalLoop Privacy Policy: optional accounts, minimal data processing, no ad trackers, guest play fully supported, and how uploaded profile pictures and stats are stored.',
+      'CapitalLoop Privacy Policy: optional accounts, minimal data processing, no ad trackers, guest play fully supported, and how profile stats and account deletion work.',
     path: '/privacy',
   },
   '/terms': {
     title: 'Terms & Conditions | CapitalLoop',
     description:
-      'CapitalLoop Terms & Conditions: acceptable use, fair server-authoritative play, fictional in-game currency with no real-money prizes, intellectual property and liability limits.',
+      'CapitalLoop Terms & Conditions: acceptable use, fair server-authoritative play, Vote-to-Kick, fictional in-game currency and loans with no real-money prizes, intellectual property, and liability limits.',
     path: '/terms',
   },
   '/contact': {
@@ -186,7 +194,7 @@ export const SEO_ROUTE_META: Record<string, RouteSeo> = {
   '/disclaimer': {
     title: 'Disclaimer | CapitalLoop',
     description:
-      'CapitalLoop Disclaimer: entertainment only, fictional in-game currency, no real-money prizes, no professional advice, brand and country references are flavor only.',
+      'CapitalLoop Disclaimer: entertainment only, fictional in-game currency and bank loans, no real-money prizes, no professional advice, brand and country references are flavor only.',
     path: '/disclaimer',
   },
 };
