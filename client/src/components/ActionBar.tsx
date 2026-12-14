@@ -1,4 +1,5 @@
 import {
+  BANK_LOAN_CONFIG,
   getTileById,
   getTotalAvailableMortgagePayout,
   isPurchasableTile,
@@ -19,6 +20,7 @@ interface ActionBarProps {
   onOpenBuild: () => void;
   onOpenTrade: () => void;
   onOpenMortgage: () => void;
+  onOpenBankLoan?: () => void;
 }
 
 export const ActionBar = memo(function ActionBar({
@@ -29,6 +31,7 @@ export const ActionBar = memo(function ActionBar({
   onOpenBuild,
   onOpenTrade,
   onOpenMortgage,
+  onOpenBankLoan,
 }: ActionBarProps) {
   const [submitting, setSubmitting] = useState(false);
 
@@ -48,6 +51,15 @@ export const ActionBar = memo(function ActionBar({
     }
     return { myPropertyCount: total, myStreetCount: streets };
   }, [gameState.properties, gameState.settings.mapId, myPlayerId]);
+
+  const hasDefaultedRivalLoan = useMemo(() => {
+    if (!gameState.settings.bankLoansEnabled) return false;
+    return gameState.turnOrder.some((id) => {
+      if (id === myPlayerId) return false;
+      const p = gameState.players[id];
+      return Boolean(p && !p.isBankrupt && p.activeLoan?.isDefaulted && p.activeLoan.collateralTileId !== null);
+    });
+  }, [gameState.players, gameState.settings.bankLoansEnabled, gameState.turnOrder, myPlayerId]);
 
   const dispatch = async (action: GameAction) => {
     if (submitting) return;
@@ -98,9 +110,21 @@ export const ActionBar = memo(function ActionBar({
         gameState.phase === 'POST_ROLL_ACTIONS')) ||
       (gameState.phase === 'DEBT_RESOLUTION' && gameState.pendingDebt?.debtorId === myPlayerId));
 
-  // Separate Asset-Management Controls Row (Build, Trade, Mortgage) — One Clear Home
+  const bankLoansEnabled = Boolean(gameState.settings.bankLoansEnabled);
+  const canOpenBankNow =
+    bankLoansEnabled &&
+    Boolean(onOpenBankLoan) &&
+    gameState.phase !== 'AUCTION_ACTIVE';
+  const canBorrowEmergency =
+    canOpenBankNow &&
+    !me.activeLoan &&
+    (me.loansTakenCount ?? 0) < BANK_LOAN_CONFIG.maxLoansPerMatch;
+
+  // Separate Asset-Management Controls Row (Build, Trade, Mortgage, Bank)
   const renderUtilityRow = () => {
-    if (!canBuildNow && !canTradeNow && !canMortgageNow) return null;
+    if (!canBuildNow && !canTradeNow && !canMortgageNow && !canOpenBankNow) return null;
+    const bankAlert = Boolean(me.activeLoan?.isDefaulted || hasDefaultedRivalLoan);
+
     return (
       <div className="action-hub-utilities" role="toolbar" aria-label="Asset actions">
         {canBuildNow && (
@@ -132,6 +156,26 @@ export const ActionBar = memo(function ActionBar({
             title="Mortgage or redeem owned properties"
           >
             Mortgage
+          </button>
+        )}
+        {canOpenBankNow && (
+          <button
+            type="button"
+            className={`btn btn-xs ${bankAlert ? 'btn-warning' : 'btn-secondary'}`}
+            onClick={onOpenBankLoan}
+            title={
+              me.activeLoan
+                ? `Active Loan: $${me.activeLoan.remainingBalance} due`
+                : hasDefaultedRivalLoan
+                  ? 'Hostile Loan Buyout available!'
+                  : 'Borrow or repay Bank Loans'
+            }
+          >
+            {me.activeLoan
+              ? `Bank ($${me.activeLoan.remainingBalance})`
+              : hasDefaultedRivalLoan
+                ? 'Bank • Buyout!'
+                : 'Bank'}
           </button>
         )}
       </div>
@@ -211,6 +255,16 @@ export const ActionBar = memo(function ActionBar({
           >
             Pay ${gameState.pendingDebt.amount}
           </button>
+          {!canPayNow && canBorrowEmergency && (
+            <button
+              type="button"
+              className="btn btn-warning btn-sm"
+              disabled={submitting}
+              onClick={onOpenBankLoan}
+            >
+              Bank Loan
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-danger btn-sm"
@@ -313,6 +367,17 @@ export const ActionBar = memo(function ActionBar({
             }
           >
             Raise +${shortfall}
+          </button>
+        )}
+
+        {!canAfford && canBorrowEmergency && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={submitting}
+            onClick={onOpenBankLoan}
+          >
+            Loan
           </button>
         )}
 
