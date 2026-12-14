@@ -68,6 +68,8 @@ export interface GameSettings {
   gameSpeed: GameSpeed;
   doubleGoOnExactLand: boolean;
   collectRentInJail: boolean;
+  /** Optional Bank Loan & Credit System (default OFF in room settings). */
+  bankLoansEnabled?: boolean;
   /** Section 17: optional team-based mode (default INDIVIDUAL). */
   gameMode: GameMode;
   /**
