@@ -1,0 +1,205 @@
+/* ============================================================================
+   CAPITALLOOP — Dedicated PC / Desktop / Landscape Board Layout
+   • Strictly scoped away from Mobile Portrait (<= 860px portrait untouched)
+   • Scales every tile element from the actual square board size (cqw), not vw
+   • Locks the 30% outer ownership color strip so it can NEVER be pushed out
+   ============================================================================ */
+
+@media (min-width: 861px), (max-width: 960px) and (orientation: landscape) and (max-height: 520px) {
+  /* Make the square board grid itself the sizing container for all 40 tiles */
+  .board-square-wrapper .board-grid {
+    container-type: size;
+    gap: 3px;
+    padding: 4px;
+  }
+
+  /* ---- 1. Guarantee 30% Ownership / Price Strip on ALL 4 Edges ---- */
+  .board-grid .tile-card-inner {
+    overflow: hidden;
+  }
+
+  .board-grid .tile-flag-spacer {
+    flex: 0 0 16%;
+    width: 100%;
+    height: 16%;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .board-grid .tile-edge-left .tile-flag-spacer,
+  .board-grid .tile-edge-right .tile-flag-spacer {
+    flex: 0 0 16%;
+    width: 16%;
+    height: 100%;
+  }
+
+  /* Constrain name zone so long 2–3 line names never push the color bar out */
+  .board-grid .tile-name-zone {
+    flex: 0 1 auto;
+    width: 100%;
+    max-height: 48%;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    padding: 2px 2px 0;
+  }
+
+  .board-grid .tile-edge-top .tile-name-zone {
+    padding: 0 2px 2px;
+  }
+
+  .board-grid .tile-edge-left .tile-name-zone,
+  .board-grid .tile-edge-right .tile-name-zone {
+    width: auto;
+    max-width: 48%;
+    max-height: 100%;
+    height: 100%;
+  }
+
+  .board-grid .tile-edge-left .tile-name-zone {
+    padding: 2px 2px 2px 1px;
+  }
+
+  .board-grid .tile-edge-right .tile-name-zone {
+    padding: 2px 1px 2px 2px;
+  }
+
+  /* Remove forced 24px min-height/min-width that overflowed desktop tiles */
+  .board-grid .tile-token-gap,
+  .board-grid .tile-edge-left .tile-token-gap,
+  .board-grid .tile-edge-right .tile-token-gap,
+  .board-grid .tile-special-icon-zone {
+    flex: 1 1 0%;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  /* Lock outer ownership/price strip at exact 30%, never shrinkable */
+  .board-grid .tile-outer-strip {
+    flex: 0 0 30%;
+    height: 30%;
+    min-height: 30%;
+    width: 100%;
+    padding: 0 2px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .board-grid .tile-edge-left .tile-outer-strip,
+  .board-grid .tile-edge-right .tile-outer-strip {
+    flex: 0 0 30%;
+    width: 30%;
+    min-width: 30%;
+    min-height: 0;
+    height: 100%;
+    padding: 2px 0;
+  }
+
+  /* Crisp inner edge definition on owned color strips in both Dark & Light modes */
+  .board-grid .tile-outer-owned {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.32),
+      inset 0 -1px 2px rgba(0, 0, 0, 0.22);
+  }
+
+  /* ---- 2. Board-Proportional Typography & Icons (Matches Mobile Look) ---- */
+  .board-grid .tile-name {
+    font-size: 0.62rem;
+    font-size: clamp(0.48rem, 1.06cqw, 0.74rem);
+    line-height: 1.06;
+  }
+
+  .board-grid .tile-name.tile-name-long {
+    font-size: 0.55rem;
+    font-size: clamp(0.43rem, 0.94cqw, 0.65rem);
+    line-height: 1.04;
+  }
+
+  .board-grid .tile-name.tile-name-xlong {
+    font-size: 0.48rem;
+    font-size: clamp(0.38rem, 0.82cqw, 0.56rem);
+    line-height: 1.02;
+  }
+
+  .board-grid .tile-outer-price {
+    font-size: 0.58rem;
+    font-size: clamp(0.46rem, 0.98cqw, 0.7rem);
+  }
+
+  .board-grid .tile-mort-center {
+    font-size: 0.58rem;
+    font-size: clamp(0.46rem, 0.96cqw, 0.72rem);
+  }
+
+  /* Round country flags & brand emblems scaled to the board */
+  .board-grid .tile-center-badge {
+    width: 24px;
+    height: 24px;
+    width: clamp(18px, 3.05cqw, 28px);
+    height: clamp(18px, 3.05cqw, 28px);
+    border-width: 1.8px;
+  }
+
+  /* Special tile middle icons (?, %, Treasury chest) */
+  .board-grid .tile-middle-emblem {
+    width: 24px;
+    height: 24px;
+    width: clamp(18px, 3.15cqw, 30px);
+    height: clamp(18px, 3.15cqw, 30px);
+  }
+
+  .board-grid .tile-middle-glyph {
+    font-size: 0.9rem;
+    font-size: clamp(0.7rem, 1.45cqw, 1.15rem);
+  }
+
+  /* Houses & Hotels inside the 30% strip */
+  .board-grid .house-svg {
+    width: 11px;
+    height: 11px;
+    width: clamp(8.5px, 1.42cqw, 14px);
+    height: clamp(8.5px, 1.42cqw, 14px);
+  }
+
+  .board-grid .hotel-svg {
+    width: 14px;
+    height: 12px;
+    width: clamp(11px, 1.85cqw, 18px);
+    height: clamp(9.5px, 1.6cqw, 15.5px);
+  }
+
+  /* ---- 3. Corner Tiles Scaled Proportionally to Board ---- */
+  .board-grid .corner-label {
+    font-size: 0.64rem;
+    font-size: clamp(0.48rem, 1.08cqw, 0.78rem);
+  }
+
+  .board-grid .corner-sub {
+    font-size: 0.54rem;
+    font-size: clamp(0.42rem, 0.86cqw, 0.64rem);
+  }
+
+  .board-grid .corner-start .corner-label {
+    font-size: 1rem;
+    font-size: clamp(0.7rem, 1.95cqw, 1.35rem);
+  }
+
+  /* ---- 4. Balanced Center Stage for 720p–4K Desktop Monitors ---- */
+  .board-grid .board-center {
+    padding: clamp(8px, 1.6cqw, 18px);
+    gap: clamp(5px, 1cqw, 10px);
+  }
+
+  .board-grid .die-cube {
+    width: clamp(38px, 6.2cqw, 58px);
+    height: clamp(38px, 6.2cqw, 58px);
+    padding: clamp(5px, 0.9cqw, 8px);
+  }
+
+  .board-grid .btn-roll-dice {
+    min-width: clamp(164px, 24cqw, 208px);
+    min-height: clamp(38px, 5.6cqw, 48px);
+    padding: clamp(8px, 1.2cqw, 12px) clamp(18px, 2.8cqw, 28px);
+    font-size: clamp(0.88rem, 1.3cqw, 1.05rem);
+  }
+}
