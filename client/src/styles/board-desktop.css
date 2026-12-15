@@ -181,7 +181,7 @@
 
   .board-grid .corner-start .corner-label {
     font-size: 1rem;
-    font-size: clamp(0.7rem, 1.95cqw, 1.35rem);
+    font-size: clamp(0.64rem, 1.72cqw, 1.22rem);
   }
 
   /* ---- 4. Balanced Center Stage for 720p–4K Desktop Monitors ---- */
