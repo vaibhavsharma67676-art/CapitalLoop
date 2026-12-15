@@ -4,6 +4,7 @@ import './styles/tokens.css';
 import './styles/global.css';
 import './styles/board.css';
 import './styles/responsive.css';
+import './styles/board-desktop.css';
 import './styles/animations.css';
 import './styles/pages.css';
 import './styles/premium-navy-theme.css';
