@@ -60,8 +60,8 @@ type TileIndexRecord = Record<string, number>;
 type VisualPointRecord = Record<string, Point2D>;
 type PlayerLayoutRecord = Record<string, PlayerLayout>;
 
-const CORNER_UNITS = 1.58;
-const TOTAL_GRID_UNITS = CORNER_UNITS + 9 + CORNER_UNITS; // 12.16
+const CORNER_UNITS = 1.36;
+const TOTAL_GRID_UNITS = CORNER_UNITS + 9 + CORNER_UNITS; // 11.72
 const MAX_NORMAL_DICE_STEPS = 12;
 
 function easeInOutQuad(t: number): number {
