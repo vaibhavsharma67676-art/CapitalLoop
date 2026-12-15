@@ -224,7 +224,7 @@ body,
     gap: 6px;
     padding: 6px 9px;
     flex-shrink: 0;
-    min-height: 52px;
+    min-height: 50px;
   }
 
   .mobile-hud-left {
@@ -275,10 +275,10 @@ body,
 
   .mobile-hud-icon-btn,
   .mobile-hud-actions .icon-btn {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
     border-radius: var(--radius-sm);
   }
 
@@ -288,7 +288,10 @@ body,
     align-items: stretch;
     gap: 5px;
     width: 100%;
-    padding: 0 2px;
+    padding: 0 2px 26px;
+    margin-bottom: -24px;
+    position: relative;
+    z-index: 25;
     flex-shrink: 0;
     overflow-x: auto;
     overflow-y: hidden;
@@ -391,6 +394,11 @@ body,
     letter-spacing: 0.04em;
   }
 
+  .cash-delta-anchor.cash-delta-mobile .cash-delta-pill {
+    font-size: 0.68rem;
+    padding: 1.5px 7px;
+  }
+
   .game-rail.mobile-hidden,
   .game-board-stage.mobile-hidden {
     display: none;
@@ -446,7 +454,7 @@ body,
   }
 
   .board-grid {
-    gap: 2.5px;
+    gap: 2px;
     padding: 2px;
   }
 
@@ -455,38 +463,38 @@ body,
     border-radius: 6px;
   }
 
-  /* Medium-Size Round Flags & Crisp Breathing Gap on Mobile Portrait */
+  /* Crisp Round Flags & Compact Spacer to Maximize Middle Token Gap */
   .tile-center-badge {
-    width: 17px;
-    height: 17px;
+    width: 16px;
+    height: 16px;
     border-width: 1.5px;
-    font-size: 0.56rem;
+    font-size: 0.54rem;
   }
 
   .tile-flag-spacer {
-    flex: 0 0 10.5px;
+    flex: 0 0 9px;
   }
 
   .tile-edge-left .tile-flag-spacer,
   .tile-edge-right .tile-flag-spacer {
-    flex: 0 0 10.5px;
-    width: 10.5px;
+    flex: 0 0 9px;
+    width: 9px;
   }
 
   .tile-name-zone {
-    padding: 2px 1px 0;
+    padding: 1.5px 1px 0;
   }
 
   .tile-edge-top .tile-name-zone {
-    padding: 0 1px 2px;
+    padding: 0 1px 1.5px;
   }
 
   .tile-edge-left .tile-name-zone {
-    padding: 1px 2px 1px 0.5px;
+    padding: 1px 1.5px 1px 0.5px;
   }
 
   .tile-edge-right .tile-name-zone {
-    padding: 1px 0.5px 1px 2px;
+    padding: 1px 0.5px 1px 1.5px;
   }
 
   .tile-special-centered.tile-edge-bottom .tile-name-zone {
@@ -506,31 +514,32 @@ body,
   }
 
   .tile-name {
-    font-size: 0.4rem;
+    font-size: 0.39rem;
     font-weight: 900;
-    line-height: 1.04;
+    line-height: 1.03;
     text-align: center;
     overflow: visible;
+    letter-spacing: -0.02em;
   }
 
   .tile-name.tile-name-long {
-    font-size: 0.34rem;
-    line-height: 1.02;
+    font-size: 0.33rem;
+    line-height: 1.01;
   }
 
   .tile-name.tile-name-xlong {
-    font-size: 0.3rem;
+    font-size: 0.29rem;
     line-height: 1;
   }
 
   .tile-token-gap {
-    min-height: 7px;
+    min-height: 12px;
   }
 
   .tile-edge-left .tile-token-gap,
   .tile-edge-right .tile-token-gap {
     min-height: 0;
-    min-width: 7px;
+    min-width: 12px;
   }
 
   .tile-mort-center {
@@ -548,17 +557,17 @@ body,
     font-size: 0.62rem;
   }
 
-  /* Exact 30% Outer Strip on Mobile */
+  /* Clean 28% Outer Strip on Mobile */
   .tile-outer-strip {
-    flex: 0 0 30%;
-    height: 30%;
+    flex: 0 0 28%;
+    height: 28%;
     padding: 0 1px;
   }
 
   .tile-edge-left .tile-outer-strip,
   .tile-edge-right .tile-outer-strip {
-    flex: 0 0 30%;
-    width: 30%;
+    flex: 0 0 28%;
+    width: 28%;
     height: 100%;
     padding: 1px 0;
   }
@@ -591,13 +600,13 @@ body,
   }
 
   .board-square-wrapper.board-zoomed .tile-flag-spacer {
-    flex: 0 0 16px;
+    flex: 0 0 15px;
   }
 
   .board-square-wrapper.board-zoomed .tile-edge-left .tile-flag-spacer,
   .board-square-wrapper.board-zoomed .tile-edge-right .tile-flag-spacer {
-    flex: 0 0 16px;
-    width: 16px;
+    flex: 0 0 15px;
+    width: 15px;
   }
 
   .board-square-wrapper.board-zoomed .tile-name-zone {
@@ -633,13 +642,13 @@ body,
   }
 
   .board-square-wrapper.board-zoomed .tile-token-gap {
-    min-height: 16px;
+    min-height: 22px;
   }
 
   .board-square-wrapper.board-zoomed .tile-edge-left .tile-token-gap,
   .board-square-wrapper.board-zoomed .tile-edge-right .tile-token-gap {
     min-height: 0;
-    min-width: 16px;
+    min-width: 22px;
   }
 
   .board-square-wrapper.board-zoomed .tile-mort-center {
@@ -669,7 +678,7 @@ body,
     height: 13px;
   }
 
-  /* Clean Mobile Center: Slightly Lower, Bigger Dice + Centered-Bottom Live Activity */
+  /* Clean Mobile Center: Balanced Dice + Smaller Live Activity Box */
   .desktop-center-actions,
   .desktop-event-slot,
   .center-turn-header,
@@ -679,80 +688,82 @@ body,
 
   .board-center,
   [data-theme='light'] .board-center {
-    padding: 14px 12px 10px;
-    gap: 8px;
+    padding: 10px 10px 8px;
+    gap: 6px;
     align-items: center;
     justify-content: space-between;
   }
 
   .board-square-wrapper.board-zoomed .board-center {
-    padding: 24px 18px 16px;
-    gap: 12px;
+    padding: 20px 16px 14px;
+    gap: 10px;
   }
 
   .center-dice-stage {
     gap: 4px;
-    margin-top: 10px;
+    margin-top: 6px;
     padding: 0;
   }
 
   .board-square-wrapper.board-zoomed .center-dice-stage {
-    margin-top: 18px;
+    margin-top: 14px;
   }
 
   .dice-pair {
-    gap: 13px;
+    gap: 12px;
   }
 
   .die-cube {
-    width: 40px;
-    height: 40px;
-    padding: 5.5px;
-    border-radius: 10px;
+    width: 38px;
+    height: 38px;
+    padding: 5px;
+    border-radius: 9px;
   }
 
   .board-square-wrapper.board-zoomed .die-cube {
-    width: 52px;
-    height: 52px;
+    width: 50px;
+    height: 50px;
     padding: 7px;
     border-radius: 11px;
   }
 
+  /* Compact Live Activity Box so Taller 1.85fr Tiles Have Plenty of Space */
   .center-log-box {
-    width: 88%;
-    margin: auto auto 4px auto;
-    flex: 0 1 52%;
+    width: 90%;
+    margin: auto auto 2px auto;
+    flex: 0 1 40%;
     min-height: 0;
-    max-height: 56%;
-    padding: 5px 6px;
+    max-height: 42%;
+    padding: 4px 6px;
   }
 
   .board-square-wrapper.board-zoomed .center-log-box {
     width: 86%;
-    margin: auto auto 8px auto;
+    margin: auto auto 6px auto;
+    max-height: 46%;
     padding: 7px 9px;
   }
 
   .center-log-header {
-    font-size: 0.56rem;
-    padding: 0 3px 3px;
+    font-size: 0.54rem;
+    padding: 0 3px 2px;
   }
 
   .activity-log {
-    padding: 3px 2px;
-    gap: 3px;
+    padding: 2px;
+    gap: 2.5px;
   }
 
   .activity-log-entry {
-    font-size: 0.64rem;
-    line-height: 1.26;
-    padding: 2px 3px;
+    font-size: 0.62rem;
+    line-height: 1.24;
+    padding: 1.5px 3px;
     gap: 5px;
   }
 
   .activity-dot {
-    width: 5.5px;
-    height: 5.5px;
+    width: 5px;
+    height: 5px;
     margin-top: 4px;
   }
 
@@ -760,12 +771,15 @@ body,
     display: block;
     flex-shrink: 0;
     width: 100%;
+    max-width: 100%;
+    overflow: hidden;
   }
 
   .mobile-event-slot .inline-event-banner,
   .mobile-event-slot .trade-notify-banner {
     padding: 7px 9px;
     gap: 6px;
+    flex-wrap: wrap;
   }
 
   .mobile-event-slot .inline-event-title {
@@ -858,6 +872,14 @@ body,
 
 /* Small Portrait Phones (<= 375px width) */
 @media (max-width: 375px) {
+  .mobile-hud-icon-btn,
+  .mobile-hud-actions .icon-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+  }
+
   .mobile-cash-chip {
     min-width: 72px;
     padding: 3px 6px;
@@ -878,42 +900,42 @@ body,
   }
 
   .tile-center-badge {
-    width: 15px;
-    height: 15px;
+    width: 14.5px;
+    height: 14.5px;
     border-width: 1.25px;
   }
 
   .tile-flag-spacer {
-    flex: 0 0 9.5px;
+    flex: 0 0 8.5px;
   }
 
   .tile-edge-left .tile-flag-spacer,
   .tile-edge-right .tile-flag-spacer {
-    flex: 0 0 9.5px;
-    width: 9.5px;
+    flex: 0 0 8.5px;
+    width: 8.5px;
   }
 
   .tile-name {
-    font-size: 0.35rem;
+    font-size: 0.34rem;
     line-height: 1.02;
   }
 
   .tile-name.tile-name-long {
-    font-size: 0.31rem;
+    font-size: 0.3rem;
   }
 
   .tile-name.tile-name-xlong {
-    font-size: 0.27rem;
+    font-size: 0.26rem;
   }
 
   .tile-token-gap {
-    min-height: 5.5px;
+    min-height: 10px;
   }
 
   .tile-edge-left .tile-token-gap,
   .tile-edge-right .tile-token-gap {
     min-height: 0;
-    min-width: 5.5px;
+    min-width: 10px;
   }
 
   .tile-mort-center {
@@ -944,9 +966,9 @@ body,
   }
 
   .die-cube {
-    width: 37px;
-    height: 37px;
-    padding: 5px;
+    width: 35px;
+    height: 35px;
+    padding: 4.5px;
   }
 
   .mobile-action-dock .btn {
@@ -995,19 +1017,5 @@ body,
   .board-zoom-viewport .board-square-wrapper.board-square-wrapper {
     width: min(100cqw, 100cqh);
     height: min(100cqw, 100cqh);
-  }
-}
-
-@media (max-width: 860px) {
-  .mobile-cash-strip {
-    padding-bottom: 26px;
-    margin-bottom: -24px;
-    position: relative;
-    z-index: 25;
-  }
-
-  .cash-delta-anchor.cash-delta-mobile .cash-delta-pill {
-    font-size: 0.68rem;
-    padding: 1.5px 7px;
   }
 }
