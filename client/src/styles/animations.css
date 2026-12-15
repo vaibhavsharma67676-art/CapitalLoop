@@ -1,86 +1,61 @@
 /* ============================================================
-   CAPITALLOOP Game Animations — 100% GPU Transform/Opacity Only
-   Zero layout reflows (no margin/top/left animation) for 60 FPS
+   CAPITALLOOP Game Animations — Strict 60 FPS GPU-Only
+   Zero background-color/layout repaints, zero competing loops
    ============================================================ */
-
-/* ---------- Token walking hop (GPU transform on inner token disc) ---------- */
-@keyframes token-hop-gpu {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(0, -4px, 0) scale(1.06);
-  }
-}
 
 .board-player-token.is-moving {
   z-index: 24;
 }
 
-.board-player-token.is-moving .emoji-player-token {
-  animation: token-hop-gpu 0.14s ease-in-out infinite;
-}
-
-/* ---------- Ownership indicator pulse ---------- */
+/* ---------- Ownership indicator pulse (transform/opacity only) ---------- */
 @keyframes owner-bar-pulse {
   0% {
     opacity: 1;
-    transform: scaleX(1);
+    transform: scale3d(1, 1, 1);
   }
-  40% {
-    opacity: 0.6;
-    transform: scaleX(1.04);
+  45% {
+    opacity: 0.72;
+    transform: scale3d(1.03, 1, 1);
   }
   100% {
     opacity: 1;
-    transform: scaleX(1);
+    transform: scale3d(1, 1, 1);
   }
 }
 
 .tile-owner-indicator.owner-pulse {
-  animation: owner-bar-pulse 0.45s ease-out;
+  animation: owner-bar-pulse 0.28s ease-out;
   transform-origin: center;
 }
 
-/* ---------- Cash balance flash ---------- */
-@keyframes cash-flash-up {
+/* ---------- Cash balance pop (pure GPU transform, zero repaint) ---------- */
+@keyframes cash-pop-gpu {
   0% {
-    background-color: rgba(34, 197, 94, 0.45);
-    transform: scale(1.08);
+    transform: scale3d(1, 1, 1);
+  }
+  35% {
+    transform: scale3d(1.12, 1.12, 1);
   }
   100% {
-    transform: scale(1);
-  }
-}
-
-@keyframes cash-flash-down {
-  0% {
-    background-color: rgba(239, 68, 68, 0.45);
-    transform: scale(1.08);
-  }
-  100% {
-    transform: scale(1);
+    transform: scale3d(1, 1, 1);
   }
 }
 
 .player-cash-badge.cash-flash-up {
-  animation: cash-flash-up 0.55s ease-out;
-  border-radius: 999px;
-  padding: 0 4px;
+  animation: cash-pop-gpu 0.28s ease-out;
+  color: #34d399;
 }
 
 .player-cash-badge.cash-flash-down {
-  animation: cash-flash-down 0.55s ease-out;
-  border-radius: 999px;
-  padding: 0 4px;
+  animation: cash-pop-gpu 0.28s ease-out;
+  color: #fb7185;
 }
 
 /* ---------- Turn transition ---------- */
 @keyframes turn-pill-in {
   0% {
-    opacity: 0.45;
-    transform: translate3d(0, -3px, 0);
+    opacity: 0.65;
+    transform: translate3d(0, -2px, 0);
   }
   100% {
     opacity: 1;
@@ -89,111 +64,52 @@
 }
 
 .turn-pill {
-  animation: turn-pill-in 0.24s ease-out;
-}
-
-/* ---------- Modal & banner entrances ---------- */
-@keyframes modal-pop-in {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.98);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes banner-slide-in {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, -6px, 0);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-.modal-shell {
-  animation: modal-pop-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.desktop-event-slot > *,
-.mobile-event-slot > * {
-  animation: banner-slide-in 0.2s ease-out;
+  animation: turn-pill-in 0.14s ease-out;
 }
 
 /* ---------- Winner announcement ---------- */
 @keyframes winner-crown-pop {
   0% {
     opacity: 0;
-    transform: scale(0.75);
-  }
-  60% {
-    opacity: 1;
-    transform: scale(1.05);
+    transform: scale3d(0.85, 0.85, 1);
   }
   100% {
-    transform: scale(1);
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
   }
 }
 
 .game-over-winner {
-  animation: winner-crown-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: winner-crown-pop 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ---------- House / hotel construction pop ---------- */
 @keyframes house-pop-in {
   0% {
     opacity: 0;
-    transform: scale(0.5);
-  }
-  70% {
-    opacity: 1;
-    transform: scale(1.1);
+    transform: scale3d(0.6, 0.6, 1);
   }
   100% {
-    transform: scale(1);
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
   }
 }
 
 .house-indicators .house-svg,
 .house-indicators .hotel-svg {
-  animation: house-pop-in 0.24s ease-out;
+  animation: house-pop-in 0.16s ease-out;
   transform-origin: center bottom;
-}
-
-/* ---------- Player join / leave ---------- */
-@keyframes player-row-in {
-  0% {
-    opacity: 0;
-    transform: translate3d(-6px, 0, 0);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-.players-panel .player-card-row {
-  animation: player-row-in 0.2s ease-out;
 }
 
 /* ---------- Reduced motion accessibility ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .board-player-token.is-moving .emoji-player-token,
   .tile-owner-indicator.owner-pulse,
   .player-cash-badge.cash-flash-up,
   .player-cash-badge.cash-flash-down,
   .turn-pill,
-  .modal-shell,
-  .desktop-event-slot > *,
-  .mobile-event-slot > *,
   .game-over-winner,
   .house-indicators .house-svg,
-  .house-indicators .hotel-svg,
-  .players-panel .player-card-row {
+  .house-indicators .hotel-svg {
     animation: none !important;
   }
 
