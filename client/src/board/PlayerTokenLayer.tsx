@@ -60,8 +60,8 @@ type TileIndexRecord = Record<string, number>;
 type VisualPointRecord = Record<string, Point2D>;
 type PlayerLayoutRecord = Record<string, PlayerLayout>;
 
-const CORNER_UNITS = 1.36;
-const TOTAL_GRID_UNITS = CORNER_UNITS + 9 + CORNER_UNITS; // 11.72
+const CORNER_UNITS = 1.85;
+const TOTAL_GRID_UNITS = CORNER_UNITS + 9 + CORNER_UNITS; // 12.7
 const MAX_NORMAL_DICE_STEPS = 12;
 
 function easeInOutQuad(t: number): number {
@@ -107,7 +107,7 @@ function getFormationOffsetPx(
     const maxSpread = Math.max(0, (parallelSpan - tokenSize) * 0.48);
 
     if (peerCount === 2) {
-      const spread = Math.min(maxSpread, Math.max(6, tokenSize * 0.45));
+      const spread = Math.min(maxSpread, Math.max(5.5, tokenSize * 0.44));
       return isHorizontalEdge
         ? peerIndex === 0
           ? [-spread, 0]
@@ -117,7 +117,7 @@ function getFormationOffsetPx(
           : [0, spread];
     }
 
-    const totalSpan = Math.min(Math.max(0, parallelSpan - tokenSize * 0.85), tokenSize * 1.2);
+    const totalSpan = Math.min(Math.max(0, parallelSpan - tokenSize * 0.85), tokenSize * 1.18);
     const step = (peerIndex / (peerCount - 1) - 0.5) * totalSpan;
     return isHorizontalEdge ? [step, 0] : [0, step];
   }
@@ -128,7 +128,11 @@ function getFormationOffsetPx(
   return [Math.cos(angle) * rx, Math.sin(angle) * ry];
 }
 
-function clampTokenClearOfName(
+/**
+ * Centers tokens cleanly in the dedicated middle token gap between the property name
+ * and the outer ownership strip, never overlapping the property name.
+ */
+function clampTokenInMiddleGap(
   x: number,
   y: number,
   tokenSize: number,
@@ -148,8 +152,8 @@ function clampTokenClearOfName(
   }
 
   const outerDepth = Math.abs(metric.outerBound - metric.nameBound);
-  const nameGap = outerDepth >= 34 ? 3 : 1.5;
-  const outerPad = outerDepth >= 34 ? 2 : 1;
+  const nameGap = outerDepth >= 40 ? 2.5 : 1.5;
+  const outerPad = outerDepth >= 40 ? 2 : 1;
 
   if (metric.edge === 'bottom') {
     const minX = metric.tileLeft + half + 1;
@@ -202,7 +206,6 @@ function clampTokenClearOfName(
   return [clampedX, clampedY];
 }
 
-/** Zero-allocation polyline sampler for stutter-free 60/120 FPS token gliding. */
 function samplePath(
   startX: number,
   startY: number,
@@ -314,13 +317,14 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         let anchorX = cx;
         let anchorY = cy;
 
+        // Center right in the middle of the dedicated token gap (between name & outer color bar)
         if (edgeAttr === 'bottom') {
           nameBound = nameRect ? nameRect.bottom - gridRect.top : tileTop + rect.height * 0.34;
           stripInner = stripRect ? stripRect.top - gridRect.top : null;
           outerBound = tileTop + rect.height;
           anchorY =
             stripInner !== null
-              ? nameBound + Math.max(0, stripInner - nameBound) * 0.62
+              ? (nameBound + stripInner) / 2
               : (nameBound + outerBound) / 2;
         } else if (edgeAttr === 'top') {
           nameBound = nameRect ? nameRect.top - gridRect.top : tileTop + rect.height * 0.66;
@@ -328,7 +332,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
           outerBound = tileTop;
           anchorY =
             stripInner !== null
-              ? nameBound - Math.max(0, nameBound - stripInner) * 0.62
+              ? (nameBound + stripInner) / 2
               : (nameBound + outerBound) / 2;
         } else if (edgeAttr === 'right') {
           nameBound = nameRect ? nameRect.right - gridRect.left : tileLeft + rect.width * 0.34;
@@ -336,7 +340,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
           outerBound = tileLeft + rect.width;
           anchorX =
             stripInner !== null
-              ? nameBound + Math.max(0, stripInner - nameBound) * 0.62
+              ? (nameBound + stripInner) / 2
               : (nameBound + outerBound) / 2;
         } else if (edgeAttr === 'left') {
           nameBound = nameRect ? nameRect.left - gridRect.left : tileLeft + rect.width * 0.66;
@@ -344,7 +348,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
           outerBound = tileLeft;
           anchorX =
             stripInner !== null
-              ? nameBound - Math.max(0, nameBound - stripInner) * 0.62
+              ? (nameBound + stripInner) / 2
               : (nameBound + outerBound) / 2;
         }
 
@@ -447,7 +451,6 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     };
   }, [boardGridRef, measureTiles]);
 
-  // Ultra-lean, transform-only RAF glide loop
   const ensureRafLoop = useCallback(() => {
     if (rafLoopIdRef.current !== null) return;
 
@@ -547,7 +550,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         layouts[player.id] = {
           targetX: 0,
           targetY: 0,
-          tokenSize: 26,
+          tokenSize: 24,
           useCompactStyle: false,
           hasMetric: false,
         };
@@ -559,22 +562,22 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         metric.nameBound !== null && metric.outerBound !== null
           ? Math.abs(metric.outerBound - metric.nameBound)
           : Math.min(metric.safeWidth, metric.safeHeight);
-      const depthMargin = outerDepth >= 34 ? 5 : 2.5;
+      const depthMargin = outerDepth >= 40 ? 5 : 2.5;
       const maxAllowedByDepth = Math.max(15, outerDepth - depthMargin);
 
       const baseSize = metric.edge
-        ? Math.min(maxAllowedByDepth, Math.max(17, Math.min(34, tileShortAxis * 0.64)))
-        : Math.max(22, Math.min(36, tileShortAxis * 0.46));
+        ? Math.min(maxAllowedByDepth, Math.max(17, Math.min(32, tileShortAxis * 0.6)))
+        : Math.max(22, Math.min(36, tileShortAxis * 0.44));
 
       const tokenSize =
         peers.length > 2
-          ? Math.max(15, Math.round(baseSize * 0.78))
+          ? Math.max(14, Math.round(baseSize * 0.78))
           : peers.length === 2
-            ? Math.max(16, Math.round(baseSize * 0.88))
+            ? Math.max(15, Math.round(baseSize * 0.88))
             : Math.round(baseSize);
 
       const [dx, dy] = getFormationOffsetPx(peerIndex, peers.length, metric, tokenSize);
-      const [finalX, finalY] = clampTokenClearOfName(
+      const [finalX, finalY] = clampTokenInMiddleGap(
         metric.safeZoneX + dx,
         metric.safeZoneY + dy,
         tokenSize,
@@ -594,7 +597,6 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
     return { activePlayers: active, playerLayouts: layouts };
   }, [players, tileCenters]);
 
-  // Launch fast, crisp path glides synchronously before paint
   useLayoutEffect(() => {
     const activeIdLookup: Record<string, true> = {};
     for (const p of activePlayers) {
@@ -664,7 +666,6 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
         }
       }
 
-      // Snappy ~2x faster durations for responsive gameplay
       const duration = shouldDirectJump
         ? 190
         : Math.min(460, Math.max(130, 85 + forwardSteps * 30));
@@ -760,8 +761,8 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
             style={{
               left: `${baseLeft}%`,
               top: `${baseTop}%`,
-              width: 26,
-              height: 26,
+              width: 24,
+              height: 24,
             }}
             title={`${player.nickname}${player.inJail ? ' (In Prison)' : ''}`}
             aria-label={`${player.nickname} token${player.inJail ? ' in prison' : ''}`}
@@ -769,7 +770,7 @@ export const PlayerTokenLayer = memo(function PlayerTokenLayer({
             <EmojiPlayerToken
               emoji={player.tokenEmoji}
               color={player.color}
-              size={26}
+              size={24}
               isCurrent={isCurrent}
             />
           </div>
