@@ -1,6 +1,6 @@
 /* ============================================================
    CAPITALLOOP Game Animations — Strict 60 FPS GPU-Only
-   Zero background-color/layout repaints, zero competing loops
+   Zero background-color/layout repaints, zero modal ghosting
    ============================================================ */
 
 .board-player-token.is-moving {
