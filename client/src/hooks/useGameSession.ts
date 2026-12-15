@@ -78,7 +78,6 @@ export interface GameSessionController {
   updateSettings: (settings: PartialGameSettings) => Promise<void>;
   toggleLock: (isLocked: boolean) => Promise<void>;
   kickPlayer: (targetPlayerId: string) => Promise<void>;
-  /** Section 17 — host assigns a player to a team (TEAM mode only). */
   assignTeam: (targetPlayerId: string, teamId: string | null) => Promise<void>;
   addBot: (difficulty: BotDifficulty, nickname?: string) => Promise<boolean>;
   removeBot: (botId: string) => Promise<boolean>;
@@ -110,6 +109,7 @@ export function useGameSession(): GameSessionController {
   const prevPlayerCountRef = useRef<number | null>(null);
   const prevRoomStatusRef = useRef<PrivateRoomSnapshot['status'] | null>(null);
   const actionInFlightRef = useRef<boolean>(false);
+  const optimisticRollRef = useRef<boolean>(false);
   const lastToastRef = useRef<{ key: string; at: number }>({ key: '', at: 0 });
   const lastTradeAlertKeyRef = useRef<string>('');
   const tradeTimerRef = useRef<number | null>(null);
@@ -153,7 +153,7 @@ export function useGameSession(): GameSessionController {
     });
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3600);
+    }, 3200);
   }, []);
 
   const dismissToast = useCallback((id: string) => {
@@ -199,14 +199,18 @@ export function useGameSession(): GameSessionController {
     (events: GameDomainEvent[], nextState: ClientGameState | null, justStartedGame: boolean) => {
       const myId = credsRef.current?.playerId;
       const hasDiceRoll = events.some((e) => e.type === 'DICE_ROLLED');
-      const landingDelay = hasDiceRoll ? 510 : 0;
+      const landingDelay = hasDiceRoll ? 240 : 0;
       let scheduledVacation = false;
 
       for (const ev of events) {
         switch (ev.type) {
-          case 'DICE_ROLLED':
-            soundService.play('diceRoll');
-            setIsRollingDice(true);
+          case 'DICE_ROLLED': {
+            const wasOptimistic = optimisticRollRef.current;
+            optimisticRollRef.current = false;
+            if (!wasOptimistic) {
+              soundService.play('diceRoll');
+              setIsRollingDice(true);
+            }
             if (diceTimerRef.current !== null) {
               window.clearTimeout(diceTimerRef.current);
             }
@@ -214,12 +218,13 @@ export function useGameSession(): GameSessionController {
               setIsRollingDice(false);
               soundService.play('diceLand');
               diceTimerRef.current = null;
-            }, 440);
+            }, wasOptimistic ? 180 : 230);
             break;
+          }
 
           case 'PLAYER_MOVED': {
             if (ev.passedStart && ev.startBonus > 0) {
-              scheduleSound('passStart', hasDiceRoll ? 480 : 0);
+              scheduleSound('passStart', hasDiceRoll ? 220 : 0);
             }
             if (nextState && !scheduledVacation) {
               const landedTile = getTileById(nextState.settings.mapId, ev.to);
@@ -323,12 +328,12 @@ export function useGameSession(): GameSessionController {
             vacationTimerRef.current = window.setTimeout(() => {
               setVacationNotice((cur) => (cur?.id === noticeId ? null : cur));
               vacationTimerRef.current = null;
-            }, 4600);
+            }, 3800);
             break;
           }
 
           case 'DEBT_REQUIRED':
-            scheduleSound('debtEnter', hasDiceRoll ? landingDelay + 180 : 0);
+            scheduleSound('debtEnter', hasDiceRoll ? landingDelay + 120 : 0);
             break;
 
           case 'EXTRA_TIME_GRANTED': {
@@ -355,7 +360,7 @@ export function useGameSession(): GameSessionController {
 
           case 'TURN_CHANGED': {
             if (!justStartedGame && myId && ev.nextPlayerId === myId) {
-              scheduleSound('yourTurn', hasDiceRoll ? landingDelay + 240 : 120);
+              scheduleSound('yourTurn', hasDiceRoll ? landingDelay + 140 : 80);
             }
             break;
           }
@@ -383,7 +388,7 @@ export function useGameSession(): GameSessionController {
                 if (tradeTimerRef.current !== null) {
                   window.clearTimeout(tradeTimerRef.current);
                 }
-                const autoHideMs = ev.status === 'PROPOSED' ? 12000 : 5200;
+                const autoHideMs = ev.status === 'PROPOSED' ? 12000 : 4500;
                 tradeTimerRef.current = window.setTimeout(() => {
                   setTradeBanner((cur) => (cur?.id === bannerId ? null : cur));
                   tradeTimerRef.current = null;
@@ -394,11 +399,11 @@ export function useGameSession(): GameSessionController {
           }
 
           case 'PLAYER_BANKRUPT':
-            scheduleSound('bankrupt', hasDiceRoll ? landingDelay + 140 : 0);
+            scheduleSound('bankrupt', hasDiceRoll ? landingDelay + 100 : 0);
             break;
 
           case 'GAME_FINISHED':
-            scheduleSound('victory', hasDiceRoll ? landingDelay + 220 : 100);
+            scheduleSound('victory', hasDiceRoll ? landingDelay + 140 : 80);
             break;
 
           default:
@@ -482,8 +487,6 @@ export function useGameSession(): GameSessionController {
       prevPlayerCountRef.current = snapshot.players.length;
       prevRoomStatusRef.current = snapshot.status;
 
-      // Preserve locally received private TEAM chat messages belonging to our current team,
-      // because room-wide `room:state` broadcasts intentionally strip private TEAM messages.
       const myId = credsRef.current?.playerId;
       setRoom((prev) => {
         if (!prev || prev.roomCode !== snapshot.roomCode || !myId) {
@@ -999,9 +1002,21 @@ export function useGameSession(): GameSessionController {
       const auth = requireAuth();
       if (!auth || actionInFlightRef.current) return false;
       actionInFlightRef.current = true;
+
+      // Instant 0ms dice feedback so Roll Dice never feels sluggish waiting on network RTT
+      if (action.type === 'ROLL_DICE') {
+        optimisticRollRef.current = true;
+        soundService.play('diceRoll');
+        setIsRollingDice(true);
+      }
+
       return new Promise<boolean>((resolve) => {
         const timeoutId = window.setTimeout(() => {
           actionInFlightRef.current = false;
+          if (optimisticRollRef.current) {
+            optimisticRollRef.current = false;
+            setIsRollingDice(false);
+          }
           pushToast('warning', 'Action timed out. Re-syncing state...');
           resolve(false);
         }, 8000);
@@ -1009,6 +1024,10 @@ export function useGameSession(): GameSessionController {
         socket.emit('game:action', { ...auth, action }, (res) => {
           window.clearTimeout(timeoutId);
           actionInFlightRef.current = false;
+          if (!res.ok && optimisticRollRef.current) {
+            optimisticRollRef.current = false;
+            setIsRollingDice(false);
+          }
           resolve(handleAckError(res));
         });
       });
