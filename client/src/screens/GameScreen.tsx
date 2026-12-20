@@ -44,6 +44,7 @@ import { AudioControlPopover } from '../components/AudioControlPopover';
 import { ChatPanel } from '../components/ChatPanel';
 import { GrantExtraTimeButton } from '../components/GrantExtraTimeButton';
 import { PlayerListPanel } from '../components/PlayerListPanel';
+import { PlayerReactionBubble } from '../components/ReactionWidgets';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { TradeNotificationBanner } from '../components/TradeNotificationBanner';
 import { TurnTimerPill } from '../components/TurnTimerPill';
@@ -230,7 +231,7 @@ const MobileCashStrip = memo(function MobileCashStrip({
             }`}
           >
             <span className="mobile-cash-token" aria-hidden="true">
-              <TokenEmojiGlyph emoji={player.tokenEmoji} size={13} />
+              <TokenEmojiGlyph emoji={player.tokenEmoji} color={player.color} size={13} />
             </span>
             <span className="mobile-cash-info">
               <span className="mobile-cash-name">
@@ -260,6 +261,8 @@ const MobileCashStrip = memo(function MobileCashStrip({
                 ))}
               </span>
             )}
+
+            <PlayerReactionBubble playerId={player.id} variant="mobile" />
           </button>
         );
       })}
