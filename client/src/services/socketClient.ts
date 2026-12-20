@@ -5,11 +5,22 @@ export type TypedClientSocket = Socket<ServerToClientEvents, ClientToServerEvent
 
 let socketInstance: TypedClientSocket | null = null;
 
+/**
+ * Returns normalized backend origin (no trailing slash) when VITE_SERVER_URL is set,
+ * or empty string for local Vite dev proxy.
+ */
+export function getServerBaseUrl(): string {
+  const raw = (import.meta.env.VITE_SERVER_URL as string | undefined) ?? '';
+  return raw.trim().replace(/\/+$/, '');
+}
+
 export function getSocket(): TypedClientSocket {
   if (!socketInstance) {
-    const serverUrl = (import.meta.env.VITE_SERVER_URL as string | undefined) || undefined;
+    const baseUrl = getServerBaseUrl();
+    const serverUrl = baseUrl || undefined;
     socketInstance = io(serverUrl, {
       transports: ['websocket', 'polling'],
+      withCredentials: false,
       autoConnect: true,
       reconnection: true,
       reconnectionAttempts: Infinity,
