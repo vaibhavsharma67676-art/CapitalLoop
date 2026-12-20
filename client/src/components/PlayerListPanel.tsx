@@ -6,6 +6,7 @@ import {
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { CrownIcon, RobotIcon, TradeArrowsIcon } from '../assets/icons';
 import { TokenEmojiGlyph } from '../assets/tokenShapes';
+import { PlayerReactionBubble } from './ReactionWidgets';
 
 interface PlayerListPanelProps {
   gameState: ClientGameState;
