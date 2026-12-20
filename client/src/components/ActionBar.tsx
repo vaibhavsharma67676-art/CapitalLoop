@@ -11,6 +11,7 @@ import { memo, useMemo, useState, type ReactNode } from 'react';
 import { BrandLogo } from '../assets/BrandLogo';
 import { CountryFlag } from '../assets/countryFlags';
 import { BrandDiceIcon, CheckIcon, TileCategoryIcon, TradeArrowsIcon } from '../assets/icons';
+import { ReactionTriggerButton } from './ReactionWidgets';
 
 interface ActionBarProps {
   gameState: ClientGameState;
@@ -75,9 +76,12 @@ export const ActionBar = memo(function ActionBar({
     const winner = gameState.winnerId ? gameState.players[gameState.winnerId] : undefined;
     return (
       <div className="action-hub">
-        <span className="badge-pill" style={{ fontSize: '0.84rem', padding: '6px 14px' }}>
-          Match Complete — Winner: {winner?.nickname ?? 'Champion'}
-        </span>
+        <div className="center-action-deck">
+          <span className="badge-pill" style={{ fontSize: '0.84rem', padding: '6px 14px' }}>
+            Match Complete — Winner: {winner?.nickname ?? 'Champion'}
+          </span>
+          {me && <ReactionTriggerButton roomCode={gameState.roomCode} myPlayerId={myPlayerId} />}
+        </div>
       </div>
     );
   }
@@ -85,9 +89,12 @@ export const ActionBar = memo(function ActionBar({
   if (!me || me.isBankrupt) {
     return (
       <div className="action-hub">
-        <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-          Spectating match
-        </span>
+        <div className="center-action-deck">
+          <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+            Spectating match
+          </span>
+          {me && <ReactionTriggerButton roomCode={gameState.roomCode} myPlayerId={myPlayerId} />}
+        </div>
       </div>
     );
   }
@@ -120,9 +127,8 @@ export const ActionBar = memo(function ActionBar({
     !me.activeLoan &&
     (me.loansTakenCount ?? 0) < BANK_LOAN_CONFIG.maxLoansPerMatch;
 
-  // Separate Asset-Management Controls Row (Build, Trade, Mortgage, Bank)
+  // Separate Asset-Management Controls Row (Build, Trade, Mortgage, Bank, React)
   const renderUtilityRow = () => {
-    if (!canBuildNow && !canTradeNow && !canMortgageNow && !canOpenBankNow) return null;
     const bankAlert = Boolean(me.activeLoan?.isDefaulted || hasDefaultedRivalLoan);
 
     return (
@@ -178,6 +184,7 @@ export const ActionBar = memo(function ActionBar({
                 : 'Bank'}
           </button>
         )}
+        <ReactionTriggerButton roomCode={gameState.roomCode} myPlayerId={myPlayerId} />
       </div>
     );
   };
