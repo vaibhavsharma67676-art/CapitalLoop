@@ -229,7 +229,7 @@ export const PlayerListPanel = memo(function PlayerListPanel({
                 className="player-avatar-dot player-avatar-emoji"
                 style={{ '--token-color': player.color } as CSSProperties}
               >
-                <TokenEmojiGlyph emoji={player.tokenEmoji} size={18} />
+                <TokenEmojiGlyph emoji={player.tokenEmoji} color={player.color} size={18} />
               </span>
               <div style={{ minWidth: 0 }}>
                 <div
@@ -383,6 +383,8 @@ export const PlayerListPanel = memo(function PlayerListPanel({
                 ))}
               </div>
             )}
+
+            <PlayerReactionBubble playerId={player.id} variant="desktop" />
           </div>
         );
       })}
