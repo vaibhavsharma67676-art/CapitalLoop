@@ -20,6 +20,11 @@ import {
   type PublicAppConfig,
 } from '../services/publicConfigService';
 import {
+  clearAllReactions,
+  ensureReactionSocketBound,
+  processBotReactionsFromEvents,
+} from '../services/reactionService';
+import {
   clearRoomCredentials,
   loadLastRoomCredentials,
   loadRoomCredentials,
@@ -192,6 +197,7 @@ export function useGameSession(): GameSessionController {
       if (vacationTimerRef.current !== null) window.clearTimeout(vacationTimerRef.current);
       if (diceTimerRef.current !== null) window.clearTimeout(diceTimerRef.current);
       clearScheduledSounds();
+      clearAllReactions();
     };
   }, [clearScheduledSounds]);
 
@@ -455,6 +461,8 @@ export function useGameSession(): GameSessionController {
   );
 
   useEffect(() => {
+    ensureReactionSocketBound();
+
     const onConnect = () => {
       setIsConnected(true);
       if (credsRef.current) {
@@ -545,6 +553,7 @@ export function useGameSession(): GameSessionController {
         };
       });
       handleDomainEvents(payload.events, payload.gameState, justStartedGame);
+      processBotReactionsFromEvents(payload.roomCode, payload.gameState, payload.events);
     };
 
     const onChatMessage = (message: PrivateRoomSnapshot['chat'][number]) => {
@@ -563,6 +572,7 @@ export function useGameSession(): GameSessionController {
       dismissTradeBanner();
       dismissVacationNotice();
       clearScheduledSounds();
+      clearAllReactions();
       prevPlayerCountRef.current = null;
       prevRoomStatusRef.current = null;
       soundService.play('error');
@@ -834,6 +844,7 @@ export function useGameSession(): GameSessionController {
         dismissTradeBanner();
         dismissVacationNotice();
         clearScheduledSounds();
+        clearAllReactions();
         prevPlayerCountRef.current = null;
         prevRoomStatusRef.current = null;
         window.history.replaceState({}, '', '/');
@@ -991,6 +1002,7 @@ export function useGameSession(): GameSessionController {
           dismissTradeBanner();
           dismissVacationNotice();
           clearScheduledSounds();
+          clearAllReactions();
         }
         resolve();
       });
