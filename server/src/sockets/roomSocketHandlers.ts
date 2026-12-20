@@ -1,4 +1,4 @@
-import type { ClientToServerEvents, ServerToClientEvents } from '@capitalloop/shared';
+import type { ClientToServerEvents, ReactionKind, ServerToClientEvents } from '@capitalloop/shared';
 import type { Server, Socket } from 'socket.io';
 import type { GameController } from '../game/gameController';
 import type { MatchmakingManager } from '../rooms/matchmakingManager';
@@ -20,6 +20,28 @@ import {
   updateProfileSchema,
   updateSettingsSchema,
 } from '../security/validators';
+
+const REACTION_COOLDOWN_MS = 3000;
+const reactionCooldowns = new Map<string, number>();
+
+const ALLOWED_REACTION_PRESETS: Record<string, ReactionKind> = {
+  e_laugh: 'EMOJI',
+  e_money: 'EMOJI',
+  e_cry: 'EMOJI',
+  e_fire: 'EMOJI',
+  e_devil: 'EMOJI',
+  e_clap: 'EMOJI',
+  e_shock: 'EMOJI',
+  e_deal: 'EMOJI',
+  q_payup: 'QUICK_TEXT',
+  q_nicedeal: 'QUICK_TEXT',
+  q_unlucky: 'QUICK_TEXT',
+  q_nomercy: 'QUICK_TEXT',
+  q_hurry: 'QUICK_TEXT',
+  q_lucky: 'QUICK_TEXT',
+  q_wait: 'QUICK_TEXT',
+  q_gg: 'QUICK_TEXT',
+};
 
 export function getSocketClientIp(socket: Socket, trustProxy = 0): string {
   if (trustProxy > 0) {
@@ -611,5 +633,77 @@ export function registerRoomSocketHandlers(
       parsed.data.sessionToken,
     );
     ack(result);
+  });
+
+    /** Ephemeral Emoji Reactions & Quick Messages — zero core game-state mutation. */
+  socket.on('room:sendReaction', (rawPayload, ack) => {
+    if (typeof ack !== 'function') return;
+    if (!eventRateLimiter.consume(socket.id).allowed) {
+      ack({ ok: false, code: 'RATE_LIMITED', error: 'Wait a moment before reacting again.' });
+      return;
+    }
+
+    const parsedAuth = authEnvelopeSchema.safeParse(rawPayload);
+    const rawPresetId =
+      rawPayload && typeof rawPayload === 'object' && 'presetId' in rawPayload
+        ? (rawPayload as { presetId?: unknown }).presetId
+        : undefined;
+
+    if (!parsedAuth.success || typeof rawPresetId !== 'string') {
+      ack({ ok: false, code: 'VALIDATION_ERROR', error: 'Invalid reaction.' });
+      return;
+    }
+
+    const kind = ALLOWED_REACTION_PRESETS[rawPresetId];
+    if (!kind) {
+      ack({ ok: false, code: 'VALIDATION_ERROR', error: 'Unknown reaction preset.' });
+      return;
+    }
+
+    const { roomCode, playerId } = parsedAuth.data;
+    if (!socket.rooms.has(roomCode)) {
+      ack({ ok: false, code: 'FORBIDDEN', error: 'You are not in this room.' });
+      return;
+    }
+
+    const record = roomManager.getRoomRecord(roomCode);
+    if (!record) {
+      ack({ ok: false, code: 'NOT_FOUND', error: 'Room not found.' });
+      return;
+    }
+
+    if (record.gameState) {
+      const player = record.gameState.players[playerId];
+      if (!player || player.isBot) {
+        ack({ ok: false, code: 'FORBIDDEN', error: 'Invalid player for reaction.' });
+        return;
+      }
+    }
+
+    const now = Date.now();
+    const cooldownKey = `${roomCode}:${playerId}`;
+    const lastSent = reactionCooldowns.get(cooldownKey) ?? 0;
+    if (now - lastSent < REACTION_COOLDOWN_MS) {
+      ack({ ok: false, code: 'COOLDOWN', error: 'Wait 3 seconds between reactions.' });
+      return;
+    }
+
+    reactionCooldowns.set(cooldownKey, now);
+    if (reactionCooldowns.size > 500) {
+      for (const [k, ts] of reactionCooldowns) {
+        if (now - ts > REACTION_COOLDOWN_MS * 4) reactionCooldowns.delete(k);
+      }
+    }
+
+    io.to(roomCode).emit('room:reaction', {
+      id: `rx_${now}_${Math.random().toString(36).slice(2, 6)}`,
+      roomCode,
+      playerId,
+      kind,
+      presetId: rawPresetId,
+      timestamp: now,
+    });
+
+    ack({ ok: true, data: { sent: true } });
   });
 }
