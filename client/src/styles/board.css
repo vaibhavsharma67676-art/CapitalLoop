@@ -1175,3 +1175,186 @@
     animation: none;
   }
 }
+
+/* ============================================================================
+   EPHEMERAL EMOJI REACTIONS & QUICK MESSAGES (GPU-Only, Zero Board Repaint)
+   ============================================================================ */
+.players-panel {
+  padding-top: 14px;
+}
+
+.reaction-bubble {
+  position: absolute;
+  pointer-events: none;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  will-change: transform, opacity;
+  animation: reactionPopFloat 2.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.reaction-bubble.is-emoji {
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--bg-surface-solid, #152340);
+  border: 1.5px solid var(--border-strong, rgba(255, 255, 255, 0.28));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+}
+
+.reaction-bubble.is-text {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent, #ff6b5b);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+}
+
+/* Desktop bubble floats cleanly above player card avatar */
+.reaction-bubble-desktop {
+  top: -12px;
+  left: 34px;
+}
+
+/* Mobile bubble floats cleanly below each chip inside mobile-cash-strip safe zone */
+.reaction-bubble-mobile {
+  left: 50%;
+  bottom: -24px;
+  transform: translateX(-50%);
+}
+
+.reaction-bubble-mobile.is-emoji {
+  font-size: 1.05rem;
+  padding: 2px 6px;
+}
+
+.reaction-bubble-mobile.is-text {
+  font-size: 0.66rem;
+  padding: 2px 7px;
+}
+
+.mobile-cash-chip:first-child .reaction-bubble-mobile {
+  left: 4px;
+  transform: none;
+}
+
+.mobile-cash-chip:last-child .reaction-bubble-mobile {
+  left: auto;
+  right: 4px;
+  transform: none;
+}
+
+@media (max-width: 860px) {
+  .mobile-cash-strip {
+    padding-bottom: 34px;
+    margin-bottom: -32px;
+  }
+}
+
+@keyframes reactionPopFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.72);
+  }
+  12% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.06);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.9);
+  }
+}
+
+/* Instant Zero-Blur Reaction Picker Sheet (Portal) */
+.reaction-portal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px 12px calc(76px + env(safe-area-inset-bottom, 0px));
+  background: rgba(7, 13, 26, 0.35);
+}
+
+.reaction-picker-sheet {
+  width: 100%;
+  max-width: 340px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--bg-surface-solid, #152340);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.2));
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reaction-picker-emojis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.reaction-emoji-btn {
+  height: 40px;
+  border-radius: 10px;
+  background: var(--bg-surface-elevated, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+  font-size: 1.32rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.1s ease, border-color 0.1s ease;
+}
+
+.reaction-emoji-btn:hover {
+  border-color: var(--accent, #ff6b5b);
+  transform: scale(1.06);
+}
+
+.reaction-picker-texts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.reaction-text-btn {
+  padding: 7px 10px;
+  border-radius: 999px;
+  background: var(--bg-surface-elevated, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.14));
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+  transition: background 0.1s ease, border-color 0.1s ease;
+}
+
+.reaction-text-btn:hover {
+  background: var(--accent, #ff6b5b);
+  border-color: var(--accent, #ff6b5b);
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reaction-bubble {
+    animation: none;
+  }
+}
