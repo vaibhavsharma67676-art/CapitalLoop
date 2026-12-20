@@ -9,7 +9,7 @@ import {
   type PartialGameSettings,
   type PrivateRoomSnapshot,
 } from '@capitalloop/shared';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import {
   CheckIcon,
@@ -22,10 +22,9 @@ import {
   SunMoonIcon,
   UnlockIcon,
 } from '../assets/icons';
-import { TokenEmojiGlyph } from '../assets/tokenShapes';
+import { EmojiPlayerToken } from '../assets/tokenShapes';
 import { AudioControlPopover } from '../components/AudioControlPopover';
 import { ChatPanel } from '../components/ChatPanel';
-import { EmojiPicker } from '../components/EmojiPicker';
 import { SettingsPanel } from '../components/SettingsPanel';
 import type { InfoModalTab } from '../modals/AboutLegalModal';
 import { soundService } from '../services/soundService';
@@ -73,7 +72,6 @@ interface LobbyScreenProps {
   onUpdateSettings: (patch: PartialGameSettings) => Promise<void>;
   onToggleLock: (isLocked: boolean) => Promise<void>;
   onKickPlayer: (targetPlayerId: string) => Promise<void>;
-  /** Section 17 — host assigns a player (human or bot) to a team (TEAM mode only). */
   onAssignTeam: (targetPlayerId: string, teamId: string | null) => Promise<void>;
   onAddBot: (difficulty: BotDifficulty, nickname?: string) => Promise<boolean>;
   onRemoveBot: (botId: string) => Promise<boolean>;
@@ -182,9 +180,6 @@ export function LobbyScreen({
 
   const usedColors = new Set(
     room.players.filter((p) => p.id !== myPlayerId).map((p) => p.color.toLowerCase()),
-  );
-  const takenEmojis = new Set(
-    room.players.filter((p) => p.id !== myPlayerId).map((p) => p.tokenEmoji),
   );
 
   const allGuestsReady = room.players
@@ -321,7 +316,7 @@ export function LobbyScreen({
       </header>
 
       <div className="lobby-grid">
-        {/* Left Column: Invite, Players, Team Assignment, AI Bots & Avatar Picker */}
+        {/* Left Column: Invite, Players, Team Assignment, AI Bots & Token Color Picker */}
         <section className="panel-card lobby-section">
           {room.visibility !== 'PUBLIC_MATCH' && (
             <div className="invite-box">
@@ -394,13 +389,7 @@ export function LobbyScreen({
                     }
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                      <span
-                        className="player-avatar-dot player-avatar-emoji"
-                        style={{ '--token-color': player.color } as CSSProperties}
-                        aria-hidden="true"
-                      >
-                        <TokenEmojiGlyph emoji={player.tokenEmoji} size={18} />
-                      </span>
+                      <EmojiPlayerToken color={player.color} size={32} />
                       <div style={{ minWidth: 0 }}>
                         <div
                           style={{
@@ -452,7 +441,6 @@ export function LobbyScreen({
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                      {/* Host team assignment dropdown (works for BOTH humans and AI bots) */}
                       {isHost && isTeamMode && (
                         <select
                           className="select-field team-assign-select"
@@ -550,37 +538,20 @@ export function LobbyScreen({
           {me && (
             <div className="lobby-token-customizer">
               <div className="token-customizer-heading">
-                <div className="setting-label">Your Token &amp; Color</div>
+                <div className="setting-label">Your Token Color</div>
                 <span className="token-customizer-hint">
-                  Pick any emoji + your color — it syncs to every player instantly.
+                  Choose your CapitalLoop token color — it fills your piece and syncs instantly.
                 </span>
               </div>
 
               <div className="token-preview-row">
-                <span
-                  className="player-avatar-dot player-avatar-emoji token-preview-badge"
-                  style={{ '--token-color': me.color, width: 44, height: 44 } as CSSProperties}
-                  aria-hidden="true"
-                >
-                  <TokenEmojiGlyph emoji={me.tokenEmoji} size={26} />
-                </span>
+                <EmojiPlayerToken color={me.color} size={46} />
                 <span className="token-preview-text">
                   Your token is{' '}
-                  <span style={{ color: me.color, fontWeight: 700 }}>{colorNameFor(me.color)}</span>{' '}
-                  ring.
+                  <span style={{ color: me.color, fontWeight: 700 }}>{colorNameFor(me.color)}</span>.
                 </span>
               </div>
 
-              <div className="setting-label" style={{ marginTop: 4 }}>
-                Token Emoji
-              </div>
-              <EmojiPicker
-                selected={me.tokenEmoji}
-                onSelect={(emoji) => void onUpdateProfile({ tokenEmoji: emoji })}
-                takenEmojis={takenEmojis}
-              />
-
-              <div className="setting-label">Your Token Color</div>
               <div className="color-swatch-grid">
                 {PLAYER_COLOR_PRESETS.map((preset) => {
                   const selected = me.color.toLowerCase() === preset.hex.toLowerCase();
