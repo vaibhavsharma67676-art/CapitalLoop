@@ -16,6 +16,17 @@ export type SocketAck<T = Record<string, never>> =
   | { ok: true; data: T }
   | { ok: false; code: string; error: string };
 
+export type ReactionKind = 'EMOJI' | 'QUICK_TEXT';
+
+export interface RoomReactionPayload {
+  id: string;
+  roomCode: string;
+  playerId: string;
+  kind: ReactionKind;
+  presetId: string;
+  timestamp: number;
+}
+
 export interface CreateRoomPayload {
   nickname: string;
   preferredColor?: string;
@@ -122,6 +133,10 @@ export interface ClientToServerEvents {
     payload: AuthEnvelope,
     ack: (res: SocketAck<{ returned: true }>) => void,
   ) => void;
+  'room:sendReaction': (
+    payload: AuthEnvelope & { presetId: string },
+    ack: (res: SocketAck<{ sent: true }>) => void,
+  ) => void;
   'matchmaking:join': (
     payload: MatchmakingPreferences,
     ack: (res: SocketAck<MatchmakingStatusPayload>) => void,
@@ -148,6 +163,7 @@ export interface ServerToClientEvents {
     serverNow: number;
   }) => void;
   'chat:message': (message: ChatMessage) => void;
+  'room:reaction': (payload: RoomReactionPayload) => void;
   'room:kicked': (payload: { roomCode: string; reason: string }) => void;
   'room:error': (payload: { code: string; error: string }) => void;
   'matchmaking:status': (status: MatchmakingStatusPayload) => void;
