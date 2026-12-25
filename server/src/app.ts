@@ -184,7 +184,7 @@ export async function createCapitalLoopServer(
     });
   });
 
-  // SEO: robots.txt — served both in dev (client not yet built) and in prod.
+ // SEO: robots.txt — served both in dev (client not yet built) and in prod.
   app.get('/robots.txt', (_req, res) => {
     res.type('text/plain');
     res.send(
@@ -203,7 +203,8 @@ export async function createCapitalLoopServer(
         'Disallow: /join/',
         'Disallow: /room/',
         'Disallow: /profile',
-        'Sitemap: https://capitalloop.game/sitemap.xml',
+        'Disallow: /auth',
+        'Sitemap: https://playcapitalloop.xyz/sitemap.xml',
       ].join('\n'),
     );
   });
@@ -215,28 +216,19 @@ export async function createCapitalLoopServer(
       [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-        '  <url><loc>https://capitalloop.game/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>',
-        '  <url><loc>https://capitalloop.game/leaderboard</loc><changefreq>daily</changefreq><priority>0.9</priority></url>',
-        '  <url><loc>https://capitalloop.game/how-to-play</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>',
-        '  <url><loc>https://capitalloop.game/rules</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>',
-        '  <url><loc>https://capitalloop.game/faq</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>',
-        '  <url><loc>https://capitalloop.game/about</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>',
-        '  <url><loc>https://capitalloop.game/privacy</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>',
-        '  <url><loc>https://capitalloop.game/terms</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>',
-        '  <url><loc>https://capitalloop.game/disclaimer</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>',
-        '  <url><loc>https://capitalloop.game/contact</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>',
+        '  <url><loc>https://playcapitalloop.xyz/</loc><lastmod>2026-12-11</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>',
+        '  <url><loc>https://playcapitalloop.xyz/leaderboard</loc><lastmod>2026-12-11</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>',
+        '  <url><loc>https://playcapitalloop.xyz/how-to-play</loc><lastmod>2026-12-11</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>',
+        '  <url><loc>https://playcapitalloop.xyz/rules</loc><lastmod>2026-12-11</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>',
+        '  <url><loc>https://playcapitalloop.xyz/faq</loc><lastmod>2026-12-11</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>',
+        '  <url><loc>https://playcapitalloop.xyz/about</loc><lastmod>2026-12-11</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>',
+        '  <url><loc>https://playcapitalloop.xyz/privacy</loc><lastmod>2026-12-11</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>',
+        '  <url><loc>https://playcapitalloop.xyz/terms</loc><lastmod>2026-12-11</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>',
+        '  <url><loc>https://playcapitalloop.xyz/disclaimer</loc><lastmod>2026-12-11</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>',
+        '  <url><loc>https://playcapitalloop.xyz/contact</loc><lastmod>2026-12-11</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>',
         '</urlset>',
       ].join('\n'),
     );
-  });
-
-  // Safe public client configuration (never leaks secrets or private rooms)
-  app.get('/api/public-config', (_req, res) => {
-    res.json({
-      ok: true,
-      matchmakingEnabled: config.matchmakingEnabled,
-      serverNow: Date.now(),
-    });
   });
 
   // Strict single-code invite check (NO public room listing or player disclosure)
