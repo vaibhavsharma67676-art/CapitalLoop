@@ -132,15 +132,15 @@ const DDL: readonly string[] = [
     matches_played INTEGER NOT NULL DEFAULT 0,
     wins INTEGER NOT NULL DEFAULT 0,
     losses INTEGER NOT NULL DEFAULT 0,
-    highest_net_worth INTEGER NOT NULL DEFAULT 0,
+    highest_net_worth BIGINT NOT NULL DEFAULT 0,
     properties_bought INTEGER NOT NULL DEFAULT 0,
-    created_at INTEGER NOT NULL
+    created_at BIGINT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS auth_sessions (
     token_hash TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    expires_at INTEGER NOT NULL
+    created_at BIGINT NOT NULL,
+    expires_at BIGINT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS matches (
     id TEXT PRIMARY KEY,
@@ -149,8 +149,8 @@ const DDL: readonly string[] = [
     mode TEXT NOT NULL,
     player_count INTEGER NOT NULL,
     winner_user_id TEXT,
-    started_at INTEGER NOT NULL,
-    finished_at INTEGER NOT NULL,
+    started_at BIGINT NOT NULL,
+    finished_at BIGINT NOT NULL,
     duration_seconds INTEGER NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS match_participants (
@@ -159,9 +159,9 @@ const DDL: readonly string[] = [
     user_id TEXT NOT NULL,
     placement INTEGER NOT NULL,
     is_winner INTEGER NOT NULL,
-    net_worth INTEGER NOT NULL,
+    net_worth BIGINT NOT NULL,
     properties_bought INTEGER NOT NULL,
-    finished_at INTEGER NOT NULL
+    finished_at BIGINT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_users_wins ON users (wins DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_users_xp ON users (xp DESC)`,
@@ -169,6 +169,17 @@ const DDL: readonly string[] = [
   `CREATE INDEX IF NOT EXISTS idx_participants_user ON match_participants (user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_participants_match ON match_participants (match_id)`,
   `CREATE INDEX IF NOT EXISTS idx_matches_finished ON matches (finished_at DESC)`,
+];
+
+const POSTGRES_BIGINT_MIGRATIONS: readonly string[] = [
+  'ALTER TABLE users ALTER COLUMN created_at TYPE BIGINT',
+  'ALTER TABLE users ALTER COLUMN highest_net_worth TYPE BIGINT',
+  'ALTER TABLE auth_sessions ALTER COLUMN created_at TYPE BIGINT',
+  'ALTER TABLE auth_sessions ALTER COLUMN expires_at TYPE BIGINT',
+  'ALTER TABLE matches ALTER COLUMN started_at TYPE BIGINT',
+  'ALTER TABLE matches ALTER COLUMN finished_at TYPE BIGINT',
+  'ALTER TABLE match_participants ALTER COLUMN net_worth TYPE BIGINT',
+  'ALTER TABLE match_participants ALTER COLUMN finished_at TYPE BIGINT',
 ];
 
 export class AppDatabase {
@@ -180,6 +191,11 @@ export class AppDatabase {
   async init(): Promise<void> {
     for (const statement of DDL) {
       await this.adapter.exec(statement);
+    }
+    if (this.adapter.kind === 'postgres') {
+      for (const migration of POSTGRES_BIGINT_MIGRATIONS) {
+        await this.adapter.exec(migration);
+      }
     }
     await this.sweepExpiredSessions();
   }
@@ -526,15 +542,17 @@ export class AppDatabase {
   }
 
   async countUsers(): Promise<number> {
-    const totalRow = await this.adapter.get<{ total: number }>('SELECT COUNT(*) AS total FROM users');
+    const totalRow = await this.adapter.get<{ total: number | string }>(
+      'SELECT COUNT(*) AS total FROM users',
+    );
     const featuredNames = FEATURED_STRATEGISTS.map((s) => s.username.toLowerCase());
     const placeholders = featuredNames.map(() => '?').join(', ');
-    const overlapRow = await this.adapter.get<{ overlap: number }>(
+    const overlapRow = await this.adapter.get<{ overlap: number | string }>(
       `SELECT COUNT(*) AS overlap FROM users WHERE username_lower IN (${placeholders})`,
       featuredNames,
     );
-    const liveTotal = totalRow?.total ?? 0;
-    const overlap = overlapRow?.overlap ?? 0;
+    const liveTotal = Number(totalRow?.total ?? 0);
+    const overlap = Number(overlapRow?.overlap ?? 0);
     return liveTotal + Math.max(0, FEATURED_STRATEGISTS.length - overlap);
   }
 }
