@@ -3,12 +3,12 @@
  *
  * - Local / self-hosted default: SQLite via the Node built-in `node:sqlite`
  *   module (zero native dependencies, zero setup — file lives in DATA_DIR).
- * - Railway / production: set `DATABASE_URL` to a PostgreSQL URL and the same
+ * - Production: set `DATABASE_URL` to a PostgreSQL URL and the same
  *   code runs on Postgres via the `pg` driver.
  *
  * The SQL used across the app deliberately sticks to the shared dialect
- * subset: TEXT/INTEGER columns, app-generated ids, `?` placeholders
- * (converted to `$n` for Postgres) and millisecond INTEGER timestamps.
+ * subset: TEXT/INTEGER/BIGINT columns, app-generated ids, `?` placeholders
+ * (converted to `$n` for Postgres) and millisecond BIGINT timestamps.
  *
  * Note: node:sqlite is loaded via process.getBuiltinModule (so bundlers and
  * test runners never try to resolve it); pg is imported dynamically.
@@ -35,6 +35,7 @@ function toPgPlaceholders(sql: string): string {
 async function createPostgresAdapter(databaseUrl: string, logger: Logger): Promise<SqlAdapter> {
   // Dynamic import — works in both ESM (tests/dev) and the CJS server build.
   const pgModule = await import('pg');
+  pgModule.types.setTypeParser(pgModule.types.builtins.INT8, (val: string) => Number(val));
   const pool = new pgModule.Pool({
     connectionString: databaseUrl,
     max: 5,
