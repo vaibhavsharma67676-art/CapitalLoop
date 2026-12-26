@@ -6,6 +6,7 @@ import {
 import { useState, type CSSProperties } from 'react';
 import { CapitalLoopLogo } from '../assets/CapitalLoopLogo';
 import { CheckIcon, CrownIcon, GlobeIcon } from '../assets/icons';
+import { TokenEmojiGlyph } from '../assets/tokenShapes';
 import { SettingsPanel } from '../components/SettingsPanel';
 
 interface QuickMatchSetupModalProps {
@@ -83,7 +84,7 @@ export function QuickMatchSetupModal({
                   style={{ '--token-color': player.color, width: 26, height: 26 } as CSSProperties}
                   aria-hidden="true"
                 >
-                  <span style={{ fontSize: 14 }}>{player.tokenEmoji}</span>
+                  <TokenEmojiGlyph emoji={player.tokenEmoji} color={player.color} size={18} />
                 </span>
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: '0.82rem' }}>
