@@ -129,7 +129,7 @@ export function registerSocketHandlers(
       config.trustProxy,
     );
     registerGameSocketHandlers(socket, gameController, eventRateLimiter);
-    registerChatSocketHandlers(io, socket, roomManager, chatRateLimiter);
+    registerChatSocketHandlers(io, socket, roomManager, chatRateLimiter, gameController);
 
     socket.on('disconnect', (reason) => {
       logger.debug('Socket disconnected', { socketId: socket.id, reason });
