@@ -18,6 +18,7 @@ import {
   type GameAction,
   type PlayerGameState,
   type TradeOffer,
+  type TradeOfferItem,
 } from '@capitalloop/shared';
 
 interface DifficultyProfile {
@@ -101,8 +102,14 @@ const COLOR_GROUP_PRIORITY: Record<ColorGroup, number> = {
   brown: 0.92,
 };
 
+const BOT_MAX_PENDING_OUTGOING_TRADES = 2;
+
 function roundToTen(value: number): number {
   return Math.max(0, Math.round(value / 10) * 10);
+}
+
+function roundUpToTen(value: number): number {
+  return Math.max(0, Math.ceil(value / 10) * 10);
 }
 
 function roundUpToFifty(value: number): number {
@@ -407,7 +414,6 @@ function maybeTakeSurvivalOrStrategicLoan(
   const rating: CreditRating = bot.creditRating ?? 'STANDARD';
   const amountNeeded = roundUpToFifty(neededCash);
 
-  // Prefer lower-interest STANDARD collateral loan if bot has an eligible spare tile
   const collateralId = pickBestCollateralCandidate(state, bot.id, excludeColorGroup);
   const maxStandard = BANK_LOAN_CONFIG.maxAmountByCredit[rating].STANDARD;
   if (collateralId !== null && amountNeeded <= maxStandard) {
@@ -419,7 +425,6 @@ function maybeTakeSurvivalOrStrategicLoan(
     };
   }
 
-  // Fallback to EXPRESS loan if in debt crisis (no collateral needed)
   const maxExpress = BANK_LOAN_CONFIG.maxAmountByCredit[rating].EXPRESS;
   if (amountNeeded <= maxExpress) {
     return {
@@ -531,38 +536,44 @@ function pickBestUnmortgageCandidate(
   return null;
 }
 
-function evaluateTradeForBot(
+interface TradeEvaluationMetrics {
+  accepted: boolean;
+  isTeammate: boolean;
+  botGainsMonopoly: boolean;
+  botLosesMonopoly: boolean;
+  oppGainsMonopoly: boolean;
+  botNetGain: number;
+  requiredGain: number;
+  shortfall: number;
+}
+
+function evaluateTradeMetricsForBot(
   state: ClientGameState,
   bot: PlayerGameState,
-  trade: TradeOffer,
+  proposer: PlayerGameState,
+  offeredToBot: TradeOfferItem,
+  requestedFromBot: TradeOfferItem,
   profile: DifficultyProfile,
-): boolean {
-  const proposer = state.players[trade.proposerId];
-  if (!proposer || proposer.isBankrupt) return false;
-
+): TradeEvaluationMetrics {
   const isTeammate =
     state.settings.gameMode === 'TEAM' &&
     Boolean(bot.teamId && proposer.teamId && bot.teamId === proposer.teamId);
 
-  const netCashToBot = trade.offered.cash - trade.requested.cash;
+  const netCashToBot = offeredToBot.cash - requestedFromBot.cash;
   const offersNothing =
-    trade.offered.cash === 0 &&
-    trade.offered.propertyIds.length === 0 &&
-    trade.offered.jailFreeCards === 0;
+    offeredToBot.cash === 0 &&
+    offeredToBot.propertyIds.length === 0 &&
+    offeredToBot.jailFreeCards === 0;
   const requestsSomething =
-    trade.requested.cash > 0 ||
-    trade.requested.propertyIds.length > 0 ||
-    trade.requested.jailFreeCards > 0;
-
-  if (!isTeammate && offersNothing && requestsSomething) {
-    return false;
-  }
+    requestedFromBot.cash > 0 ||
+    requestedFromBot.propertyIds.length > 0 ||
+    requestedFromBot.jailFreeCards > 0;
 
   const overrides = new Map<number, string>();
-  for (const tid of trade.offered.propertyIds) {
+  for (const tid of offeredToBot.propertyIds) {
     overrides.set(tid, bot.id);
   }
-  for (const tid of trade.requested.propertyIds) {
+  for (const tid of requestedFromBot.propertyIds) {
     overrides.set(tid, proposer.id);
   }
 
@@ -575,23 +586,9 @@ function evaluateTradeForBot(
   const botLosesMonopoly = botAfter.monopolies < botBefore.monopolies;
   const oppGainsMonopoly = oppAfter.monopolies > oppBefore.monopolies;
 
-  if (trade.requested.cash > 0) {
-    const minRemaining = botGainsMonopoly
-      ? Math.min(60, profile.minCashReserve)
-      : Math.min(90, profile.minCashReserve);
-    if (bot.cash + netCashToBot < minRemaining) {
-      return false;
-    }
-  }
-
-  if (isTeammate) {
-    if (botLosesMonopoly && !oppGainsMonopoly) return false;
-    return true;
-  }
-
   const jailCardVal = countBuiltStreetsOnBoard(state) >= 4 ? 65 : 50;
   const netJailValueToBot =
-    (trade.offered.jailFreeCards - trade.requested.jailFreeCards) * jailCardVal;
+    (offeredToBot.jailFreeCards - requestedFromBot.jailFreeCards) * jailCardVal;
 
   const cashWeight =
     netCashToBot > 0 && bot.cash < profile.minCashReserve * 1.4
@@ -603,45 +600,416 @@ function evaluateTradeForBot(
   const botPropDelta = botAfter.score - botBefore.score;
   const oppPropDelta = oppAfter.score - oppBefore.score;
 
-  const botNetGain = botPropDelta + netCashToBot * cashWeight + netJailValueToBot;
-  const oppNetGain = oppPropDelta - netCashToBot - netJailValueToBot;
+  const botNetGain = Math.round(botPropDelta + netCashToBot * cashWeight + netJailValueToBot);
+  const oppNetGain = Math.round(oppPropDelta - netCashToBot - netJailValueToBot);
+
+  if (!isTeammate && offersNothing && requestsSomething) {
+    return {
+      accepted: false,
+      isTeammate,
+      botGainsMonopoly,
+      botLosesMonopoly,
+      oppGainsMonopoly,
+      botNetGain,
+      requiredGain: Math.max(80, Math.abs(botNetGain)),
+      shortfall: Math.max(80, Math.abs(botNetGain) + 40),
+    };
+  }
+
+  if (requestedFromBot.cash > 0) {
+    const minRemaining = botGainsMonopoly
+      ? Math.min(60, profile.minCashReserve)
+      : Math.min(90, profile.minCashReserve);
+    if (bot.cash + netCashToBot < minRemaining) {
+      const cashDeficit = minRemaining - (bot.cash + netCashToBot);
+      return {
+        accepted: false,
+        isTeammate,
+        botGainsMonopoly,
+        botLosesMonopoly,
+        oppGainsMonopoly,
+        botNetGain,
+        requiredGain: Math.max(0, botNetGain + cashDeficit),
+        shortfall: Math.max(20, cashDeficit),
+      };
+    }
+  }
+
+  if (isTeammate) {
+    const accepted = !(botLosesMonopoly && !oppGainsMonopoly);
+    return {
+      accepted,
+      isTeammate,
+      botGainsMonopoly,
+      botLosesMonopoly,
+      oppGainsMonopoly,
+      botNetGain,
+      requiredGain: 0,
+      shortfall: accepted ? 0 : 200,
+    };
+  }
+
+  let requiredGain: number;
+  let accepted: boolean;
 
   if (botLosesMonopoly) {
-    return botNetGain >= 340 && botNetGain >= oppNetGain * 0.9;
-  }
-
-  if (oppGainsMonopoly && !botGainsMonopoly) {
+    requiredGain = Math.max(340, Math.round(oppNetGain * 0.9));
+    accepted = botNetGain >= requiredGain;
+  } else if (oppGainsMonopoly && !botGainsMonopoly) {
     if (bot.botDifficulty === 'EASY') {
-      return botNetGain >= 60;
+      requiredGain = 60;
+    } else if (bot.botDifficulty === 'MEDIUM') {
+      requiredGain = Math.max(110, Math.round(oppPropDelta * 0.24));
+    } else {
+      requiredGain = Math.max(160, Math.round(oppPropDelta * 0.36));
     }
-    if (bot.botDifficulty === 'MEDIUM') {
-      return botNetGain >= Math.max(110, Math.round(oppPropDelta * 0.24));
-    }
-    const requiredGain = Math.max(160, Math.round(oppPropDelta * 0.36));
-    return botNetGain >= requiredGain;
-  }
-
-  if (botGainsMonopoly && oppGainsMonopoly) {
+    accepted = botNetGain >= requiredGain;
+  } else if (botGainsMonopoly && oppGainsMonopoly) {
     if (bot.botDifficulty === 'EASY') {
-      return botNetGain >= -40;
+      requiredGain = -40;
+      accepted = botNetGain >= requiredGain;
+    } else {
+      requiredGain = Math.max(30, Math.round((oppNetGain - 140) / 1.45));
+      accepted = botNetGain >= 30 && oppNetGain <= botNetGain * 1.45 + 140;
     }
-    return botNetGain >= 30 && oppNetGain <= botNetGain * 1.45 + 140;
+  } else {
+    const tradeScale = Math.max(
+      100,
+      Math.abs(botPropDelta) +
+        offeredToBot.cash +
+        requestedFromBot.cash +
+        (offeredToBot.jailFreeCards + requestedFromBot.jailFreeCards) * jailCardVal,
+    );
+    const baseProfit = Math.round(tradeScale * (profile.tradeAcceptMargin - 1));
+    requiredGain = botGainsMonopoly ? Math.max(0, Math.round(baseProfit * 0.5)) : baseProfit;
+    accepted = botNetGain >= requiredGain;
   }
 
-  const tradeScale = Math.max(
-    100,
-    Math.abs(botPropDelta) +
-      trade.offered.cash +
-      trade.requested.cash +
-      (trade.offered.jailFreeCards + trade.requested.jailFreeCards) * jailCardVal,
-  );
-  const requiredProfit = Math.round(tradeScale * (profile.tradeAcceptMargin - 1));
+  return {
+    accepted,
+    isTeammate,
+    botGainsMonopoly,
+    botLosesMonopoly,
+    oppGainsMonopoly,
+    botNetGain,
+    requiredGain,
+    shortfall: Math.max(0, requiredGain - botNetGain),
+  };
+}
 
-  if (botGainsMonopoly) {
-    return botNetGain >= Math.max(0, Math.round(requiredProfit * 0.5));
+function getTradeCounterDepth(state: ClientGameState, trade: TradeOffer): number {
+  let depth = 0;
+  let current: TradeOffer | undefined = trade;
+  const visited = new Set<string>();
+  while (current?.parentTradeId && !visited.has(current.id)) {
+    visited.add(current.id);
+    depth += 1;
+    current = state.trades.find((t) => t.id === current!.parentTradeId);
+  }
+  return depth;
+}
+
+function computeRawBundleValue(state: ClientGameState, item: TradeOfferItem): number {
+  let total = item.cash + item.jailFreeCards * 50;
+  for (const tid of item.propertyIds) {
+    total += getNetTileBaseValue(state, tid);
+  }
+  return total;
+}
+
+function isTileTradableByOwner(state: ClientGameState, ownerId: string, tileId: number): boolean {
+  const prop = state.properties[tileId];
+  if (!prop || prop.ownerId !== ownerId || prop.houses > 0) return false;
+  if (isPropertyCollateral(state, tileId)) return false;
+  const tile = getTileById(state.settings.mapId, tileId);
+  if (!isPurchasableTile(tile)) return false;
+  if (tile.type === 'STREET' && groupHasBuildings(state, tile.colorGroup)) return false;
+  return true;
+}
+
+function isSameTradeItem(a: TradeOfferItem, b: TradeOfferItem): boolean {
+  if (a.cash !== b.cash || a.jailFreeCards !== b.jailFreeCards) return false;
+  if (a.propertyIds.length !== b.propertyIds.length) return false;
+  const sortedA = [...a.propertyIds].sort((x, y) => x - y);
+  const sortedB = [...b.propertyIds].sort((x, y) => x - y);
+  return sortedA.every((val, idx) => val === sortedB[idx]);
+}
+
+function isCounterPayloadValid(
+  state: ClientGameState,
+  bot: PlayerGameState,
+  opponent: PlayerGameState,
+  botOffers: TradeOfferItem,
+  botRequests: TradeOfferItem,
+  original: TradeOffer,
+): boolean {
+  const botEmpty =
+    botOffers.cash === 0 &&
+    botOffers.propertyIds.length === 0 &&
+    botOffers.jailFreeCards === 0;
+  const oppEmpty =
+    botRequests.cash === 0 &&
+    botRequests.propertyIds.length === 0 &&
+    botRequests.jailFreeCards === 0;
+  if (botEmpty && oppEmpty) return false;
+
+  // Must actually differ from the incoming trade
+  if (
+    isSameTradeItem(botOffers, original.requested) &&
+    isSameTradeItem(botRequests, original.offered)
+  ) {
+    return false;
   }
 
-  return botNetGain >= requiredProfit;
+  if (
+    !Number.isInteger(botOffers.cash) ||
+    botOffers.cash < 0 ||
+    botOffers.cash > bot.cash ||
+    !Number.isInteger(botRequests.cash) ||
+    botRequests.cash < 0 ||
+    botRequests.cash > opponent.cash
+  ) {
+    return false;
+  }
+
+  if (
+    botOffers.jailFreeCards < 0 ||
+    botOffers.jailFreeCards > bot.jailFreeCards ||
+    botRequests.jailFreeCards < 0 ||
+    botRequests.jailFreeCards > opponent.jailFreeCards
+  ) {
+    return false;
+  }
+
+  const isTeammate =
+    state.settings.gameMode === 'TEAM' &&
+    Boolean(bot.teamId && opponent.teamId && bot.teamId === opponent.teamId);
+  if (isTeammate && botOffers.cash > 0 && bot.activeLoan) {
+    return false;
+  }
+
+  if (new Set(botOffers.propertyIds).size !== botOffers.propertyIds.length) return false;
+  if (new Set(botRequests.propertyIds).size !== botRequests.propertyIds.length) return false;
+
+  for (const tid of botOffers.propertyIds) {
+    if (!isTileTradableByOwner(state, bot.id, tid)) return false;
+  }
+  for (const tid of botRequests.propertyIds) {
+    if (!isTileTradableByOwner(state, opponent.id, tid)) return false;
+  }
+
+  return true;
+}
+
+function buildBotCounterOffer(
+  state: ClientGameState,
+  bot: PlayerGameState,
+  incoming: TradeOffer,
+  profile: DifficultyProfile,
+  initialMetrics: TradeEvaluationMetrics,
+): GameAction | null {
+  if (!state.settings.tradingEnabled) return null;
+  if (initialMetrics.isTeammate) return null;
+
+  const opponent = state.players[incoming.proposerId];
+  if (!opponent || opponent.isBankrupt) return null;
+
+  // Prevent infinite counteroffer loops (especially bot-vs-bot)
+  const depth = getTradeCounterDepth(state, incoming);
+  const maxCounterDepth = opponent.isBot ? 0 : 2;
+  if (depth > maxCounterDepth) return null;
+
+  const activeByBot = state.trades.filter(
+    (t) => t.proposerId === bot.id && t.status === 'PENDING',
+  ).length;
+  if (activeByBot >= BOT_MAX_PENDING_OUTGOING_TRADES) return null;
+
+  // Reject pure free-handout begs or insulting lowballs (<35% raw value) without wasting a counter
+  const rawOfferedToBot = computeRawBundleValue(state, incoming.offered);
+  const rawRequestedFromBot = computeRawBundleValue(state, incoming.requested);
+  if (rawOfferedToBot <= 0) return null;
+  if (rawRequestedFromBot > 0 && rawOfferedToBot < rawRequestedFromBot * 0.35) {
+    return null;
+  }
+
+  // Never negotiate away an already completed monopoly
+  if (initialMetrics.botLosesMonopoly && incoming.requested.propertyIds.length <= 1) {
+    return null;
+  }
+
+  const baseBotOffers: TradeOfferItem = {
+    cash: incoming.requested.cash,
+    propertyIds: [...incoming.requested.propertyIds],
+    jailFreeCards: incoming.requested.jailFreeCards,
+  };
+  const baseBotRequests: TradeOfferItem = {
+    cash: incoming.offered.cash,
+    propertyIds: [...incoming.offered.propertyIds],
+    jailFreeCards: incoming.offered.jailFreeCards,
+  };
+
+  const evaluateCandidate = (botOffers: TradeOfferItem, botRequests: TradeOfferItem): boolean => {
+    if (!isCounterPayloadValid(state, bot, opponent, botOffers, botRequests, incoming)) {
+      return false;
+    }
+    const check = evaluateTradeMetricsForBot(
+      state,
+      bot,
+      opponent,
+      botRequests,
+      botOffers,
+      profile,
+    );
+    return check.accepted;
+  };
+
+  // Strategy A: Adjust cash (lower bot's outgoing cash and/or ask opponent for more cash)
+  if (!initialMetrics.botLosesMonopoly) {
+    const needed = roundUpToTen(Math.max(20, initialMetrics.shortfall + 10));
+    const cashReducedFromBot = Math.min(baseBotOffers.cash, needed);
+    const remainingGap = Math.max(0, needed - cashReducedFromBot);
+
+    const maxOppCash = opponent.cash;
+    const desiredOppCash = roundUpToTen(baseBotRequests.cash + remainingGap);
+
+    if (desiredOppCash <= maxOppCash) {
+      const botOffers: TradeOfferItem = {
+        ...baseBotOffers,
+        cash: Math.max(0, baseBotOffers.cash - cashReducedFromBot),
+      };
+      const botRequests: TradeOfferItem = {
+        ...baseBotRequests,
+        cash: desiredOppCash,
+      };
+      if (evaluateCandidate(botOffers, botRequests)) {
+        return {
+          type: 'COUNTER_TRADE',
+          tradeId: incoming.id,
+          offered: botOffers,
+          requested: botRequests,
+        };
+      }
+    }
+  }
+
+  // Strategy B: Ask for a useful spare property from opponent (+ rebalance cash)
+  if (!initialMetrics.botLosesMonopoly) {
+    const oppTradableTiles = Object.values(state.properties)
+      .filter(
+        (p) =>
+          p.ownerId === opponent.id &&
+          !baseBotRequests.propertyIds.includes(p.tileId) &&
+          isTileTradableByOwner(state, opponent.id, p.tileId),
+      )
+      .map((p) => {
+        const tile = getTileById(state.settings.mapId, p.tileId);
+        let relevance = getNetTileBaseValue(state, p.tileId);
+        if (tile.type === 'STREET') {
+          // Avoid demanding a tile that breaks opponent's existing monopoly
+          if (ownsFullSet(state, opponent.id, tile.colorGroup)) return null;
+          const botCount = countOwnedInGroup(state, bot.id, tile.colorGroup);
+          const groupLen = getColorGroupTiles(state.settings.mapId, tile.colorGroup).length;
+          if (botCount >= groupLen - 1) relevance += 500;
+          else if (botCount > 0) relevance += 180;
+        } else if (tile.type === 'TRANSIT') {
+          relevance += 90;
+        }
+        return { tileId: p.tileId, relevance };
+      })
+      .filter((entry): entry is { tileId: number; relevance: number } => entry !== null)
+      .sort((a, b) => b.relevance - a.relevance);
+
+    for (const candidate of oppTradableTiles.slice(0, 4)) {
+      const botOffers: TradeOfferItem = {
+        ...baseBotOffers,
+        cash: baseBotOffers.cash,
+      };
+      const botRequests: TradeOfferItem = {
+        ...baseBotRequests,
+        propertyIds: [...baseBotRequests.propertyIds, candidate.tileId],
+        cash: baseBotRequests.cash,
+      };
+
+      const metrics = evaluateTradeMetricsForBot(
+        state,
+        bot,
+        opponent,
+        botRequests,
+        botOffers,
+        profile,
+      );
+
+      if (metrics.accepted && evaluateCandidate(botOffers, botRequests)) {
+        return {
+          type: 'COUNTER_TRADE',
+          tradeId: incoming.id,
+          offered: botOffers,
+          requested: botRequests,
+        };
+      }
+
+      // If adding that property over-corrected heavily in bot's favor, reduce cash asked from opponent
+      if (metrics.accepted && botRequests.cash > 0) {
+        const fairTrim = roundToTen(Math.min(botRequests.cash, Math.max(0, metrics.botNetGain - metrics.requiredGain)));
+        const balancedReq: TradeOfferItem = {
+          ...botRequests,
+          cash: Math.max(0, botRequests.cash - fairTrim),
+        };
+        if (evaluateCandidate(botOffers, balancedReq)) {
+          return {
+            type: 'COUNTER_TRADE',
+            tradeId: incoming.id,
+            offered: botOffers,
+            requested: balancedReq,
+          };
+        }
+      }
+
+      // If still slightly short, top up with affordable opponent cash
+      if (!metrics.accepted && metrics.shortfall > 0) {
+        const extraCash = roundUpToTen(metrics.shortfall + 10);
+        if (botRequests.cash + extraCash <= opponent.cash) {
+          const toppedReq: TradeOfferItem = {
+            ...botRequests,
+            cash: botRequests.cash + extraCash,
+          };
+          if (evaluateCandidate(botOffers, toppedReq)) {
+            return {
+              type: 'COUNTER_TRADE',
+              tradeId: incoming.id,
+              offered: botOffers,
+              requested: toppedReq,
+            };
+          }
+        }
+      }
+    }
+  }
+
+  // Strategy C: If opponent requested 2+ properties from bot, drop the most strategic one
+  if (baseBotOffers.propertyIds.length >= 2) {
+    const sortedByValue = [...baseBotOffers.propertyIds].sort((a, b) => {
+      const aStrat = isPropertyStrategic(state, bot.id, a) ? 1000 : 0;
+      const bStrat = isPropertyStrategic(state, bot.id, b) ? 1000 : 0;
+      return bStrat + getNetTileBaseValue(state, b) - (aStrat + getNetTileBaseValue(state, a));
+    });
+    const trimmedProps = sortedByValue.slice(1);
+    const botOffers: TradeOfferItem = {
+      ...baseBotOffers,
+      propertyIds: trimmedProps,
+    };
+    const botRequests: TradeOfferItem = { ...baseBotRequests };
+    if (evaluateCandidate(botOffers, botRequests)) {
+      return {
+        type: 'COUNTER_TRADE',
+        tradeId: incoming.id,
+        offered: botOffers,
+        requested: botRequests,
+      };
+    }
+  }
+
+  return null;
 }
 
 function canOfferTileInTrade(
@@ -870,11 +1238,31 @@ export function decideBotTradeResponse(
   );
   if (!incoming) return null;
 
+  const proposer = state.players[incoming.proposerId];
+  if (!proposer || proposer.isBankrupt) {
+    return { type: 'REJECT_TRADE', tradeId: incoming.id };
+  }
+
   const profile = getProfile(bot);
-  const accept = evaluateTradeForBot(state, bot, incoming, profile);
-  return accept
-    ? { type: 'ACCEPT_TRADE', tradeId: incoming.id }
-    : { type: 'REJECT_TRADE', tradeId: incoming.id };
+  const metrics = evaluateTradeMetricsForBot(
+    state,
+    bot,
+    proposer,
+    incoming.offered,
+    incoming.requested,
+    profile,
+  );
+
+  if (metrics.accepted) {
+    return { type: 'ACCEPT_TRADE', tradeId: incoming.id };
+  }
+
+  const counterAction = buildBotCounterOffer(state, bot, incoming, profile, metrics);
+  if (counterAction) {
+    return counterAction;
+  }
+
+  return { type: 'REJECT_TRADE', tradeId: incoming.id };
 }
 
 export function decideBotAuctionAction(
@@ -1016,7 +1404,6 @@ export function decideBotAction(
         }
       }
 
-      // Strategic Standard Collateral Loan for HARD/EXPERT bots on critical properties
       if (
         state.settings.bankLoansEnabled &&
         strategic &&
@@ -1038,7 +1425,6 @@ export function decideBotAction(
     }
 
     case 'POST_ROLL_ACTIONS': {
-      // 1. Repay active loan smartly (cure default, capture early discount, or clear surplus cash)
       if (state.settings.bankLoansEnabled && bot.activeLoan) {
         const payoff = getLoanPayoffInfo(bot.activeLoan);
         const mustCureDefault = bot.activeLoan.isDefaulted && bot.cash >= payoff.fullPayoffAmount;
@@ -1051,7 +1437,6 @@ export function decideBotAction(
         }
       }
 
-      // 2. Opportunistic Hostile Debt Buyout of a rival's defaulted collateral loan
       if (
         state.settings.bankLoansEnabled &&
         (bot.botDifficulty === 'HARD' || bot.botDifficulty === 'EXPERT')
