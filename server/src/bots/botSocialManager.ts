@@ -4,6 +4,7 @@ import {
   isPurchasableTile,
   type ChatChannel,
   type ChatMessage,
+  type ChatTypingPayload,
   type ClientToServerEvents,
   type GameDomainEvent,
   type GameState,
@@ -85,7 +86,6 @@ export function isHinglishMessage(text: string): boolean {
   if (HINGLISH_PHRASE_RE.test(cleaned)) return true;
   const shortMatches = cleaned.match(HINGLISH_SHORT_RE);
   if (shortMatches && shortMatches.length >= 2) {
-    // Avoid false positive on pure English sentences like "to me"
     const unique = new Set(shortMatches.map((m) => m.toLowerCase()));
     const onlyEnglishOverlap = [...unique].every((w) => w === 'to' || w === 'me' || w === 'or');
     return !onlyEnglishOverlap;
@@ -105,9 +105,9 @@ function chance(probability: number): boolean {
   return Math.random() < probability;
 }
 
-function computeTypingDelayMs(text: string, minFloor = 1300): number {
-  const charDelay = Math.min(2600, text.length * 42);
-  return randomMs(minFloor, Math.max(minFloor + 700, minFloor + charDelay));
+function computeTypingDurationMs(text: string): number {
+  const base = Math.min(2600, Math.max(1000, text.length * 42));
+  return randomMs(base, Math.min(3400, base + 650));
 }
 
 function ownsFullColorSet(state: GameState, playerId: string, tileId: number): boolean {
@@ -182,12 +182,13 @@ function findMentionedTileOnBoard(state: GameState, text: string): MentionedTile
 }
 
 /**
- * Gives AI bots genuine human gestures in chat & reactions:
+ * Gives AI bots genuine human gestures in chat, typing indicators & reactions:
  * - Play Online (PUBLIC_MATCH): 4 distinct personalities, board-aware replies,
  *   contextual counteroffer explanations, bot-to-bot & human banter, anti-repeat memory.
  * - Private Rooms: noticeably calmer / less chatty so Online & Private feel distinct.
  * - Language: English by default; sticky Hinglish specifically when addressing any player
  *   who has spoken in Hinglish/Hindi.
+ * - Live Typing Indicator: bots show their colored token + animated dots before sending chat.
  */
 export class BotSocialManager {
   private readonly roomTimers = new Map<string, Set<NodeJS.Timeout>>();
@@ -214,7 +215,6 @@ export class BotSocialManager {
     const bots = record.players.filter((p) => p.isBot);
     if (bots.length === 0) return;
 
-    // Assign varied personalities to bots in this room
     const shuffled = [...PERSONALITY_POOL].sort(() => Math.random() - 0.5);
     bots.forEach((bot, idx) => {
       this.botPersonalities.set(`${code}:${bot.id}`, shuffled[idx % shuffled.length]!);
@@ -236,8 +236,13 @@ export class BotSocialManager {
       'Good luck! No mercy on rents haha.',
     ]);
 
-    this.scheduleTask(code, randomMs(1600, 3600), () => {
-      this.emitBotChat(code, bot.id, line, 'ALL', /*bypass*/ true);
+    this.scheduleBotChatWithTyping({
+      roomCode: code,
+      botId: bot.id,
+      text: line,
+      channel: 'ALL',
+      bypassProactiveCooldown: true,
+      readPauseMs: randomMs(900, 1800),
     });
   }
 
@@ -273,15 +278,19 @@ export class BotSocialManager {
       botId: string,
       text: string,
       allowShortCooldown = false,
-      minDelay = 1200,
+      readPauseMin = 600,
     ) => {
       if (chatsQueued >= 1) return;
       const personality = this.getPersonality(code, botId);
       if (!allowShortCooldown && personality === 'QUIET' && chance(0.65)) return;
       chatsQueued += 1;
-      const delay = computeTypingDelayMs(text, minDelay);
-      this.scheduleTask(code, delay, () => {
-        this.emitBotChat(code, botId, text, 'ALL', allowShortCooldown);
+      this.scheduleBotChatWithTyping({
+        roomCode: code,
+        botId,
+        text,
+        channel: 'ALL',
+        bypassProactiveCooldown: allowShortCooldown,
+        readPauseMs: randomMs(readPauseMin, readPauseMin + 550),
       });
     };
 
@@ -302,7 +311,6 @@ export class BotSocialManager {
           const receiver = state.players[ev.toPlayerId];
           const tileName = safeTileName(state, ev.tileId);
 
-          // 1. Bot collected rent
           if (receiver?.isBot && !receiver.isBankrupt && payer) {
             const addrHinglish = !payer.isBot && this.isHinglishPlayer(code, payer.id);
             const addr = addressName(payer.nickname, addrHinglish);
@@ -333,7 +341,6 @@ export class BotSocialManager {
             }
           }
 
-          // 2. Bot paid heavy rent
           if (payer?.isBot && !payer.isBankrupt && receiver) {
             const addrHinglish = !receiver.isBot && this.isHinglishPlayer(code, receiver.id);
             const addr = addressName(receiver.nickname, addrHinglish);
@@ -364,7 +371,6 @@ export class BotSocialManager {
             }
           }
 
-          // 3. Bystander banter on huge rent (>= $220) — Online matches only
           if (isOnline && ev.amount >= 220 && payer && receiver) {
             const bystander = pickBystanderBot([ev.fromPlayerId, ev.toPlayerId], true);
             if (bystander) {
@@ -386,7 +392,7 @@ export class BotSocialManager {
                       `Oof ${payer.nickname}, glad I wasn't the one landing on ${tileName}!`,
                       `Whoa $${ev.amount} rent on ${tileName} — ${receiver.nickname} is cooking!`,
                     ]);
-                queueProactiveChat(bystander.id, line, false, 1500);
+                queueProactiveChat(bystander.id, line, false, 800);
               }
             }
           }
@@ -400,7 +406,6 @@ export class BotSocialManager {
           const proposer = state.players[trade.proposerId];
           const recipient = state.players[trade.recipientId];
 
-          // Bot sent a counteroffer — explain the exact tweak cleanly!
           if (ev.status === 'COUNTERED' && recipient?.isBot && !recipient.isBankrupt && proposer) {
             const counterTrade = state.trades.find((t) => t.parentTradeId === trade.id);
             const addrHinglish = !proposer.isBot && this.isHinglishPlayer(code, proposer.id);
@@ -417,7 +422,7 @@ export class BotSocialManager {
                 proposer.nickname,
                 addrHinglish,
               );
-              queueProactiveChat(recipient.id, explainLine, /*allowShortCooldown*/ true, 900);
+              queueProactiveChat(recipient.id, explainLine, /*allowShortCooldown*/ true, 400);
             }
           } else if (ev.status === 'ACCEPTED' && proposer && recipient) {
             const botActor =
@@ -574,14 +579,13 @@ export class BotSocialManager {
               ]);
               queueProactiveChat(jailed.id, line);
             } else if (isOnline && chance(0.18)) {
-              // Playful bot-to-bot teasing
               const teaser = pickBystanderBot([ev.playerId], true);
               if (teaser) {
                 const line = this.pickFreshLine(code, [
                   `@${jailed.nickname} enjoy the jail break 😂`,
                   `See you in a few turns, ${jailed.nickname}!`,
                 ]);
-                queueProactiveChat(teaser.id, line, false, 1500);
+                queueProactiveChat(teaser.id, line, false, 800);
               }
             }
           } else {
@@ -602,7 +606,7 @@ export class BotSocialManager {
                       `${addr} enjoy the free stay in prison 😂`,
                       `Rough luck ${jailed.nickname} — hope you roll doubles!`,
                     ]);
-                queueProactiveChat(bystander.id, line, false, 1400);
+                queueProactiveChat(bystander.id, line, false, 750);
               }
             }
           }
@@ -695,7 +699,7 @@ export class BotSocialManager {
                 'Bankrupt... well played!',
                 'Tough run — GG all!',
               ]);
-              queueProactiveChat(loser.id, line, /*allowShortCooldown*/ true, 900);
+              queueProactiveChat(loser.id, line, /*allowShortCooldown*/ true, 450);
             }
           } else if (creditor?.isBot && !creditor.isBankrupt && chance(0.65)) {
             queueReaction(creditor.id, pickRandom(['e_fire', 'q_gg']));
@@ -713,7 +717,7 @@ export class BotSocialManager {
                 'What a game! GG all!',
                 'GG! Rematch anytime.',
               ]);
-              queueProactiveChat(winner.id, line, /*allowShortCooldown*/ true, 1000);
+              queueProactiveChat(winner.id, line, /*allowShortCooldown*/ true, 500);
             }
           } else if (winner) {
             const otherBot = pickRandom(allBots);
@@ -730,7 +734,7 @@ export class BotSocialManager {
                     `${addr} GG! Well played!`,
                     `Nice win ${winner.nickname}, GG!`,
                   ]);
-              queueProactiveChat(otherBot.id, line, /*allowShortCooldown*/ true, 1100);
+              queueProactiveChat(otherBot.id, line, /*allowShortCooldown*/ true, 600);
             }
           }
           break;
@@ -750,12 +754,6 @@ export class BotSocialManager {
     }
   }
 
-  /**
-   * Called whenever a human player sends a chat message.
-   * - Detects & remembers Hinglish speakers per player.
-   * - Reads live board ownership (if a city/property is named, its actual owner replies).
-   * - Uses natural addressing so it's always clear who the bot is replying to.
-   */
   onHumanChatMessage(roomCode: string, message: ChatMessage): void {
     const code = roomCode.toUpperCase();
     const record = this.roomManager.getRoomRecord(code);
@@ -764,7 +762,6 @@ export class BotSocialManager {
     const senderSeat = record.players.find((p) => p.id === message.senderId);
     if (!senderSeat || senderSeat.isBot || message.isSystem) return;
 
-    // Detect & remember Hinglish preference for this specific player
     if (isHinglishMessage(message.text)) {
       this.markHinglishPlayer(code, senderSeat.id);
     }
@@ -780,12 +777,10 @@ export class BotSocialManager {
     const isOnline = record.visibility === 'PUBLIC_MATCH';
     const lowerText = message.text.toLowerCase();
 
-    // 1. Check if the human explicitly named a bot
     const mentionedBot = candidateBots.find((b) =>
       lowerText.includes(b.nickname.toLowerCase()),
     );
 
-    // 2. Check if the human mentioned a property on the live board
     const mentionedTile = record.gameState
       ? findMentionedTileOnBoard(record.gameState, message.text)
       : null;
@@ -794,7 +789,6 @@ export class BotSocialManager {
         ? candidateBots.find((b) => b.id === mentionedTile.ownerId)
         : undefined;
 
-    // 3. Check if the human has an active pending trade with a bot
     const tradePartnerBot = record.gameState
       ? candidateBots.find((b) =>
           record.gameState!.trades.some(
@@ -818,7 +812,6 @@ export class BotSocialManager {
       isTradeMessage ||
       /\b(hi|hello|hey|yo|gg|bot|hurry|wait|namaste|kaise|kya|bhai|yaar)\b/i.test(lowerText);
 
-    // Private room bots are intentionally less chatty unless directly addressed
     const replyProbability = mentionedBot || tileOwnerBot
       ? isOnline ? 0.96 : 0.8
       : isDirectPrompt
@@ -826,7 +819,6 @@ export class BotSocialManager {
         : isOnline ? 0.56 : 0.2;
 
     if (!chance(replyProbability)) {
-      // Even when not typing a reply, occasionally react with an emoji like a real player
       if (isOnline && message.channel !== 'TEAM' && chance(0.28)) {
         const reactor = pickRandom(candidateBots);
         const rx: ReactionPresetId = /\b(haha|lol|lmao)\b|😂/i.test(lowerText)
@@ -841,7 +833,6 @@ export class BotSocialManager {
       return;
     }
 
-    // Choose the most logical bot to reply
     const lastReplierId = this.lastReplierByRoom.get(code);
     const freshBots = candidateBots.filter((b) => {
       const last = this.lastReplyByBot.get(`${code}:${b.id}`) ?? 0;
@@ -873,12 +864,15 @@ export class BotSocialManager {
     this.lastReplyByBot.set(`${code}:${chosenBot.id}`, now);
     this.lastReplierByRoom.set(code, chosenBot.id);
 
-    const delayMs = computeTypingDelayMs(reply.text, 1300);
-    this.scheduleTask(code, delayMs, () => {
-      this.emitBotChat(code, chosenBot.id, reply.text, targetChannel, /*bypass*/ true);
-      if (reply.reaction && targetChannel === 'ALL' && chance(0.32)) {
-        this.emitBotReaction(code, chosenBot.id, reply.reaction);
-      }
+    this.scheduleBotChatWithTyping({
+      roomCode: code,
+      botId: chosenBot.id,
+      text: reply.text,
+      channel: targetChannel,
+      bypassProactiveCooldown: true,
+      readPauseMs: randomMs(550, 1050),
+      followUpReaction:
+        reply.reaction && targetChannel === 'ALL' && chance(0.32) ? reply.reaction : undefined,
     });
   }
 
@@ -928,6 +922,128 @@ export class BotSocialManager {
     this.hinglishPlayersByRoom.clear();
     this.botPersonalities.clear();
     this.recentLinesByRoom.clear();
+  }
+
+  /**
+   * Simulates realistic human typing flow:
+   * 1. Brief reading/reaction pause
+   * 2. Shows bot's colored token + animated 3 dots (`chat:typing` = true)
+   * 3. Clears typing indicator and delivers the message
+   */
+  private scheduleBotChatWithTyping(params: {
+    roomCode: string;
+    botId: string;
+    text: string;
+    channel: ChatChannel;
+    bypassProactiveCooldown: boolean;
+    readPauseMs: number;
+    followUpReaction?: ReactionPresetId;
+  }): void {
+    const {
+      roomCode,
+      botId,
+      text,
+      channel,
+      bypassProactiveCooldown,
+      readPauseMs,
+      followUpReaction,
+    } = params;
+
+    this.scheduleTask(roomCode, readPauseMs, () => {
+      const record = this.roomManager.getRoomRecord(roomCode);
+      if (!record) return;
+      const botSeat = record.players.find((p) => p.id === botId && p.isBot);
+      if (!botSeat) return;
+
+      // Check & claim proactive cooldown BEFORE showing typing dots so we never fake-type
+      if (!bypassProactiveCooldown) {
+        const now = Date.now();
+        const lastRoom = this.lastProactiveChatByRoom.get(roomCode) ?? 0;
+        if (now - lastRoom < ROOM_PROACTIVE_CHAT_COOLDOWN_MS) return;
+
+        const botKey = `${roomCode}:${botId}`;
+        const lastBot = this.lastProactiveChatByBot.get(botKey) ?? 0;
+        if (now - lastBot < BOT_PROACTIVE_CHAT_COOLDOWN_MS) return;
+
+        this.lastProactiveChatByRoom.set(roomCode, now);
+        this.lastProactiveChatByBot.set(botKey, now);
+      }
+
+      this.emitBotTyping(record, botSeat, true, channel);
+
+      const typingDurationMs = computeTypingDurationMs(text);
+      this.scheduleTask(roomCode, typingDurationMs, () => {
+        const freshRecord = this.roomManager.getRoomRecord(roomCode);
+        if (!freshRecord) return;
+        const freshSeat = freshRecord.players.find((p) => p.id === botId && p.isBot);
+        if (!freshSeat) return;
+
+        this.emitBotTyping(freshRecord, freshSeat, false, channel);
+        this.emitBotChatDirect(roomCode, botId, text, channel);
+
+        if (followUpReaction) {
+          this.emitBotReaction(roomCode, botId, followUpReaction);
+        }
+      });
+    });
+  }
+
+  private emitBotTyping(
+    record: ServerRoomRecord,
+    botSeat: ServerPlayerSeat,
+    isTyping: boolean,
+    channel: ChatChannel,
+  ): void {
+    let resolvedChannel: ChatChannel = 'ALL';
+    let resolvedTeamId: string | null = null;
+
+    if (channel === 'TEAM' && record.settings.gameMode === 'TEAM') {
+      const effectiveTeamId =
+        record.gameState?.players[botSeat.id]?.teamId ?? botSeat.teamId ?? null;
+      if (effectiveTeamId) {
+        resolvedChannel = 'TEAM';
+        resolvedTeamId = effectiveTeamId;
+      }
+    }
+
+    const payload: ChatTypingPayload = {
+      roomCode: record.roomCode,
+      playerId: botSeat.id,
+      playerName: botSeat.nickname,
+      playerColor: botSeat.color,
+      isTyping,
+      channel: resolvedChannel,
+      teamId: resolvedTeamId,
+    };
+
+    if (resolvedChannel === 'TEAM' && resolvedTeamId) {
+      const teamSockets = this.roomManager.getTeamSocketIds(record.roomCode, resolvedTeamId);
+      for (const sid of teamSockets) {
+        this.io.sockets.sockets.get(sid)?.emit('chat:typing', payload);
+      }
+    } else {
+      this.io.to(record.roomCode).emit('chat:typing', payload);
+    }
+  }
+
+  private emitBotChatDirect(
+    roomCode: string,
+    botId: string,
+    text: string,
+    channel: ChatChannel = 'ALL',
+  ): void {
+    const code = roomCode.toUpperCase();
+    const saved = this.roomManager.addBotChatMessage(code, botId, text, channel);
+    if (!saved) return;
+
+    if (saved.channel === 'TEAM' && saved.teamId) {
+      const teamSockets = this.roomManager.getTeamSocketIds(code, saved.teamId);
+      for (const sid of teamSockets) {
+        this.io.sockets.sockets.get(sid)?.emit('chat:message', saved);
+      }
+    } else {
+      this.io.to(code).emit('chat:message', saved);
+    }
   }
 
   private getPersonality(roomCode: string, botId: string): BotPersonality {
@@ -1044,7 +1160,6 @@ export class BotSocialManager {
     const personality = this.getPersonality(roomCode, bot.id);
     const state = record.gameState;
 
-    // 1. Live Board Property Query ("Tokyo dega kya?", "Anyone selling Dubai?")
     if (mentionedTile && state) {
       if (mentionedTile.ownerId === bot.id) {
         const hasFullSet = ownsFullColorSet(state, bot.id, mentionedTile.tileId);
@@ -1094,7 +1209,6 @@ export class BotSocialManager {
       }
     }
 
-    // 2. Bot / AI / Fake accusation
     if (/\b(bot|bots|ai|fake|robot|real|insaan|asli)\b/i.test(lower)) {
       return {
         text: useHinglish
@@ -1114,7 +1228,6 @@ export class BotSocialManager {
       };
     }
 
-    // 3. Greeting
     if (
       /\b(hi|hello|hey|yo|sup|helo|hlo|gm|good morning|good evening|namaste|kaise ho|kya haal|wassup)\b/i.test(
         lower,
@@ -1138,7 +1251,6 @@ export class BotSocialManager {
       };
     }
 
-    // 4. Trade / Price / Cash negotiation
     if (
       /\b(trade|deal|swap|offer|counter|property|cash|price|paisa|paise|bech|dede|dedo|dega|doge|lelo|bhej|khareed|kharid|accept|reject|mehenga|sasta|kam|zyada|jyada)\b|\d{2,4}/i.test(
         lower,
@@ -1164,7 +1276,6 @@ export class BotSocialManager {
       };
     }
 
-    // 5. Rent / Money pain / Bankruptcy
     if (
       /\b(rent|broke|bankrupt|expensive|brutal|ouch|rip|tax|loot|lut|gareeb|khatam|paise nahi)\b/i.test(
         lower,
@@ -1188,7 +1299,6 @@ export class BotSocialManager {
       };
     }
 
-    // 6. Luck / Dice / Jail
     if (
       /\b(lucky|unlucky|luck|dice|jail|prison|double|doubles|rigged|kismat|fasa|phas)\b/i.test(
         lower,
@@ -1212,7 +1322,6 @@ export class BotSocialManager {
       };
     }
 
-    // 7. Hurry / Wait
     if (/\b(hurry|fast|slow|wait|jaldi|ruko|ruk|der|time)\b/i.test(lower)) {
       return {
         text: useHinglish
@@ -1230,7 +1339,6 @@ export class BotSocialManager {
       };
     }
 
-    // 8. GG / Compliment / Fun
     if (
       /\b(gg|wp|well played|nice|good game|fun|pro|op|maza|mazaa|mast|badiya|badhiya|jeeta|haar)\b/i.test(
         lower,
@@ -1254,7 +1362,6 @@ export class BotSocialManager {
       };
     }
 
-    // 9. Laughter
     if (/\b(haha|hehe|lol|lmao|rofl|hahaha)\b|😂|🤣/i.test(lower)) {
       return {
         text: useHinglish
@@ -1272,7 +1379,6 @@ export class BotSocialManager {
       };
     }
 
-    // 10. Personality-flavored general fallback
     if (personality === 'TEASER') {
       return {
         text: useHinglish
@@ -1363,40 +1469,5 @@ export class BotSocialManager {
       presetId,
       timestamp: now,
     });
-  }
-
-  private emitBotChat(
-    roomCode: string,
-    botId: string,
-    text: string,
-    channel: ChatChannel = 'ALL',
-    bypassProactiveCooldown = false,
-  ): void {
-    const code = roomCode.toUpperCase();
-    const now = Date.now();
-
-    if (!bypassProactiveCooldown) {
-      const lastRoom = this.lastProactiveChatByRoom.get(code) ?? 0;
-      if (now - lastRoom < ROOM_PROACTIVE_CHAT_COOLDOWN_MS) return;
-
-      const botKey = `${code}:${botId}`;
-      const lastBot = this.lastProactiveChatByBot.get(botKey) ?? 0;
-      if (now - lastBot < BOT_PROACTIVE_CHAT_COOLDOWN_MS) return;
-
-      this.lastProactiveChatByRoom.set(code, now);
-      this.lastProactiveChatByBot.set(botKey, now);
-    }
-
-    const saved = this.roomManager.addBotChatMessage(code, botId, text, channel);
-    if (!saved) return;
-
-    if (saved.channel === 'TEAM' && saved.teamId) {
-      const teamSockets = this.roomManager.getTeamSocketIds(code, saved.teamId);
-      for (const sid of teamSockets) {
-        this.io.sockets.sockets.get(sid)?.emit('chat:message', saved);
-      }
-    } else {
-      this.io.to(code).emit('chat:message', saved);
-    }
   }
 }
