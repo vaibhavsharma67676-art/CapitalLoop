@@ -753,7 +753,6 @@ function isCounterPayloadValid(
     botRequests.jailFreeCards === 0;
   if (botEmpty && oppEmpty) return false;
 
-  // Must actually differ from the incoming trade
   if (
     isSameTradeItem(botOffers, original.requested) &&
     isSameTradeItem(botRequests, original.offered)
@@ -791,11 +790,19 @@ function isCounterPayloadValid(
   if (new Set(botOffers.propertyIds).size !== botOffers.propertyIds.length) return false;
   if (new Set(botRequests.propertyIds).size !== botRequests.propertyIds.length) return false;
 
+  // Same-Set Lock: never trade one street from a color group while asking for another street in that same color group
+  const offeredStreetGroups = new Set<ColorGroup>();
   for (const tid of botOffers.propertyIds) {
     if (!isTileTradableByOwner(state, bot.id, tid)) return false;
+    const tile = getTileById(state.settings.mapId, tid);
+    if (tile.type === 'STREET') offeredStreetGroups.add(tile.colorGroup);
   }
   for (const tid of botRequests.propertyIds) {
     if (!isTileTradableByOwner(state, opponent.id, tid)) return false;
+    const tile = getTileById(state.settings.mapId, tid);
+    if (tile.type === 'STREET' && offeredStreetGroups.has(tile.colorGroup)) {
+      return false;
+    }
   }
 
   return true;
@@ -814,7 +821,7 @@ function buildBotCounterOffer(
   const opponent = state.players[incoming.proposerId];
   if (!opponent || opponent.isBankrupt) return null;
 
-  // Prevent infinite counteroffer loops (especially bot-vs-bot)
+  // Prevent infinite counteroffer loops
   const depth = getTradeCounterDepth(state, incoming);
   const maxCounterDepth = opponent.isBot ? 0 : 2;
   if (depth > maxCounterDepth) return null;
@@ -848,6 +855,15 @@ function buildBotCounterOffer(
     jailFreeCards: incoming.offered.jailFreeCards,
   };
 
+  // Track every color group the bot is giving away so we NEVER request a tile from the same set
+  const botGivingColorGroups = new Set<ColorGroup>();
+  for (const tid of baseBotOffers.propertyIds) {
+    const tile = getTileById(state.settings.mapId, tid);
+    if (tile.type === 'STREET') {
+      botGivingColorGroups.add(tile.colorGroup);
+    }
+  }
+
   const evaluateCandidate = (botOffers: TradeOfferItem, botRequests: TradeOfferItem): boolean => {
     if (!isCounterPayloadValid(state, bot, opponent, botOffers, botRequests, incoming)) {
       return false;
@@ -863,16 +879,17 @@ function buildBotCounterOffer(
     return check.accepted;
   };
 
-  // Strategy A: Adjust cash (lower bot's outgoing cash and/or ask opponent for more cash)
+  // Keep opponent's requested cash realistic (leave a tiny buffer if they have cash)
+  const realisticOppCashCap = opponent.cash > 80 ? opponent.cash - 20 : opponent.cash;
+
+  // Strategy A: Clean cash negotiation (adjust cash first — natural when opponent wants to buy a property)
   if (!initialMetrics.botLosesMonopoly) {
     const needed = roundUpToTen(Math.max(20, initialMetrics.shortfall + 10));
     const cashReducedFromBot = Math.min(baseBotOffers.cash, needed);
     const remainingGap = Math.max(0, needed - cashReducedFromBot);
-
-    const maxOppCash = opponent.cash;
     const desiredOppCash = roundUpToTen(baseBotRequests.cash + remainingGap);
 
-    if (desiredOppCash <= maxOppCash) {
+    if (desiredOppCash <= realisticOppCashCap) {
       const botOffers: TradeOfferItem = {
         ...baseBotOffers,
         cash: Math.max(0, baseBotOffers.cash - cashReducedFromBot),
@@ -892,7 +909,7 @@ function buildBotCounterOffer(
     }
   }
 
-  // Strategy B: Ask for a useful spare property from opponent (+ rebalance cash)
+  // Strategy B: Mutual swap / ask for a useful property from a DIFFERENT color group (+ cash rebalance)
   if (!initialMetrics.botLosesMonopoly) {
     const oppTradableTiles = Object.values(state.properties)
       .filter(
@@ -905,14 +922,21 @@ function buildBotCounterOffer(
         const tile = getTileById(state.settings.mapId, p.tileId);
         let relevance = getNetTileBaseValue(state, p.tileId);
         if (tile.type === 'STREET') {
-          // Avoid demanding a tile that breaks opponent's existing monopoly
+          // STRICT SAME-SET LOCK: never ask for a tile from a color group the bot is giving away
+          if (botGivingColorGroups.has(tile.colorGroup)) return null;
+          // Don't demand a tile that breaks opponent's already completed monopoly
           if (ownsFullSet(state, opponent.id, tile.colorGroup)) return null;
+
           const botCount = countOwnedInGroup(state, bot.id, tile.colorGroup);
           const groupLen = getColorGroupTiles(state.settings.mapId, tile.colorGroup).length;
-          if (botCount >= groupLen - 1) relevance += 500;
-          else if (botCount > 0) relevance += 180;
+          if (botCount >= groupLen - 1) relevance += 550;
+          else if (botCount > 0) relevance += 200;
+          else relevance += 15;
         } else if (tile.type === 'TRANSIT') {
-          relevance += 90;
+          const botAirports = getTransitTiles(state.settings.mapId).filter(
+            (a) => state.properties[a.id]?.ownerId === bot.id,
+          ).length;
+          relevance += botAirports >= 2 ? 180 : 75;
         }
         return { tileId: p.tileId, relevance };
       })
@@ -939,18 +963,10 @@ function buildBotCounterOffer(
         profile,
       );
 
-      if (metrics.accepted && evaluateCandidate(botOffers, botRequests)) {
-        return {
-          type: 'COUNTER_TRADE',
-          tradeId: incoming.id,
-          offered: botOffers,
-          requested: botRequests,
-        };
-      }
-
-      // If adding that property over-corrected heavily in bot's favor, reduce cash asked from opponent
+      // If adding the property made the deal heavily favor the bot, trim opponent's cash fairly first
       if (metrics.accepted && botRequests.cash > 0) {
-        const fairTrim = roundToTen(Math.min(botRequests.cash, Math.max(0, metrics.botNetGain - metrics.requiredGain)));
+        const excess = Math.max(0, metrics.botNetGain - metrics.requiredGain);
+        const fairTrim = roundToTen(Math.min(botRequests.cash, excess * 0.85));
         const balancedReq: TradeOfferItem = {
           ...botRequests,
           cash: Math.max(0, botRequests.cash - fairTrim),
@@ -965,10 +981,18 @@ function buildBotCounterOffer(
         }
       }
 
-      // If still slightly short, top up with affordable opponent cash
+      if (metrics.accepted && evaluateCandidate(botOffers, botRequests)) {
+        return {
+          type: 'COUNTER_TRADE',
+          tradeId: incoming.id,
+          offered: botOffers,
+          requested: botRequests,
+        };
+      }
+
       if (!metrics.accepted && metrics.shortfall > 0) {
         const extraCash = roundUpToTen(metrics.shortfall + 10);
-        if (botRequests.cash + extraCash <= opponent.cash) {
+        if (botRequests.cash + extraCash <= realisticOppCashCap) {
           const toppedReq: TradeOfferItem = {
             ...botRequests,
             cash: botRequests.cash + extraCash,
