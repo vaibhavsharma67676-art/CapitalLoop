@@ -23,8 +23,12 @@ function computeNaturalDelayMs(state: GameState, action: GameAction): number {
 
   if (state.phase === 'AUCTION_ACTIVE' || actionType.includes('AUCTION') || actionType.includes('BID')) {
     delayMs = isFast ? randomDelayMs(750, 1400) : randomDelayMs(1050, 1900);
-  } else if (actionType.includes('ACCEPT_TRADE') || actionType.includes('REJECT_TRADE')) {
-    delayMs = isFast ? randomDelayMs(1300, 2200) : randomDelayMs(1800, 3100);
+  } else if (
+    actionType.includes('ACCEPT_TRADE') ||
+    actionType.includes('REJECT_TRADE') ||
+    actionType === 'COUNTER_TRADE'
+  ) {
+    delayMs = isFast ? randomDelayMs(1350, 2300) : randomDelayMs(1850, 3150);
   } else if (actionType.includes('TRADE')) {
     delayMs = isFast ? randomDelayMs(1000, 1700) : randomDelayMs(1400, 2400);
   } else if (actionType.includes('BUY') || actionType.includes('DECLINE')) {
