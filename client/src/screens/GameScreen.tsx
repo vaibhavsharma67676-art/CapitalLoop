@@ -863,6 +863,8 @@ export function GameScreen({
           </div>
         ) : (
           <ChatPanel
+            roomCode={room.roomCode}
+            myPlayerId={myPlayerId}
             messages={room.chat}
             onSend={onSendChat}
             isTeamMode={isTeamMode}
