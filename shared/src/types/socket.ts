@@ -30,9 +30,8 @@ export interface RoomReactionPayload {
 export interface ChatTypingPayload {
   roomCode: string;
   playerId: string;
-  nickname: string;
-  color: string;
-  tokenEmoji: string;
+  playerName: string;
+  playerColor: string;
   isTyping: boolean;
   channel?: ChatChannel;
   teamId?: string | null;
