@@ -27,6 +27,17 @@ export interface RoomReactionPayload {
   timestamp: number;
 }
 
+export interface ChatTypingPayload {
+  roomCode: string;
+  playerId: string;
+  nickname: string;
+  color: string;
+  tokenEmoji: string;
+  isTyping: boolean;
+  channel?: ChatChannel;
+  teamId?: string | null;
+}
+
 export interface CreateRoomPayload {
   nickname: string;
   preferredColor?: string;
@@ -152,6 +163,9 @@ export interface ClientToServerEvents {
     payload: AuthEnvelope & { text: string; channel?: ChatChannel },
     ack: (res: SocketAck<{ messageId: string }>) => void,
   ) => void;
+  'chat:typing': (
+    payload: AuthEnvelope & { isTyping: boolean; channel?: ChatChannel },
+  ) => void;
 }
 
 export interface ServerToClientEvents {
@@ -163,6 +177,7 @@ export interface ServerToClientEvents {
     serverNow: number;
   }) => void;
   'chat:message': (message: ChatMessage) => void;
+  'chat:typing': (payload: ChatTypingPayload) => void;
   'room:reaction': (payload: RoomReactionPayload) => void;
   'room:kicked': (payload: { roomCode: string; reason: string }) => void;
   'room:error': (payload: { code: string; error: string }) => void;
