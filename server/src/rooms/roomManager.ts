@@ -1416,6 +1416,56 @@ export class RoomManager {
     return { ok: true, data: message };
   }
 
+    /** Server-only helper allowing AI bots to post chat messages in room history. */
+  addBotChatMessage(
+    roomCode: string,
+    botId: string,
+    text: string,
+    channel: ChatChannel = 'ALL',
+  ): ChatMessage | null {
+    const record = this.rooms.get(roomCode.toUpperCase());
+    if (!record) return null;
+
+    const seat = record.players.find((p) => p.id === botId && p.isBot);
+    if (!seat) return null;
+
+    const trimmed = text.trim();
+    if (!trimmed) return null;
+
+    let resolvedChannel: ChatChannel = 'ALL';
+    let resolvedTeamId: string | null = null;
+
+    if (channel === 'TEAM' && record.settings.gameMode === 'TEAM') {
+      const effectiveTeamId =
+        record.gameState?.players[seat.id]?.teamId ?? seat.teamId ?? null;
+      if (effectiveTeamId) {
+        resolvedChannel = 'TEAM';
+        resolvedTeamId = effectiveTeamId;
+      }
+    }
+
+    const message: ChatMessage = {
+      id: generateSecureId('msg'),
+      roomCode: record.roomCode,
+      senderId: seat.id,
+      senderName: seat.nickname,
+      senderColor: seat.color,
+      text: trimmed,
+      timestamp: Date.now(),
+      channel: resolvedChannel,
+      teamId: resolvedTeamId,
+    };
+
+    record.chat.push(message);
+    if (record.chat.length > MAX_CHAT_HISTORY) {
+      record.chat.splice(0, record.chat.length - MAX_CHAT_HISTORY);
+    }
+    record.updatedAt = Date.now();
+    this.persistence.saveRoom(record);
+
+    return message;
+  }
+
   setRoomGameState(
     roomCode: string,
     gameState: GameState,
