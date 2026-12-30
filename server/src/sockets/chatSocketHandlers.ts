@@ -1,5 +1,6 @@
 import type { ClientToServerEvents, ServerToClientEvents } from '@capitalloop/shared';
 import type { Server, Socket } from 'socket.io';
+import type { GameController } from '../game/gameController';
 import type { RoomManager } from '../rooms/roomManager';
 import type { SlidingWindowRateLimiter } from '../security/rateLimiter';
 import { chatSendSchema } from '../security/validators';
@@ -9,6 +10,7 @@ export function registerChatSocketHandlers(
   socket: Socket<ClientToServerEvents, ServerToClientEvents>,
   roomManager: RoomManager,
   chatRateLimiter: SlidingWindowRateLimiter,
+  gameController?: GameController,
 ): void {
   socket.on('chat:send', (rawPayload, ack) => {
     if (typeof ack !== 'function') return;
@@ -53,6 +55,8 @@ export function registerChatSocketHandlers(
     } else {
       io.to(parsed.data.roomCode).emit('chat:message', result.data);
     }
+
+    gameController?.handleHumanChatMessage(parsed.data.roomCode, result.data);
 
     ack({ ok: true, data: { messageId: result.data.id } });
   });
