@@ -7,6 +7,7 @@ import {
   reconcileBankSupply,
   resolveAuctionTimeout,
   resolveTurnTimeout,
+  type ChatMessage,
   type ClientToServerEvents,
   type GameAction,
   type GameState,
@@ -15,6 +16,7 @@ import {
 } from '@capitalloop/shared';
 import type { Server } from 'socket.io';
 import { BotRunner, type BotActionExecutor } from '../bots/botRunner';
+import { BotSocialManager } from '../bots/botSocialManager';
 import type { RoomManager, RoomOperationResult } from '../rooms/roomManager';
 import type { ServerRoomRecord } from '../rooms/roomTypes';
 import { createCryptoRng } from '../security/codeGenerator';
@@ -69,6 +71,7 @@ export class GameController {
   private readonly rng = createCryptoRng();
   private readonly timerManager = new GameTimerManager();
   private readonly botRunner: BotRunner;
+  private readonly botSocialManager: BotSocialManager;
   private readonly activeRoomLocks = new Set<string>();
   private readonly setupTimers = new Map<string, NodeJS.Timeout>();
   private readonly botExecutor: BotActionExecutor;
@@ -79,6 +82,7 @@ export class GameController {
     private readonly logger: Logger,
   ) {
     this.botRunner = new BotRunner(logger);
+    this.botSocialManager = new BotSocialManager(io, roomManager);
     this.botExecutor = {
       getGameState: (code) => {
         const rec = this.roomManager.getRoomRecord(code);
@@ -90,6 +94,10 @@ export class GameController {
 
   restoreActiveTimers(): void {
     // Timers and bots for restored rooms are re-armed when any human seat reconnects
+  }
+
+  handleHumanChatMessage(roomCode: string, message: ChatMessage): void {
+    this.botSocialManager.onHumanChatMessage(roomCode, message);
   }
 
   scheduleQuickMatchSetupTimeout(roomCode: string, durationMs = QUICK_MATCH_SETUP_TIMEOUT_MS): void {
@@ -209,6 +217,7 @@ export class GameController {
     this.timerManager.clearRoomTimers(code);
     this.clearQuickMatchSetupTimeout(code);
     this.botRunner.clearRoom(code);
+    this.botSocialManager.clearRoom(code);
     this.io.to(code).emit('room:state', res.data);
     return { ok: true, data: { returned: true } };
   }
@@ -216,6 +225,7 @@ export class GameController {
   shutdown(): void {
     this.timerManager.clearAll();
     this.botRunner.clearAll();
+    this.botSocialManager.shutdown();
     for (const timer of this.setupTimers.values()) {
       clearTimeout(timer);
     }
@@ -267,7 +277,6 @@ export class GameController {
       rng: this.rng,
     });
 
-    // Keep room seats aligned with final auto-balanced team assignments from createInitialGameState
     if (record.settings.gameMode === 'TEAM') {
       for (const seat of record.players) {
         seat.teamId = initialState.players[seat.id]?.teamId ?? seat.teamId ?? null;
@@ -283,6 +292,7 @@ export class GameController {
 
     this.io.to(record.roomCode).emit('room:state', snapshot);
     this.syncTimersForRoom(record.roomCode);
+    this.botSocialManager.onMatchStarted(record.roomCode);
 
     const botCount = record.players.filter((p) => p.isBot).length;
     this.logger.info('Game started', {
@@ -364,6 +374,7 @@ export class GameController {
       }
 
       this.syncTimersForRoom(code);
+      this.botSocialManager.onGameEvents(code, result.state, result.events);
       return { ok: true, data: { version: result.state.version } };
     } finally {
       this.activeRoomLocks.delete(code);
@@ -420,7 +431,6 @@ export class GameController {
             actorId: removedPlayerId,
           });
 
-          // Evaluate Team/Individual victory immediately if auto-removal eliminated the last opponent
           const victory = checkVictoryCondition(result.state);
           if (victory.isGameOver && result.state.phase !== 'GAME_OVER') {
             result.state.phase = 'GAME_OVER';
@@ -466,6 +476,7 @@ export class GameController {
       }
 
       this.syncTimersForRoom(code);
+      this.botSocialManager.onGameEvents(code, result.state, result.events);
     } finally {
       this.activeRoomLocks.delete(code);
     }
@@ -501,6 +512,7 @@ export class GameController {
       });
 
       this.syncTimersForRoom(code);
+      this.botSocialManager.onGameEvents(code, result.state, result.events);
     } finally {
       this.activeRoomLocks.delete(code);
     }
