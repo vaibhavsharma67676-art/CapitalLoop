@@ -1,6 +1,6 @@
 import type { GameState } from '@capitalloop/shared';
 import type { ServerRoomRecord } from '../rooms/roomTypes';
-import type { AppDatabase } from './db/database';
+import type { AppDatabase, OnlineBotMatchResultInput } from './db/database';
 import type { Logger } from './logger';
 
 /**
@@ -10,8 +10,10 @@ import type { Logger } from './logger';
  * RoomManager.setRoomGameState — client payloads can never reach this path,
  * so every win, loss, XP point and level is server-validated.
  *
- * Guests (seats without a linked account) are skipped entirely; their match
- * still gets a matches row only if at least one registered human played.
+ * - Registered human accounts update `users`, `matches`, and `match_participants`.
+ * - Play Online (`PUBLIC_MATCH`) human-like bots update `online_bot_stats` so their
+ *   live leaderboard wins, losses, XP and level progress after every match.
+ * - Private room bots (`Atlas AI`, `Nova AI`, etc.) are never recorded.
  */
 export class StatsService {
   constructor(
@@ -33,8 +35,9 @@ export class StatsService {
 
     const finishedAt = Date.now();
     const startedAt = gameState.startedAt || finishedAt;
+    const isTeamVictory =
+      gameState.settings.gameMode === 'TEAM' && Boolean(gameState.winnerTeamId);
 
-    // Rank each registered human seat by the authoritative end-of-game ranking.
     const rankingByPlayer = new Map(
       (gameState.rankings ?? []).map((entry) => [entry.playerId, entry] as const),
     );
@@ -47,43 +50,67 @@ export class StatsService {
       propertiesBought: number;
     }> = [];
 
+    const onlineBotResults: OnlineBotMatchResultInput[] = [];
+    const isPublicMatch = record.visibility === 'PUBLIC_MATCH';
+
     for (const seat of record.players) {
-      if (seat.isBot || !seat.userId) continue;
       const player = gameState.players[seat.id];
       if (!player) continue;
 
       const ranking = rankingByPlayer.get(seat.id);
+      const isWinner = isTeamVictory
+        ? Boolean(player.teamId && player.teamId === gameState.winnerTeamId)
+        : player.id === gameState.winnerId;
+      const netWorth = ranking?.netWorth ?? player.cash;
+      const propertiesBought = player.stats?.propertiesBought ?? 0;
+
+      if (seat.isBot) {
+        if (isPublicMatch) {
+          onlineBotResults.push({
+            nickname: seat.nickname,
+            isWinner,
+            netWorth,
+            propertiesBought,
+          });
+        }
+        continue;
+      }
+
+      if (!seat.userId) continue;
+
       const placement =
         ranking?.rank ??
-        (player.id === gameState.winnerId ? 1 : record.players.length);
-      const netWorth = ranking?.netWorth ?? player.cash;
+        (isWinner ? 1 : record.players.length);
 
       participants.push({
         userId: seat.userId,
         placement,
-        isWinner: player.id === gameState.winnerId,
+        isWinner,
         netWorth,
-        propertiesBought: player.stats?.propertiesBought ?? 0,
+        propertiesBought,
       });
     }
 
-    if (participants.length === 0) return;
+    if (participants.length > 0) {
+      const seen = new Set<string>();
+      const deduped = participants.filter((p) => {
+        if (seen.has(p.userId)) return false;
+        seen.add(p.userId);
+        return true;
+      });
 
-    // Dedup safety: never record the same user twice for one match.
-    const seen = new Set<string>();
-    const deduped = participants.filter((p) => {
-      if (seen.has(p.userId)) return false;
-      seen.add(p.userId);
-      return true;
-    });
+      await this.db.recordMatchConclusion({
+        roomCode: record.roomCode,
+        mapId: gameState.settings.mapId,
+        mode: record.visibility ?? 'PRIVATE',
+        startedAt,
+        finishedAt,
+        participants: deduped,
+      });
+    }
 
-    await this.db.recordMatchConclusion({
-      roomCode: record.roomCode,
-      mapId: gameState.settings.mapId,
-      mode: record.visibility ?? 'PRIVATE',
-      startedAt,
-      finishedAt,
-      participants: deduped,
-    });
+    if (onlineBotResults.length > 0) {
+      await this.db.recordOnlineBotResults(record.roomCode, onlineBotResults);
+    }
   }
 }
